@@ -1,4 +1,4 @@
-package automapper
+package mapper
 
 import (
 	"fmt"
@@ -8,23 +8,23 @@ import (
 
 //go:generate mockgen -destination=./automapper_mock.go -source=./automapper.go -package=automapper
 
-type AutoMapper interface {
+type Mapper interface {
 	Map(source, destination any) error
 }
 
-func AutoMapperFactory() AutoMapper {
-	return NewAutoMapper()
+func MapperFactory() Mapper {
+	return NewMapper()
 }
 
-func NewAutoMapper() AutoMapper {
-	return &autoMapper{
+func NewMapper() Mapper {
+	return &mapper{
 		supportedCustomDataTypes: []reflect.Type{
 			reflect.TypeOf(time.Time{}),
 		},
 	}
 }
 
-type autoMapper struct {
+type mapper struct {
 	supportedCustomDataTypes []reflect.Type
 }
 
@@ -38,7 +38,7 @@ type autoMapper struct {
 // Embedded/anonymous structs are supported
 //
 // Values that are not exported/not public will not be mapped.
-func (am *autoMapper) Map(source, dest interface{}) error {
+func (am *mapper) Map(source, dest any) error {
 	destType := reflect.TypeOf(dest)
 	if destType.Kind() != reflect.Ptr {
 		return fmt.Errorf(pointerTypeErrorDescription)
@@ -49,7 +49,7 @@ func (am *autoMapper) Map(source, dest interface{}) error {
 	return am.mapValues(sourceVal, destVal)
 }
 
-func (am *autoMapper) mapValues(sourceVal, destVal reflect.Value) error {
+func (am *mapper) mapValues(sourceVal, destVal reflect.Value) error {
 	destType := destVal.Type()
 	destKind := destType.Kind()
 
@@ -93,7 +93,7 @@ func (am *autoMapper) mapValues(sourceVal, destVal reflect.Value) error {
 	return nil
 }
 
-func (am *autoMapper) mapSlice(sourceVal, destVal reflect.Value) error {
+func (am *mapper) mapSlice(sourceVal, destVal reflect.Value) error {
 	destType := destVal.Type()
 	length := sourceVal.Len()
 	target := reflect.MakeSlice(destType, length, length)
@@ -116,13 +116,13 @@ func (am *autoMapper) mapSlice(sourceVal, destVal reflect.Value) error {
 	return nil
 }
 
-func (am *autoMapper) verifyArrayTypesAreCompatible(sourceVal, destVal reflect.Value) error {
+func (am *mapper) verifyArrayTypesAreCompatible(sourceVal, destVal reflect.Value) error {
 	dummyDest := reflect.New(reflect.PtrTo(destVal.Type()))
 	dummySource := reflect.MakeSlice(sourceVal.Type(), 1, 1)
 	return am.mapValues(dummySource, dummyDest.Elem())
 }
 
-func (am *autoMapper) mapField(source, destVal reflect.Value, i int) error {
+func (am *mapper) mapField(source, destVal reflect.Value, i int) error {
 	destType := destVal.Type()
 	fieldName := destType.Field(i).Name
 	defer func() {
@@ -159,7 +159,7 @@ func (am *autoMapper) mapField(source, destVal reflect.Value, i int) error {
 	}
 }
 
-func (am *autoMapper) isSupportedCustomDataType(dataType reflect.Type) bool {
+func (am *mapper) isSupportedCustomDataType(dataType reflect.Type) bool {
 	for _, t := range am.supportedCustomDataTypes {
 		if dataType == t {
 			return true
@@ -168,11 +168,11 @@ func (am *autoMapper) isSupportedCustomDataType(dataType reflect.Type) bool {
 	return false
 }
 
-func (am *autoMapper) valueIsNil(value reflect.Value) bool {
+func (am *mapper) valueIsNil(value reflect.Value) bool {
 	return value.Type().Kind() == reflect.Ptr && value.IsNil()
 }
 
-func (am *autoMapper) valueIsContainedInNilEmbeddedType(source reflect.Value, fieldName string) bool {
+func (am *mapper) valueIsContainedInNilEmbeddedType(source reflect.Value, fieldName string) bool {
 	structField, _ := source.Type().FieldByName(fieldName)
 	ix := structField.Index
 	if len(structField.Index) > 1 {

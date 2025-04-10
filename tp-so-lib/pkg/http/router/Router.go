@@ -1,6 +1,7 @@
 package router
 
 import (
+	"fmt"
 	"github.com/go-chi/chi/v5"
 	"net/http"
 )
@@ -10,21 +11,22 @@ type GenericRouter interface {
 }
 
 func NewRouter(port string) *Router {
-	chiRouter := chi.NewRouter()
+	chiRouter := chi.NewRouter() // TODO: Implementar inyeccion de dependencias
 	return &Router{
-		ChiRouter: chiRouter,
-		port:      port,
+		Mux:  chiRouter,
+		port: port,
 	}
 }
 
 type Router struct {
-	ChiRouter *chi.Mux
-	port      string
+	Mux  *chi.Mux
+	port string
 }
 
 func (router *Router) Listen() error {
-	err := http.ListenAndServe(":"+router.port, router.ChiRouter)
-	if err != nil {
+	// TODO: Add logs
+	fmt.Print("Server listening on http://localhost:" + router.port)
+	if err := http.ListenAndServe(":"+router.port, router.Mux); err != nil {
 		return err
 	}
 	return nil

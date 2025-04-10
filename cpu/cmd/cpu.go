@@ -14,8 +14,14 @@ func main() {
 	cpuHandler := controller.CpuHandlerFactory()
 	cpuHandler.RegisterRoutes(r)
 
-	if err := r.Listen(); err != nil {
-		fmt.Print("Error starting server on port: 3000")
-		return
+	if appErr := runWebApp(r); appErr != nil {
+		fmt.Print("Error running server")
 	}
+}
+
+func runWebApp(r *router.Router) error {
+	if err := r.Listen(); err != nil {
+		return err
+	}
+	return nil
 }
