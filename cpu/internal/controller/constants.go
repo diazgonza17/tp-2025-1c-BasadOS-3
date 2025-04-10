@@ -1,3 +1,3 @@
 package controller
 
-const basePath = "cpu/"
+const basePath = "/cpu/"

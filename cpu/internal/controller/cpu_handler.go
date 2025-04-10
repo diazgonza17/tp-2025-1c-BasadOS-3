@@ -22,7 +22,7 @@ type cpuHandler struct {
 }
 
 func (handler *cpuHandler) RegisterRoutes(router *router.Router) {
-	router.Get(basePath+"ping", handler.pingOperation)
+	router.ChiRouter.Get(basePath+"ping", handler.pingOperation)
 }
 
 func (handler *cpuHandler) pingOperation(w http.ResponseWriter, r *http.Request) {
