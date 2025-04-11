@@ -6,8 +6,3 @@ repos:
       - id: end-of-file-fixer    # Asegura que los archivos terminen con una línea vacía
       - id: check-yaml           # Valida la sintaxis de archivos YAML
       - id: check-added-large-files  # Detecta archivos grandes añadidos al commit
-
-  - repo: https://github.com/psf/black
-    rev: 23.9.1  # Versión de Black para formatear código Python
-    hooks:
-      - id: black
