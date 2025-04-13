@@ -1,0 +1,8 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.4.0  # Usa la versión más reciente estable
+    hooks:
+      - id: trailing-whitespace  # Elimina espacios en blanco al final de las líneas
+      - id: end-of-file-fixer    # Asegura que los archivos terminen con una línea vacía
+      - id: check-yaml           # Valida la sintaxis de archivos YAML
+      - id: check-added-large-files  # Detecta archivos grandes añadidos al commit

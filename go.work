@@ -6,4 +6,6 @@ use (
 	./kernel
 	./memoria
 	./utils
+	./tp-so-lib
+	.
 )
