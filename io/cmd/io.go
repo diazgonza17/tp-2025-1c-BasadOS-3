@@ -1,10 +1,9 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/io/internal/controller"
+	"log/slog"
 )
 
 func main() {
@@ -16,7 +15,7 @@ func main() {
 	ioHandler.RegisterRoutes(r)
 
 	if appErr := runWebApp(r); appErr != nil {
-		fmt.Print("Error running server")
+		slog.Error("Error running server", appErr)
 	}
 }
 

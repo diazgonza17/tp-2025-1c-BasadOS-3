@@ -1,12 +1,12 @@
 package controller
 
 import (
-	"net/http"
-
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
+	httpMessages "github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
+	"net/http"
 )
 
 func KernelHandlerFactory() baserest.Handler {
@@ -28,6 +28,9 @@ func (handler *kernelHandler) RegisterRoutes(router *router.Router) {
 }
 
 func (handler *kernelHandler) pingOperation(w http.ResponseWriter, r *http.Request) {
-	responseBody := map[string]string{"result": "pong from kernel"}
+	responseBody := httpMessages.PingMessage{
+		Message: "pong",
+		From:    "kernel",
+	}
 	_ = encoder.EncodeJSON(w, responseBody, http.StatusOK)
 }

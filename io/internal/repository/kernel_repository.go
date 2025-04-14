@@ -2,9 +2,10 @@ package repository
 
 import (
 	"context"
-	"log/slog"
-
-	gohttpclient "github.com/bozd4g/go-http-client"
+	"encoding/json"
+	"github.com/bozd4g/go-http-client"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
 )
 
 func KernelRepositoryFactory() *KernelRepository {
@@ -22,20 +23,16 @@ type KernelRepository struct {
 	httpClient *gohttpclient.Client
 }
 
-func (repository *KernelRepository) PingKernel(ctx context.Context) string {
-	res, err := repository.httpClient.Get(ctx, "/ping")
+func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingMessage, errorhandler.ApiError) {
+	response, err := repository.httpClient.Get(ctx, "/ping")
 	if err != nil {
-		slog.Info("Error conectando con kernel")
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error pinging kernel", kernelRepositoryClass, err)
 	}
 
-	if res == nil {
-		slog.Info("response nulo")
+	var message *http.PingMessage
+	if err = json.Unmarshal(response.Body(), &message); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to deserialize kernel response", kernelRepositoryClass, err)
 	}
 
-	var message string
-	if err := res.Unmarshal(&message); err != nil {
-		slog.Error("Error deserializando response del kernel")
-	}
-
-	return message
+	return message, nil
 }
