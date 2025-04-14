@@ -2,19 +2,28 @@ package main
 
 import (
 	"fmt"
-
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
+	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller"
+	"log/slog"
+	"strconv"
 )
 
 func main() {
-	port := "3000"
+	// Load and map configs
+	if err := shared.InitCpuConfig("cpu.config.yml"); err != nil {
+		slog.Error("Error mapping config", err)
+		return
+	}
 
 	// Setup handler
-	r := router.NewRouter(port)
+	cpuPort := strconv.Itoa(shared.GetCpuConfig().PortCpu)
+	r := router.NewRouter(cpuPort)
+
 	cpuHandler := controller.CpuHandlerFactory()
 	cpuHandler.RegisterRoutes(r)
 
+	// Init web app
 	if appErr := runWebApp(r); appErr != nil {
 		fmt.Print("Error running server")
 	}

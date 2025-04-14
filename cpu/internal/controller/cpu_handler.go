@@ -28,6 +28,7 @@ func (handler *cpuHandler) RegisterRoutes(router *router.Router) {
 }
 
 func (handler *cpuHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
+
 	responseBody := httpMessage.PingMessage{
 		Message: "pong",
 		From:    "cpu",
