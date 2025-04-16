@@ -1,3 +1,5 @@
+github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib v0.0.0-20250416200653-03e26218573e h1:7/rU76zlE9IznF9r1iSK/mCX/qtLkVzFjjADMDRZu8k=
+github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib v0.0.0-20250416200653-03e26218573e/go.mod h1:Y399XvGdg2DpYfoWRanMhixGmrDFPE9OSYqSrvUB5T4=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=

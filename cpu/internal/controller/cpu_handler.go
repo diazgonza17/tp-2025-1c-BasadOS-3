@@ -2,7 +2,7 @@ package controller
 
 import (
 	"context"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"log/slog"
 	"net/http"
 

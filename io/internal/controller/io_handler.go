@@ -1,8 +1,7 @@
 package controller
 
 import (
-	"context"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-golang/io/cmd/shared"
 	"log/slog"
 	"net/http"
@@ -47,8 +46,8 @@ func (handler *IoHandler) pingOperation(w http.ResponseWriter, _ *http.Request) 
 	_ = encoder.EncodeJSON(w, responseBody, http.StatusOK)
 }
 
-func (handler *IoHandler) pingKernelOperation(w http.ResponseWriter, _ *http.Request) {
-	ctx := context.Background()
+func (handler *IoHandler) pingKernelOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	kernelRepository := repository.KernelRepositoryFactory()
 
 	kernelMessage, err := kernelRepository.PingKernel(ctx)

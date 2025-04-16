@@ -3,9 +3,12 @@ package controller
 import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
-	httpMessages "github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
+	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
+	"log/slog"
 	"net/http"
 )
 
@@ -28,9 +31,22 @@ func (handler *kernelHandler) RegisterRoutes(router *router.Router) {
 }
 
 func (handler *kernelHandler) pingOperation(w http.ResponseWriter, r *http.Request) {
-	responseBody := httpMessages.PingMessage{
+	responseBody := httpmessages.PingMessage{
 		Message: "pong",
 		From:    "kernel",
 	}
 	_ = encoder.EncodeJSON(w, responseBody, http.StatusOK)
+}
+
+func (handler *kernelHandler) pingKernelOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	kernelRepository := repository.MemoryRepositoryFactory()
+
+	kernelMessage, err := kernelRepository.PingMemory(ctx)
+	if err != nil {
+		slog.Error("Error on ping kernel operation:", err)
+	}
+
+	kernelMessage.To = shared.ModuleName
+	_ = encoder.EncodeJSON(w, kernelMessage, http.StatusOK)
 }
