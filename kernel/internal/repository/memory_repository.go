@@ -6,7 +6,7 @@ import (
 
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
-	http "github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
 )
 
 func MemoryRepositoryFactory() *MemoryRepository {
@@ -24,13 +24,13 @@ type MemoryRepository struct {
 	httpClient *gohttpclient.Client
 }
 
-func (repository *MemoryRepository) PingMemory(ctx context.Context) (*http.PingMessage, errorhandler.ApiError) {
+func (repository *MemoryRepository) PingMemory(ctx context.Context) (*httpmessages.PingMessage, errorhandler.ApiError) {
 	response, err := repository.httpClient.Get(ctx, "/ping_memory")
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error pinging memory", memoryRepositoryClass, err)
 	}
 
-	var message *http.PingMessage
+	var message *httpmessages.PingMessage
 	if err = json.Unmarshal(response.Body(), &message); err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize memory response", memoryRepositoryClass, err)
 	}

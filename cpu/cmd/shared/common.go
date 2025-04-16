@@ -1,7 +1,7 @@
 package shared
 
 import (
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/configloader"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/configsloader"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 )
 
@@ -13,5 +13,5 @@ func GetCpuConfig() *dto.CpuConfig {
 
 func InitCpuConfig(fileName string) error {
 	cpuConfig = &dto.CpuConfig{}
-	return configloader.LoadConfigFile(fileName, cpuConfig)
+	return configsloader.LoadConfigFile(fileName, cpuConfig)
 }

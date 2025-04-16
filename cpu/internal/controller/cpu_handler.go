@@ -2,12 +2,12 @@ package controller
 
 import (
 	"context"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
 	"log/slog"
 	"net/http"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
-	httpMessage "github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/messages"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
@@ -44,7 +44,7 @@ func (handler *cpuHandler) RegisterRoutes(router *router.Router) {
 
 func (handler *cpuHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
 
-	responseBody := httpMessage.PingMessage{
+	responseBody := httpmessages.PingMessage{
 		Message: "pong",
 		From:    "cpu",
 	}

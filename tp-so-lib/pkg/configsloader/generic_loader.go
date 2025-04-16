@@ -1,4 +1,4 @@
-package configloader
+package configsloader
 
 import (
 	"gopkg.in/yaml.v3"

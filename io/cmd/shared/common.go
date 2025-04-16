@@ -1,7 +1,7 @@
 package shared
 
 import (
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/configloader"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/configsloader"
 	"github.com/sisoputnfrba/tp-golang/io/internal/domain/dto"
 )
 
@@ -13,5 +13,5 @@ func GetIoConfig() *dto.IoConfig {
 
 func InitIoConfig(fileName string) error {
 	ioConfig = &dto.IoConfig{}
-	return configloader.LoadConfigFile(fileName, ioConfig)
+	return configsloader.LoadConfigFile(fileName, ioConfig)
 }

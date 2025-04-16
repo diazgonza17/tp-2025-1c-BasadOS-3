@@ -1,3 +1,3 @@
-package configloader
+package configsloader
 
 const baseConfigPath = "./config/"

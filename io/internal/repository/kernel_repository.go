@@ -23,13 +23,13 @@ type KernelRepository struct {
 	httpClient *gohttpclient.Client
 }
 
-func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingMessage, errorhandler.ApiError) {
+func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessages.PingMessage, errorhandler.ApiError) {
 	response, err := repository.httpClient.Get(ctx, "/ping")
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error pinging kernel", kernelRepositoryClass, err)
 	}
 
-	var message *http.PingMessage
+	var message *httpmessages.PingMessage
 	if err = json.Unmarshal(response.Body(), &message); err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to deserialize kernel response", kernelRepositoryClass, err)
 	}

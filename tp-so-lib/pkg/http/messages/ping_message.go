@@ -1,4 +1,4 @@
-package http
+package httpmessages
 
 type PingMessage struct {
 	Message string `json:"message"`
