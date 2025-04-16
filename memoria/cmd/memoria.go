@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/memoria/cmd/shared"
@@ -16,10 +17,9 @@ func main() {
 		slog.Error("Error mapping config", err)
 		return
 	}
-	port := "3000"
 
 	// Setup handler
-	r := router.NewRouter(port)
+	r := router.NewRouter(strconv.Itoa(shared.GetMemoryConfig().PortMemory))
 	memoriaHandler := controller.MemoriaHandlerFactory()
 	memoriaHandler.RegisterRoutes(r)
 
