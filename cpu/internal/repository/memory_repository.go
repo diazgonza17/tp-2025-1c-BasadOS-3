@@ -25,7 +25,7 @@ type MemoryRepository struct {
 }
 
 func (repository *MemoryRepository) PingMemory(ctx context.Context) (*http.PingMessage, errorhandler.ApiError) {
-	response, err := repository.httpClient.Get(ctx, "/ping")
+	response, err := repository.httpClient.Get(ctx, "/ping_memory")
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error pinging memory", memoryRepositoryClass, err)
 	}
