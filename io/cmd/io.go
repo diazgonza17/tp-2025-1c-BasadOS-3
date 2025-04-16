@@ -2,21 +2,22 @@ package main
 
 import (
 	"log/slog"
+	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
+	"github.com/sisoputnfrba/tp-golang/io/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/io/internal/controller"
-	"github.com/sisotunfrba/tp-golang/io/cmd/shared"
 )
 
 func main() {
 	// Load and map configs
-	if err := shared.InitIoConfig("cpu.config.yml"); err != nil {
+	if err := shared.InitIoConfig("io.config.yml"); err != nil {
 		slog.Error("Error mapping config", err)
 		return
 	}
 
 	// Setup handler
-	r := router.NewRouter(shared.GetIoConfig().PortIO)
+	r := router.NewRouter(strconv.Itoa(shared.GetIoConfig().PortIo))
 	ioHandler := controller.IoHandlerFactory()
 	ioHandler.RegisterRoutes(r)
 
