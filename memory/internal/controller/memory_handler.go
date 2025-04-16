@@ -6,7 +6,7 @@ import (
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
-	httpMessages "github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 )
@@ -30,7 +30,7 @@ func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
-	responseBody := httpMessages.PingMessage{
+	responseBody := httpmessages.PingMessage{
 		Message: "pong",
 		From:    shared.ModuleName,
 	}
