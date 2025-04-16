@@ -6,21 +6,21 @@ import (
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
-	"github.com/sisoputnfrba/tp-golang/memoria/cmd/shared"
-	"github.com/sisoputnfrba/tp-golang/memoria/internal/controller"
+	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/controller"
 )
 
 func main() {
 
 	// Load and map configs
-	if err := shared.InitMemoryConfig("memoria.config.yml"); err != nil {
+	if err := shared.InitMemoryConfig("memory.config.yml"); err != nil {
 		slog.Error("Error mapping config", err)
 		return
 	}
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetMemoryConfig().PortMemory))
-	memoriaHandler := controller.MemoriaHandlerFactory()
+	memoriaHandler := controller.MemoryHandlerFactory()
 	memoriaHandler.RegisterRoutes(r)
 
 	if appErr := runWebApp(r); appErr != nil {

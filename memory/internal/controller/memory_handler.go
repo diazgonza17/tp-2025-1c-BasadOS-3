@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"net/http"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
@@ -10,28 +11,28 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 )
 
-func MemoriaHandlerFactory() baserest.Handler {
-	return newMemoriaHandler(mapper.MapperFactory())
+func MemoryHandlerFactory() baserest.Handler {
+	return newMemoryHandler(mapper.MapperFactory())
 }
 
-func newMemoriaHandler(automapper mapper.Mapper) *memoriaHandler {
-	return &memoriaHandler{
+func newMemoryHandler(automapper mapper.Mapper) *memoryHandler {
+	return &memoryHandler{
 		autoMapper: automapper,
 	}
 }
 
-type memoriaHandler struct {
+type memoryHandler struct {
 	autoMapper mapper.Mapper
 }
 
-func (handler *memoriaHandler) RegisterRoutes(router *router.Router) {
+func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping_memory", handler.pingOperation)
 }
 
-func (handler *memoriaHandler) pingOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
 	responseBody := httpMessages.PingMessage{
 		Message: "pong",
-		From:    "memory",
+		From:    shared.ModuleName,
 	}
 	_ = encoder.EncodeJSON(w, responseBody, http.StatusOK)
 }
