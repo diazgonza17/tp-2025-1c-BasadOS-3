@@ -2,12 +2,20 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
+	"github.com/sisoputnfrba/tp-golang/memoria/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memoria/internal/controller"
 )
 
 func main() {
+
+	// Load and map configs
+	if err := shared.InitMemoryConfig("memoria.config.yml"); err != nil {
+		slog.Error("Error mapping config", err)
+		return
+	}
 	port := "3000"
 
 	// Setup handler
