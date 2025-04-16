@@ -1,3 +1,5 @@
 package configsloader
 
-const baseConfigPath = "./config/"
+const (
+	baseConfigPath = "../config/"
+)
