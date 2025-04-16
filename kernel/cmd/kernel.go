@@ -2,16 +2,24 @@ package main
 
 import (
 	"fmt"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
+	"strconv"
+
+	"log/slog"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller"
 )
 
 func main() {
-	port := "3001"
+	// Load and map configs
+	if err := shared.InitKernelConfig("kernel.config.yml"); err != nil {
+		slog.Error("Error mapping config", err)
+		return
+	}
 
 	// Setup handler
-	r := router.NewRouter(port)
+	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
 
