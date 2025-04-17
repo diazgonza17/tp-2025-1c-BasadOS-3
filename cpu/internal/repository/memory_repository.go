@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
+	"strconv"
 
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
@@ -10,6 +12,7 @@ import (
 )
 
 func MemoryRepositoryFactory() *MemoryRepository {
+	memoryDomain := "http://" + shared.GetCpuConfig().IpMemory + strconv.Itoa(shared.GetCpuConfig().PortMemory) + "/memory"
 	client := gohttpclient.New(memoryDomain)
 	return newMemoryRepository(client)
 }

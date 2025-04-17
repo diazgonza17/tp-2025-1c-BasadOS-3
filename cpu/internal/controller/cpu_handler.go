@@ -22,7 +22,7 @@ func CpuHandlerFactory() baserest.Handler {
 	)
 }
 
-func newCpuHandler(automapper mapper.Mapper, kernelRepository *repository.MemoryRepository, memoryRepository *repository.MemoryRepository) *cpuHandler {
+func newCpuHandler(automapper mapper.Mapper, kernelRepository *repository.KernelRepository, memoryRepository *repository.MemoryRepository) *cpuHandler {
 	return &cpuHandler{
 		autoMapper:       automapper,
 		kernelRepository: kernelRepository,
@@ -32,7 +32,7 @@ func newCpuHandler(automapper mapper.Mapper, kernelRepository *repository.Memory
 
 type cpuHandler struct {
 	autoMapper       mapper.Mapper
-	kernelRepository *repository.MemoryRepository
+	kernelRepository *repository.KernelRepository
 	memoryRepository *repository.MemoryRepository
 }
 

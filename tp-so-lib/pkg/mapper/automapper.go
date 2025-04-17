@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-//go:generate mockgen -destination=./automapper_mock.go -source=./automapper.go -package=automapper
-
 type Mapper interface {
 	Map(source, destination any) error
 }
