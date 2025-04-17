@@ -12,7 +12,7 @@ import (
 )
 
 func MemoryRepositoryFactory() *MemoryRepository {
-	memoryDomain := "http://" + shared.GetKernelConfig().IpMemory + strconv.Itoa(shared.GetKernelConfig().PortMemory) + "/memory"
+	memoryDomain := "http://" + shared.GetKernelConfig().IpMemory + ":" + strconv.Itoa(shared.GetKernelConfig().PortMemory) + "/memory"
 	client := gohttpclient.New(memoryDomain)
 	return newMemoryRepository(client)
 }
@@ -28,7 +28,7 @@ type MemoryRepository struct {
 }
 
 func (repository *MemoryRepository) PingMemory(ctx context.Context) (*httpmessages.PingMessage, errorhandler.ApiError) {
-	response, err := repository.httpClient.Get(ctx, "/ping_memory")
+	response, err := repository.httpClient.Get(ctx, "/ping")
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error pinging memory", memoryRepositoryClass, err)
 	}

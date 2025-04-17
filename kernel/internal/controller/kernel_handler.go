@@ -28,9 +28,10 @@ type kernelHandler struct {
 
 func (handler *kernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
+	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
 }
 
-func (handler *kernelHandler) pingOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *kernelHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
 	responseBody := httpmessages.PingMessage{
 		Message: "pong",
 		From:    "kernel",
@@ -38,15 +39,15 @@ func (handler *kernelHandler) pingOperation(w http.ResponseWriter, r *http.Reque
 	_ = encoder.EncodeJSON(w, responseBody, http.StatusOK)
 }
 
-func (handler *kernelHandler) pingKernelOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *kernelHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	kernelRepository := repository.MemoryRepositoryFactory()
+	memoryRepository := repository.MemoryRepositoryFactory()
 
-	kernelMessage, err := kernelRepository.PingMemory(ctx)
+	memoryMessage, err := memoryRepository.PingMemory(ctx)
 	if err != nil {
-		slog.Error("Error on ping kernel operation:", err)
+		slog.Error("Error on ping memory operation:", err)
 	}
 
-	kernelMessage.To = shared.ModuleName
-	_ = encoder.EncodeJSON(w, kernelMessage, http.StatusOK)
+	memoryMessage.To = shared.ModuleName
+	_ = encoder.EncodeJSON(w, memoryMessage, http.StatusOK)
 }

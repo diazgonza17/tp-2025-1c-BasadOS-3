@@ -26,7 +26,7 @@ type memoryHandler struct {
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
-	router.Mux.Get(basePath+"/ping_memory", handler.pingOperation)
+	router.Mux.Get(basePath+"/ping", handler.pingOperation)
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {

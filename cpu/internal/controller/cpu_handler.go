@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"context"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"log/slog"
 	"net/http"
@@ -52,8 +51,8 @@ func (handler *cpuHandler) pingOperation(w http.ResponseWriter, _ *http.Request)
 	_ = encoder.EncodeJSON(w, responseBody, http.StatusOK)
 }
 
-func (handler *cpuHandler) pingKernelOperation(w http.ResponseWriter, _ *http.Request) {
-	ctx := context.Background()
+func (handler *cpuHandler) pingKernelOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	kernelRepository := repository.KernelRepositoryFactory()
 
 	kernelMessage, err := kernelRepository.PingKernel(ctx)
@@ -65,8 +64,8 @@ func (handler *cpuHandler) pingKernelOperation(w http.ResponseWriter, _ *http.Re
 	_ = encoder.EncodeJSON(w, kernelMessage, http.StatusOK)
 }
 
-func (handler *cpuHandler) pingMemoryOperation(w http.ResponseWriter, _ *http.Request) {
-	ctx := context.Background()
+func (handler *cpuHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	memoryRepository := repository.MemoryRepositoryFactory()
 
 	memoryMessage, err := memoryRepository.PingMemory(ctx)

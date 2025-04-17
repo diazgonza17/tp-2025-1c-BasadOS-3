@@ -12,7 +12,7 @@ import (
 )
 
 func KernelRepositoryFactory() *KernelRepository {
-	kernelDomain := "http://" + shared.GetCpuConfig().IpKernel + strconv.Itoa(shared.GetCpuConfig().PortKernel) + "/kernel"
+	kernelDomain := "http://" + shared.GetCpuConfig().IpKernel + ":" + strconv.Itoa(shared.GetCpuConfig().PortKernel) + "/kernel"
 	client := gohttpclient.New(kernelDomain)
 	return newKernelRepository(client)
 }
