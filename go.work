@@ -1,11 +1,10 @@
 go 1.24
 
 use (
+	.
 	./cpu
 	./io
 	./kernel
-	./memoria
-	./utils
+	./memory
 	./tp-so-lib
-	.
 )

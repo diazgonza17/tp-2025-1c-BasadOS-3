@@ -2,11 +2,10 @@ package mapper
 
 import (
 	"fmt"
+	"log/slog"
 	"reflect"
 	"time"
 )
-
-//go:generate mockgen -destination=./automapper_mock.go -source=./automapper.go -package=automapper
 
 type Mapper interface {
 	Map(source, destination any) error
@@ -117,7 +116,7 @@ func (am *mapper) mapSlice(sourceVal, destVal reflect.Value) error {
 }
 
 func (am *mapper) verifyArrayTypesAreCompatible(sourceVal, destVal reflect.Value) error {
-	dummyDest := reflect.New(reflect.PtrTo(destVal.Type()))
+	dummyDest := reflect.New(reflect.PointerTo(destVal.Type()))
 	dummySource := reflect.MakeSlice(sourceVal.Type(), 1, 1)
 	return am.mapValues(dummySource, dummyDest.Elem())
 }
@@ -127,7 +126,7 @@ func (am *mapper) mapField(source, destVal reflect.Value, i int) error {
 	fieldName := destType.Field(i).Name
 	defer func() {
 		if r := recover(); r != nil {
-			// logger.Info(fmt.Sprintf("Error mapping field: %s. DestType: %v. SourceType: %v. Error: %v", fieldName, destType, source.Type(), r))
+			slog.Error(fmt.Sprintf("Error mapping field: %s. DestType: %v. SourceType: %v. Error: %v", fieldName, destType, source.Type(), r))
 		}
 	}()
 
