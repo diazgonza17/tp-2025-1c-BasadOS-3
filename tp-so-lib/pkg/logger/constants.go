@@ -1,0 +1,5 @@
+package logger
+
+const (
+	baseLogFilePath = "../"
+)
