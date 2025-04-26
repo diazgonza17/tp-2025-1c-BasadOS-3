@@ -19,7 +19,7 @@ func InitIoConfig(fileName string) error {
 }
 
 func InitLogger(fileName string) {
-	logger = loggerwrapper.LoggerWrapperByFileFactory(fileName)
+	logger = loggerwrapper.LoggerWrapperByFileFactory(fileName, GetIoConfig().LogLevel)
 }
 
 func Logger() *loggerwrapper.LoggerWrapper {
