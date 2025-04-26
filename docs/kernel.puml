@@ -1,0 +1,29 @@
+@startuml component_diagram
+
+package "SO_TP" {
+    node "IO" <<**module**>>{
+        component "Api" as io_api
+    }
+
+    node "Kernel" <<**module**>>{
+            component "Api" as kernel_api
+    }
+
+    node "Cpu" <<**module**>> {
+        component "Api" as cpu_api_1
+        component "Api" as cpu_api_2
+    }
+
+    node "Memory" <<**module**>> {
+        component "Api" as memory_api_1
+        component "Api" as memory_api_2
+    }
+    kernel_api <-up-> io_api
+
+    kernel_api <-down-> cpu_api_1
+    kernel_api <-down-> cpu_api_2
+
+    kernel_api <-down-> memory_api_1
+    kernel_api <-down-> memory_api_2
+}
+@enduml
