@@ -16,6 +16,10 @@ func main() {
 		return
 	}
 
+	// Init logger
+	shared.InitLogger("cpu_logs.log")
+	defer shared.Logger().CloseFile()
+
 	// Setup handler
 	cpuPort := strconv.Itoa(shared.GetCpuConfig().PortCpu)
 	r := router.NewRouter(cpuPort)

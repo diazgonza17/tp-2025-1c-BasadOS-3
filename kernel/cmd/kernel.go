@@ -18,6 +18,10 @@ func main() {
 		return
 	}
 
+	// Init logger
+	shared.InitLogger("kernel_logs.log")
+	defer shared.Logger().CloseFile()
+
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
 	kernelHandler := controller.KernelHandlerFactory()

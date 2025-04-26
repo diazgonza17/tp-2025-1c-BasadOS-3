@@ -11,12 +11,15 @@ import (
 )
 
 func main() {
-
 	// Load and map configs
 	if err := shared.InitMemoryConfig("memory.config.yml"); err != nil {
 		slog.Error("Error mapping config", err)
 		return
 	}
+
+	// Init logger
+	shared.InitLogger("memory_logs.log")
+	defer shared.Logger().CloseFile()
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetMemoryConfig().PortMemory))

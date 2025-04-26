@@ -51,7 +51,7 @@ func (lw *LoggerWrapper) Info(msg string, args ...any) {
 	lw.mu.Lock()
 	defer lw.mu.Unlock()
 
-	lw.logger.Info(msg, fmt.Sprint(args...))
+	lw.logger.Info(msg, "args", fmt.Sprint(args))
 }
 
 func (lw *LoggerWrapper) Warn(args ...any) {
@@ -62,6 +62,9 @@ func (lw *LoggerWrapper) Error(args ...any) {
 
 }
 
-func (lw *LoggerWrapper) Debug(args ...any) {
+func (lw *LoggerWrapper) Debug(msg string, args ...any) {
+	lw.mu.Lock()
+	defer lw.mu.Unlock()
 
+	lw.logger.Debug(msg, "args", fmt.Sprint(args))
 }
