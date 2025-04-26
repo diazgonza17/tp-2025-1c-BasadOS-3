@@ -5,6 +5,11 @@ import (
 	"time"
 )
 
+// PCB (Process Control Block) representa la estructura que contiene información sobre un proceso.
+// PID identificador único del proceso.
+// PC (Program Counter) indica la posición actual de ejecución del proceso.
+// ME (Metrica de Estado) almacena un mapa con el estado del proceso y la cantidad de veces en las que estuvo en dicho estado.
+// MT (Metrica de Tiempo) almacena un mapa con el estado del proceso y el tiempo transcurrido en dicho estado.
 type PCB struct {
 	PID int
 	PC  int
