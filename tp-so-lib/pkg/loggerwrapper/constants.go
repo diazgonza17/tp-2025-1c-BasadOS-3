@@ -1,5 +1,0 @@
-package loggerwrapper
-
-const (
-	baseLogFilePath = "../"
-)

@@ -8,19 +8,16 @@ import (
 )
 
 type LoggerWrapper struct {
-	logger *slog.Logger
-	file   *os.File
-	mu     sync.Mutex
+	logger  *slog.Logger
+	mu      sync.Mutex
+	logFile *os.File
 }
 
-func LoggerWrapperByFileFactory(fileName string, logLevel string) *LoggerWrapper {
-	file, _ := os.OpenFile(baseLogFilePath+fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-
+func LoggerWrapperByFileFactory(filePath string, logLevel string) *LoggerWrapper {
+	file, _ := os.OpenFile(filePath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	handler := slog.NewTextHandler(file, &slog.HandlerOptions{Level: logLevelFromString(logLevel)})
-	return newLoggerWrapper(
-		slog.New(handler),
-		file,
-	)
+
+	return newLoggerWrapper(slog.New(handler))
 }
 
 func logLevelFromString(logLevel string) slog.Level {
@@ -40,21 +37,31 @@ func logLevelFromString(logLevel string) slog.Level {
 	}
 }
 
-func newLoggerWrapper(logger *slog.Logger, file *os.File) *LoggerWrapper {
+func newLoggerWrapper(logger *slog.Logger) *LoggerWrapper {
 	return &LoggerWrapper{
 		logger: logger,
-		file:   file,
 	}
 }
 
-func (lw *LoggerWrapper) Info(args ...any) {
-	lw.mu.Lock()
-	defer lw.mu.Unlock()
-	lw.logger.Info(fmt.Sprint(args...))
+func (lw *LoggerWrapper) CloseFile() {
+	_ = lw.logFile.Close()
 }
 
-func (lw *LoggerWrapper) CloseFile() error {
+func (lw *LoggerWrapper) Info(msg string, args ...any) {
 	lw.mu.Lock()
 	defer lw.mu.Unlock()
-	return lw.file.Close()
+
+	lw.logger.Info(msg, fmt.Sprint(args...))
+}
+
+func (lw *LoggerWrapper) Warn(args ...any) {
+
+}
+
+func (lw *LoggerWrapper) Error(args ...any) {
+
+}
+
+func (lw *LoggerWrapper) Debug(args ...any) {
+
 }

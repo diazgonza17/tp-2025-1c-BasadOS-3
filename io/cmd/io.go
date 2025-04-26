@@ -18,7 +18,10 @@ func main() {
 
 	// Init logger
 	shared.InitLogger("io_logs.log")
-	defer func() { _ = shared.Logger().CloseFile() }()
+	defer shared.Logger().CloseFile()
+
+	shared.Logger().Info("Starting IO", nil)
+	shared.Logger().Info("Starting IO2", nil)
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetIoConfig().PortIo))
