@@ -6,10 +6,6 @@ import (
 	"net/http"
 )
 
-type GenericRouter interface {
-	Listen() error
-}
-
 func NewRouter(port string) *Router {
 	chiRouter := chi.NewRouter() // TODO: Implementar inyeccion de dependencias?
 	return &Router{
