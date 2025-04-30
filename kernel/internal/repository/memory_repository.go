@@ -6,7 +6,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"strconv"
 
-	gohttpclient "github.com/bozd4g/go-http-client"
+	"github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 )
