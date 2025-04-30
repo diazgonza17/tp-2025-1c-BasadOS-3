@@ -25,6 +25,7 @@ type LongTermScheduler struct {
 	newProcessQueue  []*entity.PCB
 	exitProcessQueue []*entity.PCB
 	susReadyQueue    []*entity.PCB
+	strategy         SchedulerStrategy
 }
 
 func (scheduler *LongTermScheduler) Listen() {
