@@ -1,0 +1,32 @@
+@startuml
+package "SO_TP" {
+    node "Kernel" <<**module**>>{
+        Queue "New" as new_queue
+        Queue "Ready" as ready_queue
+        Queue "Exec" as exec_queue
+        Queue "Blocked" as blocked_queue
+        Queue "Exit" as exit_queue
+        Queue "SupReady" as susp_ready_queue
+        Queue "SuspBlocked" as susp_blocked_queue
+
+
+        component "Long term scheduler" as lts
+        component "Middle term scheduler" as mts
+        component "Short term scheduler" as sts
+
+        lts --> new_queue
+        lts --> exit_queue
+        lts --> susp_ready_queue
+
+        sts --> ready_queue
+        sts --> blocked_queue
+        sts --> exec_queue
+        sts -up-> exit_queue
+
+        mts -down-> ready_queue
+        mts -up-> blocked_queue
+        mts --> susp_ready_queue
+        mts --> susp_blocked_queue
+    }
+}
+@enduml

@@ -1,5 +1,6 @@
 package schedulers
 
-type Planner interface {
+type Scheduler interface {
 	Execute() error
+	Listen()
 }
