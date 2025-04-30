@@ -6,6 +6,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller"
 	"log/slog"
+	"os"
 	"strconv"
 )
 
@@ -19,6 +20,15 @@ func main() {
 	// Init logger
 	shared.InitLogger("kernel_logs.log")
 	defer shared.Logger().CloseFile()
+
+	// Load program args
+	if len(os.Args) < 3 {
+		shared.Logger().Error("Missing required arguments: FileName, FileSize")
+		return
+	}
+
+	//mainFileName := os.Args[1]
+	//mainFileSize, _ := strconv.Atoi(os.Args[2])
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
