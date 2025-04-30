@@ -44,7 +44,7 @@ type IoHandler struct {
 func (handler *IoHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
 	router.Mux.Get(basePath+"/ping-kernel", handler.pingKernelOperation)
-	router.Mux.Post(basePath+"/io", handler.ioOperation)
+	router.Mux.Post(basePath+"/io-operation", handler.ioOperation)
 }
 
 func (handler *IoHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -91,8 +91,7 @@ func (handler *IoHandler) ioOperation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: meterle gorutima
-	go handler.ioService.Execute(&myDto, ctx)
+	go handler.ioService.Execute(&myDto)
 	// if err := handler.ioService.Execute(myDto, ctx); err != nil {
 	// 	// slog.Error("Error executing IO service:", err)
 	// 	// w.WriteHeader(http.StatusInternalServerError)

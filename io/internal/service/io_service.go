@@ -3,10 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
-	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/io/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/io/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/io/internal/repository"
 )
@@ -25,9 +24,9 @@ type IOService struct {
 	kernelRepository *repository.KernelRepository
 }
 
-func (service *IOService) Execute(myDto *dto.IORequestDto, ctx context.Context) {
+func (service *IOService) Execute(myDto *dto.IORequestDto) {
+	ctx := context.Background()
 
-	slog.Info(fmt.Sprintf("hola"), myDto)
 	shared.Logger().Info(
 		fmt.Sprintf("## PID: %d - Inicio de IO - Tiempo: %d", myDto.PID, myDto.Time),
 	)
