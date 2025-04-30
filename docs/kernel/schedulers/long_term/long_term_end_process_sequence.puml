@@ -4,7 +4,7 @@ participant Memory as memory
 
 activate kernel
 
-'' TODO: definir quien notificara o como se notificara el scheduler de la finalizacion de un proceso
+'' TODO: definir quien notificara o como se notificara el schedulers de la finalizacion de un proceso
 --> kernel : endProcessEvent(ProcessInfo)
 
 kernel -> kernel : endProcess()

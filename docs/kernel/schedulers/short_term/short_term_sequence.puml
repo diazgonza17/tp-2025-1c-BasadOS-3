@@ -9,6 +9,21 @@ kernel -> kernel : retrieveSchedulingStrategy()
 
 --> kernel : newReadyProcessEvent()
 
+group FIFO strategy
+    loop foreach process in "READY" queue
+        kernel -> kernel : setExecAndEnqueue(Process)
+
+        kernel -> cpu : sendPID(PID)
+        activate cpu
+        cpu -> cpu : execute()
+        cpu --> kernel : ExecutionResult
+        deactivate cpu
+
+        kernel -> kernel : validateExecutionResult()
+        '' TODO: Completar 
+    end
+end
+
 '' En este paso hay 3 comportamientos posibles, que deberan ser derivados a las estrategias:
 '' FIFO: Al recibir un evento de nuevo proceso en la cola lo procesa
 '' SJF sin desalojo: debe ordenar la cola por el tamaño de su rafaga, y toma el primero (si la cola esta vacia ejecuta el proceso que llego)

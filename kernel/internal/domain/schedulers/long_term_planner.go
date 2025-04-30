@@ -1,4 +1,4 @@
-package submodules
+package schedulers
 
 type LongTermPlanner struct {
 }
