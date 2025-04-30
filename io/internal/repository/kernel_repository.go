@@ -3,7 +3,8 @@ package repository
 import (
 	"context"
 	"encoding/json"
-	"github.com/bozd4g/go-http-client"
+
+	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 )
@@ -35,4 +36,18 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessag
 	}
 
 	return message, nil
+}
+
+func (repository *KernelRepository) InformIOFinish(ctx context.Context, PID int) errorhandler.ApiError {
+	payload := map[string]int{"PID": PID}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
+	}
+
+	if _, err := repository.httpClient.Post(ctx, "/io/finish", gohttpclient.WithBody(body)); err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error informing IO finish", kernelRepositoryClass, err)
+	}
+
+	return nil
 }
