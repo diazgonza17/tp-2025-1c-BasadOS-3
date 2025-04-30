@@ -1,26 +1,35 @@
 package schedulers
 
-func newLongTermScheduler(
-	newsChannel chan *dto.SchedulerNew,
+import (
+	"fmt"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
+)
+
+func NewLongTermScheduler(
+	newsChannel chan dto.SchedulerNew,
 	newProcessQueue,
 	exitProcessQueue,
-	suspReadyQueue []*entity.PCB,
+	susReadyQueue []*entity.PCB,
 ) *LongTermScheduler {
-
-	return &LongTermScheduler{}
+	return &LongTermScheduler{
+		newsChannel:      newsChannel,
+		newProcessQueue:  newProcessQueue,
+		exitProcessQueue: exitProcessQueue,
+		susReadyQueue:    susReadyQueue,
+	}
 }
 
 type LongTermScheduler struct {
-	newsChan         chan *dto.SchedulerNew
+	newsChannel      chan dto.SchedulerNew
 	newProcessQueue  []*entity.PCB
 	exitProcessQueue []*entity.PCB
 	susReadyQueue    []*entity.PCB
 }
 
-func (scheduler *LongTermScheduler) Execute() error {
-	return nil
-}
-
 func (scheduler *LongTermScheduler) Listen() {
-
+	for news := range scheduler.newsChannel {
+		fmt.Print()
+		fmt.Printf("New message received: %s\n", news)
+	}
 }
