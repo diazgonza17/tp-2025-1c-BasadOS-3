@@ -7,6 +7,7 @@ import (
 )
 
 type BaseCpuRepository interface {
+	IsAvailable() bool
 	DispatchProcess(ctx context.Context, dispatchRequest *contracts.DispatchProcessRequest) errorhandler.ApiError
 	SentInterrupt(ctx context.Context, interruptRequest *contracts.InterruptRequest) errorhandler.ApiError
 }
