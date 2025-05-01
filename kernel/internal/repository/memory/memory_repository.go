@@ -4,7 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
-	repository2 "github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	"strconv"
 
 	"github.com/bozd4g/go-http-client"
@@ -12,7 +13,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 )
 
-func MemoryRepositoryFactory() repository2.BaseMemoryRepository {
+func MemoryRepositoryFactory() repository.BaseMemoryRepository {
 	memoryDomain := "http://" + shared.GetKernelConfig().IpMemory + ":" + strconv.Itoa(shared.GetKernelConfig().PortMemory) + "/memory"
 	client := gohttpclient.New(memoryDomain)
 	return newMemoryRepository(client)
@@ -40,4 +41,10 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*httpmessag
 	}
 
 	return message, nil
+}
+
+func (repository *MemoryRepository) RequestAvailability(_ context.Context, _ *dto.MemoryAvailabilityRequest) (*dto.MemoryAvailabilityResponse, errorhandler.ApiError) {
+	var memoryResponse *dto.MemoryAvailabilityResponse
+
+	return memoryResponse, nil
 }

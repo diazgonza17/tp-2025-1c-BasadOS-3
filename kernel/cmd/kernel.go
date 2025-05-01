@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"sync"
 )
 
 func main() {
@@ -35,9 +36,20 @@ func main() {
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
 
-	if appErr := runWebApp(r); appErr != nil {
-		fmt.Print("Error running server")
-	}
+	var wgApi sync.WaitGroup
+	wgApi.Add(1)
+
+	// Comportamiento de la Api derivado a una go routine
+	go func() {
+		defer wgApi.Done()
+		if appErr := runWebApp(r); appErr != nil {
+			fmt.Print("Error running server")
+		}
+	}()
+
+	// Inicio de los planificadores
+
+	wgApi.Wait()
 }
 
 func runWebApp(r *router.Router) error {
