@@ -19,11 +19,11 @@ type RegisterDependencyService struct {
 	serviceLocator servicelocator.BaseServiceLocator
 }
 
-func (service *RegisterDependencyService) RegisterIo(ioIp string, ioPort int) {
+func (service *RegisterDependencyService) RegisterIo(name, ioIp string, ioPort int) {
 	// TODO: implement me
 }
 
 func (service *RegisterDependencyService) RegisterCpu(cpuIp string, cpuPort int) {
 	cpuRepository := repository.CpuRepositoryFactory(cpuIp, cpuPort)
-	service.serviceLocator.AddIoInstance(cpuRepository)
+	service.serviceLocator.AddCpuInstance(cpuRepository)
 }

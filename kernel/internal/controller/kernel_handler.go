@@ -17,7 +17,7 @@ import (
 )
 
 type BaseRegisterDependencyService interface {
-	RegisterIo(ioIp string, ioPort int)
+	RegisterIo(name string, ioIp string, ioPort int)
 	RegisterCpu(ioIp string, ioPort int)
 }
 
@@ -79,7 +79,7 @@ func (handler *kernelHandler) registerIoOperation(w http.ResponseWriter, r *http
 		return
 	}
 
-	handler.registerDependencyService.RegisterIo(request.Ip, request.Port)
+	handler.registerDependencyService.RegisterIo(request.Name, request.Ip, request.Port)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
