@@ -1,5 +1,5 @@
 package dto
 
-type IOFinishMessage struct {
+type IoFinishMessage struct {
 	PID int `json:"pid"`
 }

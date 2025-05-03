@@ -1,7 +1,6 @@
 package contracts
 
-type IORequest struct {
+type IoOperationRequest struct {
 	PID  int `json:"pid"`
 	Time int `json:"time"`
-	// Origin int `json:"from"`
 }

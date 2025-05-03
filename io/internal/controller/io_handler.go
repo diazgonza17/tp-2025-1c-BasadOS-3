@@ -23,11 +23,11 @@ func IoHandlerFactory() baserest.Handler {
 	return newIoHandler(
 		mapper.MapperFactory(),
 		repository.KernelRepositoryFactory(),
-		service.IOServiceFactory(),
+		service.IoServiceFactory(),
 	)
 }
 
-func newIoHandler(automapper mapper.Mapper, kernelRepository *repository.KernelRepository, service *service.IOService) *IoHandler {
+func newIoHandler(automapper mapper.Mapper, kernelRepository *repository.KernelRepository, service *service.IoService) *IoHandler {
 	return &IoHandler{
 		autoMapper:       automapper,
 		kernelRepository: kernelRepository,
@@ -38,16 +38,17 @@ func newIoHandler(automapper mapper.Mapper, kernelRepository *repository.KernelR
 type IoHandler struct {
 	autoMapper       mapper.Mapper
 	kernelRepository *repository.KernelRepository
-	ioService        *service.IOService
+	ioService        *service.IoService
 }
 
 func (handler *IoHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
 	router.Mux.Get(basePath+"/ping-kernel", handler.pingKernelOperation)
-	router.Mux.Post(basePath+"/io-operation", handler.ioOperation)
+	router.Mux.Post(basePath+"/operation", handler.handleIoOperation)
 }
 
 func (handler *IoHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
+	// ver de agregar el nombre del modulo aca
 	responseBody := httpmessages.PingMessage{
 		Message: "pong",
 		From:    "io",
@@ -69,38 +70,22 @@ func (handler *IoHandler) pingKernelOperation(w http.ResponseWriter, r *http.Req
 	_ = encoder.EncodeJSON(w, kernelMessage, http.StatusOK)
 }
 
-// func handleBadRequest() => encoder.EncodeJSON(w, errorhandler.NewBadRequestApiError(ctx, "Error decoding request body", className, err), http.StatusBadRequest)
-
-func (handler *IoHandler) ioOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *IoHandler) handleIoOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	// kernelRepository := repository.KernelRepositoryFactory()
 
-	var req contracts.IORequest
+	var req contracts.IoOperationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		// slog.Error("Error decoding request body:", err)
-		// w.WriteHeader(http.StatusBadRequest)
-
-		// handleBadRequest(message, err)
 		_ = encoder.EncodeJSON(w, errorhandler.NewBadRequestApiError(ctx, "Error decoding request body", className, err), http.StatusBadRequest)
 		return
 	}
 
-	var myDto dto.IORequestDto
-	if err := handler.autoMapper.Map(req, &myDto); err != nil {
+	var operation dto.IoOperation
+	if err := handler.autoMapper.Map(req, &operation); err != nil {
 		_ = encoder.EncodeJSON(w, errorhandler.NewInternalServerApiError(ctx, "Error", "Mapping Request", className, err), http.StatusInternalServerError)
 		return
 	}
 
-	go handler.ioService.Execute(&myDto)
-	// if err := handler.ioService.Execute(myDto, ctx); err != nil {
-	// 	// slog.Error("Error executing IO service:", err)
-	// 	// w.WriteHeader(http.StatusInternalServerError)
-
-	// 	_ = encoder.EncodeJSON(w, errorhandler.NewInternalServerApiError(ctx, "Error", "Executing IO service", className, err), http.StatusInternalServerError)
-	// 	return
-	// }
+	go handler.ioService.Execute(&operation)
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
-
-	// kernelMessage, err
 }

@@ -20,6 +20,8 @@ func main() {
 	shared.InitLogger("io_logs.log")
 	defer shared.Logger().CloseFile()
 
+	// chequear argumentos y agregar manejo del nombre del archivo
+
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetIoConfig().PortIo))
 	ioHandler := controller.IoHandlerFactory()

@@ -60,7 +60,7 @@ func (handler *kernelHandler) pingMemoryOperation(w http.ResponseWriter, r *http
 func (handler *kernelHandler) finishIoOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	var message *dto.IOFinishMessage
+	var message *dto.IoFinishMessage
 	if err := json.NewDecoder(r.Body).Decode(&message); err != nil {
 		_ = encoder.EncodeJSON(w, errorhandler.NewBadRequestApiError(ctx, "Error decoding request body", className, err), http.StatusBadRequest)
 		return

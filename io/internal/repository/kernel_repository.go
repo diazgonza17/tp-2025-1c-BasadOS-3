@@ -38,7 +38,7 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessag
 	return message, nil
 }
 
-func (repository *KernelRepository) InformIOFinish(ctx context.Context, PID int) errorhandler.ApiError {
+func (repository *KernelRepository) InformIoFinish(ctx context.Context, PID int) errorhandler.ApiError {
 	payload := map[string]int{"PID": PID}
 	body, err := json.Marshal(payload)
 	if err != nil {

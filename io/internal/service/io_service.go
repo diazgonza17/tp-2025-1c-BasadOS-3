@@ -10,37 +10,37 @@ import (
 	"github.com/sisoputnfrba/tp-golang/io/internal/repository"
 )
 
-func IOServiceFactory() *IOService {
-	return newIOService(repository.KernelRepositoryFactory())
+func IoServiceFactory() *IoService {
+	return newIoService(repository.KernelRepositoryFactory())
 }
 
-func newIOService(kernelRepository *repository.KernelRepository) *IOService {
-	return &IOService{
+func newIoService(kernelRepository *repository.KernelRepository) *IoService {
+	return &IoService{
 		kernelRepository: kernelRepository,
 	}
 }
 
-type IOService struct {
+type IoService struct {
 	kernelRepository *repository.KernelRepository
 }
 
-func (service *IOService) Execute(myDto *dto.IORequestDto) {
+func (service *IoService) Execute(operation *dto.IoOperation) {
 	ctx := context.Background()
 
 	shared.Logger().Info(
-		fmt.Sprintf("## PID: %d - Inicio de IO - Tiempo: %d", myDto.PID, myDto.Time),
+		fmt.Sprintf("## PID: %d - Inicio de IO - Tiempo: %d", operation.PID, operation.Time),
 	)
 
-	time.Sleep(time.Duration(myDto.Time) * time.Millisecond)
+	time.Sleep(time.Duration(operation.Time) * time.Millisecond)
 
 	shared.Logger().Info(
-		fmt.Sprintf("## PID: %d - Fin de IO", myDto.PID),
+		fmt.Sprintf("## PID: %d - Fin de IO", operation.PID),
 	)
 
-	err := service.kernelRepository.InformIOFinish(ctx, myDto.PID)
+	err := service.kernelRepository.InformIoFinish(ctx, operation.PID)
 	if err != nil {
 		shared.Logger().Error(
-			fmt.Sprintf("## PID: %d - Error al informar el fin de IO", myDto.PID),
+			fmt.Sprintf("## PID: %d - Error al informar el fin de IO", operation.PID),
 			err,
 		)
 	}
