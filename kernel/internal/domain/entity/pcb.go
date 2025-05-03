@@ -16,4 +16,5 @@ type PCB struct {
 	ME     map[enum.ProcessStatus]int
 	MT     map[enum.ProcessStatus]time.Duration
 	Status enum.ProcessStatus
+	IoName string
 }
