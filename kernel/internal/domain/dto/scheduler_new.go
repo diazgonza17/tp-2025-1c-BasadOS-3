@@ -4,5 +4,8 @@ import "github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 
 type SchedulerNew struct {
 	PID       int
-	StatusNew enum.ProcessStatus
+	ShutDown  bool
+	NewStatus enum.ProcessStatus
+	Receiver  enum.SubmoduleName
+	Producer  enum.SubmoduleName
 }

@@ -1,14 +1,23 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/longtermscheduler"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/middletermscheduler"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/shorttermscheduler"
 	"log/slog"
 	"os"
 	"strconv"
 	"sync"
+	"time"
 )
 
 func main() {
@@ -43,13 +52,36 @@ func main() {
 	go func() {
 		defer wgApi.Done()
 		if appErr := runWebApp(r); appErr != nil {
-			fmt.Print("Error running server")
+			shared.Logger().Error("Error running server", fmt.Sprintf("cause: %s", appErr))
 		}
 	}()
 
-	// Inicio de los planificadores
+	// Setup de los canales de comunicacion
+	schedulersNewsChannel := make(chan dto.SchedulerNew)
+
+	// Setup de las colas de procesos
+	newProcessQueue := queue.NewQueue[*entity.PCB]()
+	blockedProcessQueue := queue.NewQueue[*entity.PCB]()
+	readyProcessQueue := queue.NewQueue[*entity.PCB]()
+	susReadyProcessQueue := queue.NewQueue[*entity.PCB]()
+	susBlockedProcessQueue := queue.NewQueue[*entity.PCB]()
+	exitProcessQueue := queue.NewQueue[*entity.PCB]()
+	execProcessQueue := queue.NewQueue[*entity.PCB]()
+
+	// Setup de los schedulers
+	ltScheduler := longtermscheduler.NewLongTermScheduler(schedulersNewsChannel, newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyProcessQueue)
+	_ = middletermscheduler.NewMiddleTermScheduler(schedulersNewsChannel, readyProcessQueue, blockedProcessQueue, susReadyProcessQueue, susBlockedProcessQueue)
+	_ = shorttermscheduler.NewShortTermScheduler(schedulersNewsChannel, readyProcessQueue, blockedProcessQueue, execProcessQueue, exitProcessQueue)
+
+	// Inicio de los planificadores (al presionar "Enter")
+	time.Sleep(300 * time.Millisecond) // Pequeño sleep para que levante correctamente la api
+	fmt.Println("¨\nPresione enter para comenzar...")
+	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+
+	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
 
 	wgApi.Wait()
+	close(schedulersNewsChannel)
 }
 
 func runWebApp(r *router.Router) error {
