@@ -9,26 +9,28 @@ import (
 
 type SchedulerLongTermStrategy interface {
 	PlanifyQueue(newProcessQueue *queue.Queue[*entity.PCB])
-	PerformScheduleOperation(newProcessQueue, exitProcessQueue, susReadyQueue *queue.Queue[*entity.PCB])
+	PerformScheduleOperation(newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyQueue *queue.Queue[*entity.PCB])
 }
 
 func NewLongTermScheduler(
 	newsChannel chan dto.SchedulerNew,
-	newProcessQueue, exitProcessQueue, susReadyQueue *queue.Queue[*entity.PCB],
+	newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyQueue *queue.Queue[*entity.PCB],
 ) *LongTermScheduler {
 	return &LongTermScheduler{
-		newsChannel:      newsChannel,
-		newProcessQueue:  newProcessQueue,
-		exitProcessQueue: exitProcessQueue,
-		susReadyQueue:    susReadyQueue,
+		newsChannel:       newsChannel,
+		newProcessQueue:   newProcessQueue,
+		readyProcessQueue: readyProcessQueue,
+		exitProcessQueue:  exitProcessQueue,
+		susReadyQueue:     susReadyQueue,
 	}
 }
 
 type LongTermScheduler struct {
-	newsChannel      chan dto.SchedulerNew
-	newProcessQueue  *queue.Queue[*entity.PCB]
-	exitProcessQueue *queue.Queue[*entity.PCB]
-	susReadyQueue    *queue.Queue[*entity.PCB]
+	newsChannel       chan dto.SchedulerNew
+	newProcessQueue   *queue.Queue[*entity.PCB]
+	readyProcessQueue *queue.Queue[*entity.PCB]
+	exitProcessQueue  *queue.Queue[*entity.PCB]
+	susReadyQueue     *queue.Queue[*entity.PCB]
 }
 
 func (scheduler *LongTermScheduler) startScheduler(strategyType string) {
@@ -41,6 +43,7 @@ func (scheduler *LongTermScheduler) startScheduler(strategyType string) {
 	}
 	longTermSchedulerStrategy.PerformScheduleOperation(
 		scheduler.newProcessQueue,
+		scheduler.readyProcessQueue,
 		scheduler.exitProcessQueue,
 		scheduler.susReadyQueue,
 	)

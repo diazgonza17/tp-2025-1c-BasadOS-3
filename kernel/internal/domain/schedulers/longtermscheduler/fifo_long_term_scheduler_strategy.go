@@ -23,7 +23,12 @@ type FifoLongTermSchedulerStrategy struct {
 	memoryRepository repository.BaseMemoryRepository
 }
 
-func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(newProcessQueue, exitProcessQueue, susReadyQueue *queue.Queue[*entity.PCB]) {
+func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(
+	newProcessQueue,
+	readyProcessQueue,
+	exitProcessQueue,
+	susReadyQueue *queue.Queue[*entity.PCB],
+) {
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) PlanifyQueue(newProcessQueue *queue.Queue[*entity.PCB]) {

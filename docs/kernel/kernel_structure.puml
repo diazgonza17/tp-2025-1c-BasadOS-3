@@ -17,6 +17,7 @@ package "SO_TP" {
         lts --> new_queue
         lts --> exit_queue
         lts --> susp_ready_queue
+        lts --> ready_queue
 
         sts --> ready_queue
         sts --> blocked_queue
