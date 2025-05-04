@@ -1,12 +1,15 @@
 package service
 
 import (
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/cpu"
 )
 
 func RegisterDependencyServiceFactory() *RegisterDependencyService {
-	return newRegisterDependencyService(servicelocator.GetServiceLocator())
+	return newRegisterDependencyService(
+		shared.GetServiceLocator(),
+	)
 }
 
 func newRegisterDependencyService(serviceLocator servicelocator.BaseServiceLocator) *RegisterDependencyService {

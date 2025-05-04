@@ -21,6 +21,12 @@ import (
 )
 
 func main() {
+	// Load program args
+	if len(os.Args) < 3 {
+		shared.Logger().Error("Missing required arguments: FileName, FileSize")
+		return
+	}
+
 	// Load and map configs
 	if err := shared.InitKernelConfig("kernel.config.yml"); err != nil {
 		slog.Error("Error mapping config", err)
@@ -31,14 +37,8 @@ func main() {
 	shared.InitLogger("kernel_logs.log")
 	defer shared.Logger().CloseFile()
 
-	// Load program args
-	if len(os.Args) < 3 {
-		shared.Logger().Error("Missing required arguments: FileName, FileSize")
-		return
-	}
-
-	//mainFileName := os.Args[1]
-	//mainFileSize, _ := strconv.Atoi(os.Args[2])
+	// Init service locator
+	shared.InitServiceLocator()
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))

@@ -2,25 +2,29 @@ package servicelocator
 
 import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
-	"sync"
 )
 
-var (
-	instance BaseServiceLocator
-	once     sync.Once
-)
+func ServiceLocatorFactory() *ServiceLocator {
+	cpuRepositoryList := make([]repository.BaseCpuRepository, 0)
+	ioRepositoryByName := make(map[string]repository.BaseIoRepository)
 
-func GetServiceLocator() BaseServiceLocator {
-	once.Do(func() {
-		instance = &ServiceLocator{}
-	})
-	return instance
+	return newServiceLocator(
+		cpuRepositoryList,
+		ioRepositoryByName,
+	)
+}
+
+func newServiceLocator(cpuRepositories []repository.BaseCpuRepository, ioRepositoriesByName map[string]repository.BaseIoRepository) *ServiceLocator {
+	return &ServiceLocator{
+		cpuRepositories:      cpuRepositories,
+		ioRepositoriesByName: ioRepositoriesByName,
+	}
 }
 
 // ServiceLocator singleton service locator service
 type ServiceLocator struct {
-	cpuRepositories []repository.BaseCpuRepository
-	ioRepositories  map[string]repository.BaseIoRepository
+	cpuRepositories      []repository.BaseCpuRepository
+	ioRepositoriesByName map[string]repository.BaseIoRepository
 }
 
 // ReturnCpuInstance it returns a instance of cpuRepository
@@ -44,11 +48,11 @@ func (sl *ServiceLocator) ReturnCpuInstance() repository.BaseCpuRepository {
 // which is not being used. If there are not
 // one available, it returns the first one in the slice
 func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepository {
-	if len(sl.ioRepositories) == 0 {
+	if len(sl.ioRepositoriesByName) == 0 {
 		return nil
 	}
 
-	if repo, ok := sl.ioRepositories[ioName]; ok {
+	if repo, ok := sl.ioRepositoriesByName[ioName]; ok {
 		return repo
 	}
 
@@ -60,5 +64,5 @@ func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuReposit
 }
 
 func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.BaseIoRepository) {
-	sl.ioRepositories[ioName] = ioRepository
+	sl.ioRepositoriesByName[ioName] = ioRepository
 }

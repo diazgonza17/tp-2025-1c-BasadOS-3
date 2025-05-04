@@ -2,6 +2,7 @@ package longtermscheduler
 
 import (
 	"fmt"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
@@ -37,6 +38,7 @@ type LongTermScheduler struct {
 func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
 	// Define la estrategia a utilizar
 	longTermSchedulerStrategy := scheduler.retrieveSchedulerStrategy(strategyType)
+	shared.Logger().Info("Long term scheduler started", "StrategyType:"+strategyType.String())
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
