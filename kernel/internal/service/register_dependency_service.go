@@ -4,6 +4,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/cpu"
+	iorepository "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/io"
 )
 
 func RegisterDependencyServiceFactory() *RegisterDependencyService {
@@ -23,7 +24,8 @@ type RegisterDependencyService struct {
 }
 
 func (service *RegisterDependencyService) RegisterIo(name, ioIp string, ioPort int) {
-	// TODO: implement me
+	ioRepository := iorepository.NewIoRepository(ioIp, ioPort)
+	service.serviceLocator.AddIoInstance(name, ioRepository)
 }
 
 func (service *RegisterDependencyService) RegisterCpu(cpuIp string, cpuPort int) {
