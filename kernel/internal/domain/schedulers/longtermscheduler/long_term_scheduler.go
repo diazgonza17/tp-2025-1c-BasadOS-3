@@ -44,6 +44,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 	for schedulerNew := range scheduler.newsChannel {
 		// Solo escucha los mensajes destinados al long term scheduler
 		if schedulerNew.Receiver != enum.SubModuleLongTermScheduler {
+			scheduler.newsChannel <- schedulerNew
 			continue
 		}
 
@@ -51,7 +52,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 			break
 		}
 
-		fmt.Printf("New message received: %v\n", schedulerNew)
+		fmt.Printf("LongTermScheduler - New message received: %v\n", schedulerNew)
 
 		longTermSchedulerStrategy.PerformScheduleOperation(
 			scheduler.newProcessQueue,
