@@ -3,7 +3,6 @@ package longtermscheduler
 import (
 	"context"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
@@ -35,11 +34,23 @@ func (fifo *FifoLongTermSchedulerStrategy) PlanningQueue(newProcessQueue *queue.
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(
-	susProcessQueue, // TODO: Esta bien esto?
+	susProcessQueue,
 	newProcessQueue,
 	readyProcessQueue *queue.ProcessQueue,
 ) {
-	nextProcess := fifo.getNextProcessToBeReady(susProcessQueue, newProcessQueue)
+	nextProcess := susProcessQueue.Peek()
+	if nextProcess != nil {
+		nextProcess.ChangeStatus(enum.ProcessStatusNew)
+		fifo.newsChannel <- dto.SchedulerNew{
+			PID:       nextProcess.PID,
+			NewStatus: enum.ProcessStatusNew,
+			Receiver:  enum.SubModuleLongTermScheduler,
+			Producer:  enum.SubModuleLongTermScheduler,
+		}
+		return
+	}
+
+	nextProcess = newProcessQueue.Peek()
 	if nextProcess == nil {
 		return
 	}
@@ -104,11 +115,4 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(exitProcessQueue, sus
 		Receiver:  enum.SubModuleLongTermScheduler,
 		Producer:  enum.SubModuleLongTermScheduler,
 	}
-}
-
-func (fifo *FifoLongTermSchedulerStrategy) getNextProcessToBeReady(susProcessQueue, newProcessQueue *queue.ProcessQueue) *entity.PCB {
-	if nextProcess := susProcessQueue.Peek(); nextProcess != nil {
-		return nextProcess
-	}
-	return newProcessQueue.Peek()
 }

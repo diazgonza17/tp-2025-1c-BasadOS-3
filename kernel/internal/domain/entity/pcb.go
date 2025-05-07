@@ -34,7 +34,7 @@ func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
 	}
 }
 
-func (p *PCB) changeStatus(newStatus enum.ProcessStatus) {
+func (p *PCB) ChangeStatus(newStatus enum.ProcessStatus) {
 	now := time.Now()
 
 	// Modifica el mapa de estado del proceso:
