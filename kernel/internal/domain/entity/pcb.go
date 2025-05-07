@@ -19,20 +19,44 @@ type PCB struct {
 	IoName    string
 	Size      int
 	UpdatedAt *time.Time // TODO: Medir la metrica con esto
-	CreatedAt *time.Time
+	CreatedAt time.Time
+}
+
+func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
+	return &PCB{
+		PID:       pid,
+		PC:        pc,
+		ME:        make(map[enum.ProcessStatus]int),
+		MT:        make(map[enum.ProcessStatus]time.Duration),
+		Status:    status,
+		Size:      size,
+		CreatedAt: time.Now(),
+	}
 }
 
 func (p *PCB) changeStatus(newStatus enum.ProcessStatus) {
-	p.Status = newStatus
+	now := time.Now()
 
 	// Modifica el mapa de estado del proceso:
-	// 1. En caso que el proceso haya pasado por dicho estado, aumenta la cantidad en 1
+	// 1. En caso de que el proceso haya pasado por dicho estado, aumenta la cantidad en 1
 	_, ok := p.ME[newStatus]
 	if ok {
 		p.ME[newStatus]++
-		return
+	} else {
+		// 2. En caso de que no haya pasado por ese estado lo agrega
+		p.ME[newStatus] = 1
 	}
 
-	// 2. En caso que no haya pasado por ese estado lo agrega
-	p.ME[newStatus] = 1
+	// Modifica el mapa de tiempo por estado:
+	dif := now.Sub(*p.UpdatedAt)
+
+	duration, ok := p.MT[newStatus]
+	if ok {
+		p.MT[newStatus] = duration + dif
+	} else {
+		p.MT[newStatus] = dif
+	}
+
+	p.Status = newStatus
+	p.UpdatedAt = &now
 }
