@@ -7,7 +7,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/longtermscheduler"
@@ -60,13 +59,13 @@ func main() {
 	schedulersNewsChannel := make(chan dto.SchedulerNew)
 
 	// Setup de las colas de procesos
-	newProcessQueue := queue.NewQueue[*entity.PCB]()
-	blockedProcessQueue := queue.NewQueue[*entity.PCB]()
-	readyProcessQueue := queue.NewQueue[*entity.PCB]()
-	susReadyProcessQueue := queue.NewQueue[*entity.PCB]()
-	susBlockedProcessQueue := queue.NewQueue[*entity.PCB]()
-	exitProcessQueue := queue.NewQueue[*entity.PCB]()
-	execProcessQueue := queue.NewQueue[*entity.PCB]()
+	newProcessQueue := queue.NewQueue()
+	blockedProcessQueue := queue.NewQueue()
+	readyProcessQueue := queue.NewQueue()
+	susReadyProcessQueue := queue.NewQueue()
+	susBlockedProcessQueue := queue.NewQueue()
+	exitProcessQueue := queue.NewQueue()
+	execProcessQueue := queue.NewQueue()
 
 	// Setup de los schedulers
 	ltScheduler := longtermscheduler.NewLongTermScheduler(schedulersNewsChannel, newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyProcessQueue)
@@ -80,14 +79,6 @@ func main() {
 
 	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
 	go stScheduler.StartScheduler(enum.FifoAlgorithm)
-
-	schedulersNewsChannel <- dto.SchedulerNew{
-		Receiver: enum.SubModuleLongTermScheduler,
-	}
-
-	schedulersNewsChannel <- dto.SchedulerNew{
-		Receiver: enum.SubModuleShortTermScheduler,
-	}
 
 	wgApi.Wait()
 	close(schedulersNewsChannel)

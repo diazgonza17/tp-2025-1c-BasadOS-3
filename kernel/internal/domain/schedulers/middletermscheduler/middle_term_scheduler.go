@@ -2,16 +2,15 @@ package middletermscheduler
 
 import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 )
 
 func NewMiddleTermScheduler(
 	newsChannel chan dto.SchedulerNew,
-	readyProcessQueue *queue.Queue[*entity.PCB],
-	blockedProcessQueue *queue.Queue[*entity.PCB],
-	susReadyProcessQueue *queue.Queue[*entity.PCB],
-	susBlockedProcessQueue *queue.Queue[*entity.PCB],
+	readyProcessQueue *queue.ProcessQueue,
+	blockedProcessQueue *queue.ProcessQueue,
+	susReadyProcessQueue *queue.ProcessQueue,
+	susBlockedProcessQueue *queue.ProcessQueue,
 ) *MiddleTermScheduler {
 	return &MiddleTermScheduler{
 		newsChannel:            newsChannel,
@@ -24,8 +23,8 @@ func NewMiddleTermScheduler(
 
 type MiddleTermScheduler struct {
 	newsChannel            chan dto.SchedulerNew
-	readyProcessQueue      *queue.Queue[*entity.PCB]
-	blockedProcessQueue    *queue.Queue[*entity.PCB]
-	susReadyProcessQueue   *queue.Queue[*entity.PCB]
-	susBlockedProcessQueue *queue.Queue[*entity.PCB]
+	readyProcessQueue      *queue.ProcessQueue
+	blockedProcessQueue    *queue.ProcessQueue
+	susReadyProcessQueue   *queue.ProcessQueue
+	susBlockedProcessQueue *queue.ProcessQueue
 }

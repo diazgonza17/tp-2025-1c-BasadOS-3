@@ -4,19 +4,19 @@ import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 )
 
 type SchedulerLongTermStrategy interface {
-	PlanifyQueue(newProcessQueue *queue.Queue[*entity.PCB])
-	PerformScheduleOperation(newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyQueue *queue.Queue[*entity.PCB])
+	PlanningQueue(newProcessQueue *queue.ProcessQueue)
+	PerformScheduleOperation(susProcessQueue, newProcessQueue, readyProcessQueue *queue.ProcessQueue)
+	FinalizeProcess(exitProcessQueue, susReadyProcessQueue, newProcessQueue *queue.ProcessQueue)
 }
 
 func NewLongTermScheduler(
 	newsChannel chan dto.SchedulerNew,
-	newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyQueue *queue.Queue[*entity.PCB],
+	newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyQueue *queue.ProcessQueue,
 ) *LongTermScheduler {
 	return &LongTermScheduler{
 		newsChannel:       newsChannel,
@@ -29,10 +29,10 @@ func NewLongTermScheduler(
 
 type LongTermScheduler struct {
 	newsChannel       chan dto.SchedulerNew
-	newProcessQueue   *queue.Queue[*entity.PCB]
-	readyProcessQueue *queue.Queue[*entity.PCB]
-	exitProcessQueue  *queue.Queue[*entity.PCB]
-	susReadyQueue     *queue.Queue[*entity.PCB]
+	newProcessQueue   *queue.ProcessQueue
+	readyProcessQueue *queue.ProcessQueue
+	exitProcessQueue  *queue.ProcessQueue
+	susReadyQueue     *queue.ProcessQueue
 }
 
 func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
@@ -54,19 +54,19 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 
 		fmt.Printf("LongTermScheduler - New message received: %v\n", schedulerNew)
 
-		longTermSchedulerStrategy.PerformScheduleOperation(
-			scheduler.newProcessQueue,
-			scheduler.readyProcessQueue,
-			scheduler.exitProcessQueue,
-			scheduler.susReadyQueue,
-		)
+		switch schedulerNew.NewStatus {
+		case enum.ProcessStatusNew:
+			longTermSchedulerStrategy.PerformScheduleOperation(scheduler.susReadyQueue, scheduler.newProcessQueue, scheduler.readyProcessQueue)
+		case enum.ProcessStatusExit:
+			longTermSchedulerStrategy.FinalizeProcess(scheduler.exitProcessQueue, scheduler.susReadyQueue, scheduler.newProcessQueue)
+		}
 	}
 
 }
 
 func (scheduler *LongTermScheduler) retrieveSchedulerStrategy(strategyType enum.SchedulerAlgorithm) SchedulerLongTermStrategy {
 	strategyMap := map[enum.SchedulerAlgorithm]SchedulerLongTermStrategy{
-		enum.FifoAlgorithm: FifoLongTermSchedulerStrategyFactory(),
+		enum.FifoAlgorithm: FifoLongTermSchedulerStrategyFactory(scheduler.newsChannel),
 	}
 
 	if strategy, ok := strategyMap[strategyType]; ok {

@@ -14,7 +14,23 @@ type PCB struct {
 	PID    int
 	PC     int
 	ME     map[enum.ProcessStatus]int
-	MT     map[enum.ProcessStatus]time.Duration
+	MT     map[enum.ProcessStatus]time.Duration // TODO: Como reflejo esta duracion
 	Status enum.ProcessStatus
 	IoName string
+	Size   int
+}
+
+func (p *PCB) changeStatus(newStatus enum.ProcessStatus) {
+	p.Status = newStatus
+
+	// Modifica el mapa de estado del proceso:
+	// 1. En caso que el proceso haya pasado por dicho estado, aumenta la cantidad en 1
+	_, ok := p.ME[newStatus]
+	if ok {
+		p.ME[newStatus]++
+		return
+	}
+
+	// 2. En caso que no haya pasado por ese estado lo agrega
+	p.ME[newStatus] = 1
 }

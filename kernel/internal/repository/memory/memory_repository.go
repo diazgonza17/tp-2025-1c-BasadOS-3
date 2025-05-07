@@ -45,6 +45,11 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*httpmessag
 
 func (repository *MemoryRepository) RequestAvailability(_ context.Context, _ *dto.MemoryAvailabilityRequest) (*dto.MemoryAvailabilityResponse, errorhandler.ApiError) {
 	var memoryResponse *dto.MemoryAvailabilityResponse
-
+	// TODO: Implement me
 	return memoryResponse, nil
+}
+
+func (repository *MemoryRepository) InformProcessTermination(_ context.Context, _ *dto.MemoryProcessTerminationRequest) (*dto.MemoryProcessTerminationResponse, errorhandler.ApiError) {
+	// TODO: Implement me
+	return nil, nil
 }
