@@ -35,7 +35,7 @@ func (fifo *FifoLongTermSchedulerStrategy) PlanningQueue(newProcessQueue *queue.
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(
-	susProcessQueue,
+	susProcessQueue, // TODO: Esta bien esto?
 	newProcessQueue,
 	readyProcessQueue *queue.ProcessQueue,
 ) {
