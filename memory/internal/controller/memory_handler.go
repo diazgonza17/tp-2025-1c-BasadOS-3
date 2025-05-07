@@ -64,8 +64,8 @@ func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
 	router.Mux.Get(basePath+"/free-space", handler.getFreeMemoryOperation)
 	router.Mux.Post(basePath+"/reserve-space", handler.reserveSpaceOperation)
-	router.Mux.Post(basePath+"/pid/instructions/", handler.getInstructionsByPIDOperation)
-	router.Mux.Post(basePath+"/pid/instruction-line/", handler.getInstructionByLineOperation)
+	router.Mux.Post(basePath+"/pid/instructions", handler.getInstructionsByPIDOperation)
+	router.Mux.Post(basePath+"/pid/instruction-line", handler.getInstructionByLineOperation)
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {

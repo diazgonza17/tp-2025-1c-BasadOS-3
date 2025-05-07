@@ -7,6 +7,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 func GetInstructionByLineServiceFactory() *GetInstructionByLineService {
@@ -21,7 +22,10 @@ type GetInstructionByLineService struct {
 }
 
 func (service *GetInstructionByLineService) Execute(_ context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, error) {
-	filePath := filepath.Join("memory", fmt.Sprintf("%s.txt", req.PID))
+	_, currentFile, _, _ := runtime.Caller(0)
+	projectRoot := filepath.Join(filepath.Dir(currentFile), "..", "..", "..")
+
+	filePath := filepath.Join(projectRoot, "memory", fmt.Sprintf("%s.txt", req.PID))
 
 	file, err := os.Open(filePath)
 	if err != nil {

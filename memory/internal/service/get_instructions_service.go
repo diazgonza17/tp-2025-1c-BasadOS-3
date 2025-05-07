@@ -6,6 +6,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 func GetInstructionsServiceFactory() *GetInstructionsService {
@@ -20,9 +21,12 @@ type GetInstructionsService struct {
 }
 
 func (service *GetInstructionsService) Execute(_ context.Context, req *contracts.PIDRequest) (*contracts.InstructionsResponse, error) {
-	filePath := filepath.Join("memory", fmt.Sprintf("%s.txt", req.PID))
-	content, err := os.ReadFile(filePath)
+	_, currentFile, _, _ := runtime.Caller(0)
+	projectRoot := filepath.Join(filepath.Dir(currentFile), "..", "..", "..")
 
+	filePath := filepath.Join(projectRoot, "memory", fmt.Sprintf("%s.txt", req.PID))
+
+	content, err := os.ReadFile(filePath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, fmt.Errorf("file for PID %s not found", req.PID)
