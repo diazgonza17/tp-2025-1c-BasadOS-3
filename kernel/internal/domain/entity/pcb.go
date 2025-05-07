@@ -11,13 +11,15 @@ import (
 // ME (Metrica de Estado) almacena un mapa con el estado del proceso y la cantidad de veces en las que estuvo en dicho estado.
 // MT (Metrica de Tiempo) almacena un mapa con el estado del proceso y el tiempo transcurrido en dicho estado.
 type PCB struct {
-	PID    int
-	PC     int
-	ME     map[enum.ProcessStatus]int
-	MT     map[enum.ProcessStatus]time.Duration // TODO: Como reflejo esta duracion
-	Status enum.ProcessStatus
-	IoName string
-	Size   int
+	PID       int
+	PC        int
+	ME        map[enum.ProcessStatus]int
+	MT        map[enum.ProcessStatus]time.Duration
+	Status    enum.ProcessStatus
+	IoName    string
+	Size      int
+	UpdatedAt *time.Time // TODO: Medir la metrica con esto
+	CreatedAt *time.Time
 }
 
 func (p *PCB) changeStatus(newStatus enum.ProcessStatus) {
