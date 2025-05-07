@@ -25,7 +25,7 @@ func (service *GetInstructionByLineService) Execute(_ context.Context, req *cont
 	_, currentFile, _, _ := runtime.Caller(0)
 	projectRoot := filepath.Join(filepath.Dir(currentFile), "..", "..", "..")
 
-	filePath := filepath.Join(projectRoot, "memory", fmt.Sprintf("%s.txt", req.PID))
+	filePath := filepath.Join(projectRoot, "memory/instruction_files", fmt.Sprintf("%s.txt", req.PID))
 
 	file, err := os.Open(filePath)
 	if err != nil {
