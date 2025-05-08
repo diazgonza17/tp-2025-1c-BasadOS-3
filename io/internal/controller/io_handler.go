@@ -19,16 +19,18 @@ import (
 	"github.com/sisoputnfrba/tp-golang/io/internal/repository"
 )
 
-func IoHandlerFactory() baserest.Handler {
+func IoHandlerFactory(name string) baserest.Handler {
 	return newIoHandler(
+		name,
 		mapper.MapperFactory(),
 		repository.KernelRepositoryFactory(),
 		service.IoServiceFactory(),
 	)
 }
 
-func newIoHandler(automapper mapper.Mapper, kernelRepository *repository.KernelRepository, service *service.IoService) *IoHandler {
+func newIoHandler(name string, automapper mapper.Mapper, kernelRepository *repository.KernelRepository, service *service.IoService) *IoHandler {
 	return &IoHandler{
+		name:             name,
 		autoMapper:       automapper,
 		kernelRepository: kernelRepository,
 		ioService:        service,
@@ -36,6 +38,7 @@ func newIoHandler(automapper mapper.Mapper, kernelRepository *repository.KernelR
 }
 
 type IoHandler struct {
+	name             string
 	autoMapper       mapper.Mapper
 	kernelRepository *repository.KernelRepository
 	ioService        *service.IoService
@@ -44,11 +47,11 @@ type IoHandler struct {
 func (handler *IoHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
 	router.Mux.Get(basePath+"/ping-kernel", handler.pingKernelOperation)
+	router.Mux.Post(basePath+"/handshake", handler.handshakeKernel)
 	router.Mux.Post(basePath+"/operation", handler.handleIoOperation)
 }
 
 func (handler *IoHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
-	// ver de agregar el nombre del modulo aca
 	responseBody := httpmessages.PingMessage{
 		Message: "pong",
 		From:    "io",
@@ -59,14 +62,35 @@ func (handler *IoHandler) pingOperation(w http.ResponseWriter, _ *http.Request) 
 
 func (handler *IoHandler) pingKernelOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	kernelRepository := repository.KernelRepositoryFactory()
+	kernelRepository := handler.kernelRepository
 
 	kernelMessage, err := kernelRepository.PingKernel(ctx)
 	if err != nil {
 		slog.Error("Error on ping kernel operation:", err)
+		_ = encoder.EncodeJSON(w, errorhandler.NewInternalServerApiError(ctx, "Error", "Ping", className, err), http.StatusInternalServerError)
+		return
 	}
 
 	kernelMessage.To = shared.ModuleName
+	_ = encoder.EncodeJSON(w, kernelMessage, http.StatusOK)
+}
+
+func (handler *IoHandler) handshakeKernel(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	kernelRepository := handler.kernelRepository
+
+	handshake := httpmessages.HandshakeMessage{
+		Name: handler.name,
+		IP:   shared.GetIoConfig().IpIo,
+		Port: shared.GetIoConfig().PortIo,
+	}
+
+	kernelMessage, err := kernelRepository.HandshakeKernel(ctx, handshake)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, errorhandler.NewInternalServerApiError(ctx, "Error", "Handshake", className, err), http.StatusInternalServerError)
+		return
+	}
+
 	_ = encoder.EncodeJSON(w, kernelMessage, http.StatusOK)
 }
 

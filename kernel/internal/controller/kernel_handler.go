@@ -34,6 +34,7 @@ func (handler *kernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
 	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
 	router.Mux.Post(basePath+"/io/finish", handler.finishIoOperation)
+	router.Mux.Post(basePath+"/io/handshake", handler.handshakeIo)
 }
 
 func (handler *kernelHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -55,6 +56,18 @@ func (handler *kernelHandler) pingMemoryOperation(w http.ResponseWriter, r *http
 
 	memoryMessage.To = shared.ModuleName
 	_ = encoder.EncodeJSON(w, memoryMessage, http.StatusOK)
+}
+
+func (handler *kernelHandler) handshakeIo(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var message httpmessages.HandshakeMessage
+	if err := json.NewDecoder(r.Body).Decode(&message); err != nil {
+		_ = encoder.EncodeJSON(w, errorhandler.NewBadRequestApiError(ctx, "Error decoding request body", className, err), http.StatusBadRequest)
+		return
+	}
+
+	_ = encoder.EncodeJSON(w, message, http.StatusOK)
 }
 
 func (handler *kernelHandler) finishIoOperation(w http.ResponseWriter, r *http.Request) {

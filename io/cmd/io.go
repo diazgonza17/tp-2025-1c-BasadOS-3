@@ -2,6 +2,7 @@ package main
 
 import (
 	"log/slog"
+	"os"
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
@@ -20,11 +21,16 @@ func main() {
 	shared.InitLogger("io_logs.log")
 	defer shared.Logger().CloseFile()
 
-	// chequear argumentos y agregar manejo del nombre del archivo
+	if len(os.Args) < 2 {
+		slog.Error("Error: Missing argument. Usage: io <io_name>")
+		os.Exit(1)
+	}
+
+	ioName := os.Args[1]
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetIoConfig().PortIo))
-	ioHandler := controller.IoHandlerFactory()
+	ioHandler := controller.IoHandlerFactory(ioName)
 	ioHandler.RegisterRoutes(r)
 
 	if appErr := runWebApp(r); appErr != nil {

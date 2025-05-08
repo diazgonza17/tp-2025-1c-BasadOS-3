@@ -38,6 +38,25 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessag
 	return message, nil
 }
 
+func (repository *KernelRepository) HandshakeKernel(ctx context.Context, handshakeMessage httpmessages.HandshakeMessage) (*httpmessages.PingMessage, errorhandler.ApiError) {
+	body, err := json.Marshal(handshakeMessage)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize handshake message", kernelRepositoryClass, err)
+	}
+
+	response, err := repository.httpClient.Post(ctx, "/io/handshake", gohttpclient.WithBody(body))
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error handshaking kernel", kernelRepositoryClass, err)
+	}
+
+	var handshakeResponse *httpmessages.PingMessage
+	if err = json.Unmarshal(response.Body(), &handshakeResponse); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to deserialize handshake response", kernelRepositoryClass, err)
+	}
+
+	return handshakeResponse, nil
+}
+
 func (repository *KernelRepository) InformIoFinish(ctx context.Context, PID int) errorhandler.ApiError {
 	payload := map[string]int{"PID": PID}
 	body, err := json.Marshal(payload)
