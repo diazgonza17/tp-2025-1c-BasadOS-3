@@ -2,6 +2,8 @@ package queue
 
 import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
+	"log/slog"
+	"strconv"
 	"sync"
 )
 
@@ -50,4 +52,16 @@ func (q *ProcessQueue) Len() int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return len(q.items)
+}
+
+func (q *ProcessQueue) PrintQueue() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for i := range q.items {
+		slog.Info(
+			"Item [ "+strconv.Itoa(i)+" ] ==> ",
+			"PID: "+strconv.Itoa(q.items[i].PID),
+			"STATUS: "+q.items[i].Status.String(),
+		)
+	}
 }

@@ -29,15 +29,11 @@ type FifoLongTermSchedulerStrategy struct {
 }
 
 // PlanningQueue method Without behavior in fifo strategy
-func (fifo *FifoLongTermSchedulerStrategy) PlanningQueue(newProcessQueue *queue.ProcessQueue) {
+func (fifo *FifoLongTermSchedulerStrategy) PlanningQueue(_ *queue.ProcessQueue) {
 	return
 }
 
-func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(
-	susProcessQueue,
-	newProcessQueue,
-	readyProcessQueue *queue.ProcessQueue,
-) {
+func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(susProcessQueue, newProcessQueue, readyProcessQueue *queue.ProcessQueue) {
 	nextProcess := susProcessQueue.Peek()
 	if nextProcess != nil {
 		nextProcess.ChangeStatus(enum.ProcessStatusNew)
@@ -71,7 +67,7 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(
 	}
 
 	if result := newProcessQueue.Dequeue(nextProcess); result {
-		// TODO: Cambiar el estado del proceso
+		nextProcess.ChangeStatus(enum.ProcessStatusReady)
 		readyProcessQueue.Enqueue(nextProcess)
 	}
 }

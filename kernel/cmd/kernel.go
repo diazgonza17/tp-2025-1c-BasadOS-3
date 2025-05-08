@@ -74,7 +74,7 @@ func main() {
 
 	// Inicio de los planificadores (al presionar "Enter")
 	time.Sleep(300 * time.Millisecond) // Pequeño sleep para que levante correctamente la api
-	fmt.Println("¨\nPresione enter para comenzar...")
+	fmt.Println("¨\nPress enter to start...")
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 
 	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
