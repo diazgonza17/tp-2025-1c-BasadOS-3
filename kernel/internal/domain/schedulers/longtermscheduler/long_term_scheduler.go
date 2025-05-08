@@ -1,6 +1,7 @@
 package longtermscheduler
 
 import (
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
@@ -52,7 +53,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 			break
 		}
 
-		slog.Info("LongTermScheduler - New message received: %v\n", schedulerNew)
+		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew))
 
 		switch schedulerNew.NewStatus {
 		case enum.ProcessStatusNew:
