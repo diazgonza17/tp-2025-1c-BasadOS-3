@@ -8,6 +8,7 @@ type KernelConfig struct {
 	SchedulerAlgorithm    string `yaml:"scheduler_algorithm"`
 	ReadyIngressAlgorithm string `yaml:"ready_ingress_algorithm"`
 	Alpha                 string `yaml:"alpha"`
+	InitialEstimate       int    `yaml:"initial_estimate"`
 	SuspensionTime        int    `yaml:"suspension_time"`
 	LogLevel              string `yaml:"log_level"`
 }
