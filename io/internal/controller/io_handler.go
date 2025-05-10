@@ -47,7 +47,7 @@ type IoHandler struct {
 func (handler *IoHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
 	router.Mux.Get(basePath+"/ping-kernel", handler.pingKernelOperation)
-	router.Mux.Post(basePath+"/handshake", handler.handshakeKernel)
+	router.Mux.Post(basePath+"/handshake", handler.handshakeKernelOperation)
 	router.Mux.Post(basePath+"/operation", handler.handleIoOperation)
 }
 
@@ -62,9 +62,7 @@ func (handler *IoHandler) pingOperation(w http.ResponseWriter, _ *http.Request) 
 
 func (handler *IoHandler) pingKernelOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	kernelRepository := handler.kernelRepository
-
-	kernelMessage, err := kernelRepository.PingKernel(ctx)
+	kernelMessage, err := handler.kernelRepository.PingKernel(ctx)
 	if err != nil {
 		slog.Error("Error on ping kernel operation:", err)
 		_ = encoder.EncodeJSON(w, errorhandler.NewInternalServerApiError(ctx, "Error", "Ping", className, err), http.StatusInternalServerError)
@@ -75,9 +73,8 @@ func (handler *IoHandler) pingKernelOperation(w http.ResponseWriter, r *http.Req
 	_ = encoder.EncodeJSON(w, kernelMessage, http.StatusOK)
 }
 
-func (handler *IoHandler) handshakeKernel(w http.ResponseWriter, r *http.Request) {
+func (handler *IoHandler) handshakeKernelOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	kernelRepository := handler.kernelRepository
 
 	handshake := httpmessages.HandshakeMessage{
 		Name: handler.name,
@@ -85,7 +82,7 @@ func (handler *IoHandler) handshakeKernel(w http.ResponseWriter, r *http.Request
 		Port: shared.GetIoConfig().PortIo,
 	}
 
-	kernelMessage, err := kernelRepository.HandshakeKernel(ctx, handshake)
+	kernelMessage, err := handler.kernelRepository.HandshakeKernel(ctx, handshake)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, errorhandler.NewInternalServerApiError(ctx, "Error", "Handshake", className, err), http.StatusInternalServerError)
 		return
