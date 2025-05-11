@@ -1,0 +1,22 @@
+@startuml
+participant longTermScheduler as kernel
+participant Memory as memory
+
+activate kernel
+
+'' TODO: definir quien notificara o como se notificara el schedulers de la finalizacion de un proceso
+--> kernel : endProcessEvent(ProcessInfo)
+
+kernel -> kernel : endProcess()
+
+kernel -> memory : notifyEndProcess()
+activate memory
+memory --> kernel
+deactivate memory
+
+kernel -> kernel : logStatusMetric()
+
+''TODO: Que se debe hacer aca si se encuentran procesos que pueden ir a la cola "NEW"???
+kernel -> kernel : lookUpSuspReadyQueue()
+
+@enduml

@@ -1,4 +1,9 @@
 package controller
 
 const basePath = "/kernel"
-const className = "KernelHandler"
+
+const className = "kernelHandler"
+
+const (
+	badRequestErrorMessage = "invalid request payload"
+)
