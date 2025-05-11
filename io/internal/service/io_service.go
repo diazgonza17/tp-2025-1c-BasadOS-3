@@ -26,21 +26,23 @@ type IoService struct {
 
 func (service *IoService) Execute(operation *dto.IoOperation) {
 	ctx := context.Background()
+	pid := operation.PID
+	dur := operation.Time
 
 	shared.Logger().Info(
-		fmt.Sprintf("## PID: %d - Inicio de IO - Tiempo: %d", operation.PID, operation.Time),
+		fmt.Sprintf("## PID: %d - Inicio de IO - Tiempo: %d", pid, dur),
 	)
 
-	time.Sleep(time.Duration(operation.Time) * time.Millisecond)
+	time.Sleep(time.Duration(dur) * time.Millisecond)
 
 	shared.Logger().Info(
-		fmt.Sprintf("## PID: %d - Fin de IO", operation.PID),
+		fmt.Sprintf("## PID: %d - Fin de IO", pid),
 	)
 
-	err := service.kernelRepository.InformIoFinish(ctx, operation.PID)
+	err := service.kernelRepository.InformIoFinish(ctx, pid)
 	if err != nil {
 		shared.Logger().Error(
-			fmt.Sprintf("## PID: %d - Error al informar el fin de IO", operation.PID),
+			fmt.Sprintf("## PID: %d - Error al informar el fin de IO", pid),
 			err,
 		)
 	}

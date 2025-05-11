@@ -85,3 +85,7 @@ func NewApiErrorFromBytes(data []byte) (ApiError, error) {
 	e := json.Unmarshal(data, err)
 	return err, e
 }
+
+func NewServiceUnavailableError(ctx context.Context, message, class string, cause error) ApiError {
+	return &ApiErr{ErrMessage: message, Err: "service_unavailable", ErrClass: class, ErrStatus: http.StatusServiceUnavailable, ErrCause: getCauseList(cause)}
+}
