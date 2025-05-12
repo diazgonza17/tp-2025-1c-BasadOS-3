@@ -32,20 +32,21 @@ type ServiceLocator struct {
 }
 
 // ReturnCpuInstance it returns a instance of cpuRepository
-// which is not being used. If there are not
-// one available, it returns the first one in the slice
-func (sl *ServiceLocator) ReturnCpuInstance() repository.BaseCpuRepository {
+// which is not being used and its index in the list of repositories.
+// If there are not one available, it returns null and -1.
+func (sl *ServiceLocator) ReturnCpuInstance() (int, repository.BaseCpuRepository) {
 	if len(sl.cpuRepositoriesControlDTO) == 0 {
-		return nil
+		return -1, nil
 	}
 
-	for i := range sl.cpuRepositoriesControlDTO {
-		if sl.cpuRepositoriesControlDTO[i].isAvailable {
-			return sl.cpuRepositoriesControlDTO[i].cpuRepository
+	for index := range sl.cpuRepositoriesControlDTO {
+		if sl.cpuRepositoriesControlDTO[index].isAvailable {
+			sl.cpuRepositoriesControlDTO[index].isAvailable = false
+			return index, sl.cpuRepositoriesControlDTO[index].cpuRepository
 		}
 	}
 
-	return nil
+	return -1, nil
 }
 
 // ReturnIoInstance it returns a instance of ioRepository
@@ -73,4 +74,8 @@ func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuReposit
 
 func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.BaseIoRepository) {
 	sl.ioRepositoriesByName[ioName] = ioRepository
+}
+
+func (sl *ServiceLocator) EnableCpuInstance(index int) {
+	sl.cpuRepositoriesControlDTO[index].isAvailable = true
 }

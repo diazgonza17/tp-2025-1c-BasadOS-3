@@ -7,6 +7,6 @@ import (
 type BaseServiceLocator interface {
 	AddIoInstance(ioName string, ioRepository repository.BaseIoRepository)
 	AddCpuInstance(ioRepository repository.BaseCpuRepository)
-	ReturnCpuInstance() repository.BaseCpuRepository
+	ReturnCpuInstance() (int, repository.BaseCpuRepository)
 	ReturnIoInstance(ioName string) repository.BaseIoRepository
 }

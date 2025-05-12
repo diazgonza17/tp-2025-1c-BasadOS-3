@@ -21,23 +21,16 @@ func newCpuRepository(httpClient *gohttpclient.Client) *CpuRepository {
 }
 
 type CpuRepository struct {
-	httpClient  *gohttpclient.Client
-	isBeingUsed bool // TODO: Checkear si esto esta bien
-}
-
-func (repository *CpuRepository) IsAvailable() bool {
-	return repository.isBeingUsed
+	httpClient *gohttpclient.Client
 }
 
 func (repository *CpuRepository) DispatchProcess(_ context.Context, _ *contracts.DispatchProcessRequest) errorhandler.ApiError {
-	repository.isBeingUsed = true
 	defer func() { repository.isBeingUsed = false }()
 
 	return nil
 }
 
 func (repository *CpuRepository) SentInterrupt(_ context.Context, _ *contracts.InterruptRequest) errorhandler.ApiError {
-	repository.isBeingUsed = true
 	defer func() { repository.isBeingUsed = false }()
 
 	return nil
