@@ -4,44 +4,48 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 )
 
+type cpuRepositoryControlDTO struct {
+	isAvailable   bool
+	cpuRepository repository.BaseCpuRepository
+}
+
 func ServiceLocatorFactory() *ServiceLocator {
-	cpuRepositoryList := make([]repository.BaseCpuRepository, 0)
+	cpuRepositoriesControlList := make([]*cpuRepositoryControlDTO, 0)
 	ioRepositoryByName := make(map[string]repository.BaseIoRepository)
 
 	return newServiceLocator(
-		cpuRepositoryList,
+		cpuRepositoriesControlList,
 		ioRepositoryByName,
 	)
 }
 
-func newServiceLocator(cpuRepositories []repository.BaseCpuRepository, ioRepositoriesByName map[string]repository.BaseIoRepository) *ServiceLocator {
+func newServiceLocator(cpuRepositoriesControl []*cpuRepositoryControlDTO, ioRepositoriesByName map[string]repository.BaseIoRepository) *ServiceLocator {
 	return &ServiceLocator{
-		cpuRepositories:      cpuRepositories,
-		ioRepositoriesByName: ioRepositoriesByName,
+		cpuRepositoriesControlDTO: cpuRepositoriesControl,
+		ioRepositoriesByName:      ioRepositoriesByName,
 	}
 }
 
-// ServiceLocator singleton service locator service
 type ServiceLocator struct {
-	cpuRepositories      []repository.BaseCpuRepository
-	ioRepositoriesByName map[string]repository.BaseIoRepository
+	cpuRepositoriesControlDTO []*cpuRepositoryControlDTO
+	ioRepositoriesByName      map[string]repository.BaseIoRepository
 }
 
 // ReturnCpuInstance it returns a instance of cpuRepository
 // which is not being used. If there are not
 // one available, it returns the first one in the slice
 func (sl *ServiceLocator) ReturnCpuInstance() repository.BaseCpuRepository {
-	if len(sl.cpuRepositories) == 0 {
+	if len(sl.cpuRepositoriesControlDTO) == 0 {
 		return nil
 	}
 
-	for i := range sl.cpuRepositories {
-		if sl.cpuRepositories[i].IsAvailable() {
-			return sl.cpuRepositories[i]
+	for i := range sl.cpuRepositoriesControlDTO {
+		if sl.cpuRepositoriesControlDTO[i].isAvailable {
+			return sl.cpuRepositoriesControlDTO[i].cpuRepository
 		}
 	}
 
-	return sl.cpuRepositories[0]
+	return nil
 }
 
 // ReturnIoInstance it returns a instance of ioRepository
@@ -60,7 +64,11 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 }
 
 func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuRepository) {
-	sl.cpuRepositories = append(sl.cpuRepositories, cpuRepository)
+	cpuRepositoryControlDTO := &cpuRepositoryControlDTO{
+		isAvailable:   true,
+		cpuRepository: cpuRepository,
+	}
+	sl.cpuRepositoriesControlDTO = append(sl.cpuRepositoriesControlDTO, cpuRepositoryControlDTO)
 }
 
 func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.BaseIoRepository) {
