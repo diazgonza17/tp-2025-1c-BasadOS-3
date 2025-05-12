@@ -7,6 +7,10 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 )
 
+type SchedulerShortTermStrategy interface {
+	PerformScheduleOperation()
+}
+
 func NewShortTermScheduler(
 	newsChannel chan dto.SchedulerNew,
 	readyProcessQueue *queue.ProcessQueue,
@@ -49,4 +53,15 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 	}
 
+}
+
+func (scheduler *ShortTermScheduler) retrieveSchedulerStrategy(strategyType enum.SchedulerAlgorithm) SchedulerShortTermStrategy {
+	strategyMap := map[enum.SchedulerAlgorithm]SchedulerShortTermStrategy{
+		enum.FifoAlgorithm: FifoShortTermStrategyFactory(scheduler.newsChannel),
+	}
+
+	if strategy, ok := strategyMap[strategyType]; ok {
+		return strategy
+	}
+	return nil
 }
