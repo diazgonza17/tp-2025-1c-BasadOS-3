@@ -40,3 +40,36 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*http.PingM
 
 	return message, nil
 }
+
+func (repository *MemoryRepository) ReadMemory(ctx context.Context, request *http.ReadMemoryRequest) (*http.ReadMemoryResponse, errorhandler.ApiError) {
+	jsonBody, err := json.Marshal(request)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for read", memoryRepositoryClass, err)
+	}
+
+	response, err := repository.httpClient.Post(ctx, "/read", gohttpclient.WithBody(jsonBody))
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling read", memoryRepositoryClass, err)
+	}
+
+	var readResponse *http.ReadMemoryResponse
+	if err = json.Unmarshal(response.Body(), &readResponse); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize read response", memoryRepositoryClass, err)
+	}
+
+	return readResponse, nil
+}
+
+func (repository *MemoryRepository) WriteMemory(ctx context.Context, request *http.WriteMemoryRequest) errorhandler.ApiError {
+	jsonBody, err := json.Marshal(request)
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for write", memoryRepositoryClass, err)
+	}
+
+	_, err = repository.httpClient.Post(ctx, "/write", gohttpclient.WithBody(jsonBody))
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling write", memoryRepositoryClass, err)
+	}
+
+	return nil
+}
