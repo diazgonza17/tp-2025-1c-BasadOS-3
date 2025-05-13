@@ -8,7 +8,13 @@ import (
 )
 
 type SchedulerShortTermStrategy interface {
-	PerformScheduleOperation()
+	PerformExecProcessOperation()
+	SetupStrategy(
+		readyProcessQueue *queue.ProcessQueue,
+		blockedProcessQueue *queue.ProcessQueue,
+		runningProcessQueue *queue.ProcessQueue,
+		blockedProcessByIoQueue map[string]*queue.ProcessQueue,
+	)
 }
 
 func NewShortTermScheduler(
@@ -33,13 +39,22 @@ type ShortTermScheduler struct {
 	blockedProcessQueue     *queue.ProcessQueue
 	execProcessQueue        *queue.ProcessQueue
 	exitBlockedProcessQueue *queue.ProcessQueue
+
+	// Procesos blockeados por dispositivo io
+	blockedProcessByIoQueue map[string]*queue.ProcessQueue
 }
 
 func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
+	shortTermStrategy := scheduler.retrieveSchedulerStrategy(strategyType)
+	shortTermStrategy.SetupStrategy(
+		scheduler.readyProcessQueue,
+		scheduler.blockedProcessQueue,
+		scheduler.execProcessQueue,
+		scheduler.blockedProcessByIoQueue,
+	)
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		// Solo escucha los mensajes destinados al long term scheduler
 		if schedulerNew.Receiver != enum.SubModuleShortTermScheduler {
 			scheduler.newsChannel <- schedulerNew
 			continue
@@ -50,7 +65,10 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 		}
 
 		fmt.Printf("ShortTermScheduler - New message received: %v\n", schedulerNew)
-
+		switch schedulerNew.NewStatus {
+		case enum.ProcessStatusReady:
+			shortTermStrategy.PerformExecProcessOperation()
+		}
 	}
 
 }

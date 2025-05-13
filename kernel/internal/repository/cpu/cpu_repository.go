@@ -5,6 +5,7 @@ import (
 	"github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"strconv"
 )
 
@@ -24,7 +25,7 @@ type CpuRepository struct {
 	httpClient *gohttpclient.Client
 }
 
-func (repository *CpuRepository) DispatchProcess(_ context.Context, _ *contracts.DispatchProcessRequest) errorhandler.ApiError {
+func (repository *CpuRepository) DispatchProcess(_ context.Context, _ *dto.DispatchProcessRequest) errorhandler.ApiError {
 	defer func() { repository.isBeingUsed = false }()
 
 	return nil
