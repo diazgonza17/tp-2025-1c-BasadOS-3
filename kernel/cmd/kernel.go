@@ -39,10 +39,23 @@ func main() {
 	// Init service locator
 	shared.InitServiceLocator()
 
+	// Setup de los canales de comunicacion
+	schedulersNewsChannel := make(chan dto.SchedulerNew)
+
+	// Setup de las colas de procesos
+	newProcessQueue := queue.NewQueue()
+	blockedProcessQueue := queue.NewQueue()
+	readyProcessQueue := queue.NewQueue()
+	susReadyProcessQueue := queue.NewQueue()
+	susBlockedProcessQueue := queue.NewQueue()
+	exitProcessQueue := queue.NewQueue()
+	execProcessQueue := queue.NewQueue()
+
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
+	kernelHandler.SetupHandler(schedulersNewsChannel, newProcessQueue)
 
 	var wgApi sync.WaitGroup
 	wgApi.Add(1)
@@ -54,19 +67,6 @@ func main() {
 			shared.Logger().Error("Error running server", fmt.Sprintf("cause: %s", appErr))
 		}
 	}()
-
-	// Setup de los canales de comunicacion
-	schedulersNewsChannel := make(chan dto.SchedulerNew)
-	kernelHandler.SetupNewsChannel(schedulersNewsChannel)
-
-	// Setup de las colas de procesos
-	newProcessQueue := queue.NewQueue()
-	blockedProcessQueue := queue.NewQueue()
-	readyProcessQueue := queue.NewQueue()
-	susReadyProcessQueue := queue.NewQueue()
-	susBlockedProcessQueue := queue.NewQueue()
-	exitProcessQueue := queue.NewQueue()
-	execProcessQueue := queue.NewQueue()
 
 	// Setup de los schedulers
 	ltScheduler := longtermscheduler.NewLongTermScheduler(schedulersNewsChannel, newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyProcessQueue)

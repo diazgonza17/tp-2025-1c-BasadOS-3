@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"strconv"
 )
@@ -29,6 +28,6 @@ func (repository *CpuRepository) DispatchProcess(_ context.Context, _ *dto.Dispa
 	return nil
 }
 
-func (repository *CpuRepository) SentInterrupt(_ context.Context, _ *contracts.InterruptRequest) errorhandler.ApiError {
+func (repository *CpuRepository) SentInterrupt(_ context.Context, _ *dto.InterruptRequest) errorhandler.ApiError {
 	return nil
 }
