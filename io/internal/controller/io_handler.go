@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"sync"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
@@ -26,15 +25,17 @@ func IoHandlerFactory(name string) baserest.Handler {
 		mapper.MapperFactory(),
 		repository.KernelRepositoryFactory(),
 		service.IoServiceFactory(),
+		make(chan struct{}, shared.GetIoConfig().MaxIoQueue),
 	)
 }
 
-func newIoHandler(name string, automapper mapper.Mapper, kernelRepository *repository.KernelRepository, service *service.IoService) *IoHandler {
+func newIoHandler(name string, automapper mapper.Mapper, kernelRepository *repository.KernelRepository, service *service.IoService, sem chan struct{}) *IoHandler {
 	return &IoHandler{
 		name:             name,
 		autoMapper:       automapper,
 		kernelRepository: kernelRepository,
 		ioService:        service,
+		sem:              sem,
 	}
 }
 
@@ -43,6 +44,7 @@ type IoHandler struct {
 	autoMapper       mapper.Mapper
 	kernelRepository *repository.KernelRepository
 	ioService        *service.IoService
+	sem              chan struct{}
 }
 
 func (handler *IoHandler) RegisterRoutes(router *router.Router) {
@@ -94,6 +96,7 @@ func (handler *IoHandler) handshakeKernelOperation(w http.ResponseWriter, r *htt
 
 func (handler *IoHandler) handleIoOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	ioSem := handler.sem
 
 	var req contracts.IoOperationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -107,14 +110,15 @@ func (handler *IoHandler) handleIoOperation(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	var wgOperation sync.WaitGroup
-	wgOperation.Add(1)
-
-	go func() {
-		defer wgOperation.Done()
-		handler.ioService.Execute(&operation)
-	}()
-
-	w.WriteHeader(http.StatusAccepted)
-	wgOperation.Wait()
+	select {
+	case ioSem <- struct{}{}:
+		go func(op dto.IoOperation) {
+			defer func() { <-ioSem }()
+			handler.ioService.Execute(&op)
+		}(operation)
+		w.WriteHeader(http.StatusAccepted)
+		return
+	default:
+		_ = encoder.EncodeJSON(w, errorhandler.NewServiceUnavailableError(ctx, "Error: too many requests", className, nil), http.StatusServiceUnavailable)
+	}
 }
