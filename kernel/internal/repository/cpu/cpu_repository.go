@@ -26,13 +26,9 @@ type CpuRepository struct {
 }
 
 func (repository *CpuRepository) DispatchProcess(_ context.Context, _ *dto.DispatchProcessRequest) errorhandler.ApiError {
-	defer func() { repository.isBeingUsed = false }()
-
 	return nil
 }
 
 func (repository *CpuRepository) SentInterrupt(_ context.Context, _ *contracts.InterruptRequest) errorhandler.ApiError {
-	defer func() { repository.isBeingUsed = false }()
-
 	return nil
 }
