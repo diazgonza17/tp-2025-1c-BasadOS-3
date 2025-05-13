@@ -20,12 +20,6 @@ import (
 )
 
 func main() {
-	// Load program args
-	if len(os.Args) < 3 {
-		shared.Logger().Error("Missing required arguments: FileName, FileSize")
-		return
-	}
-
 	// Load and map configs
 	if err := shared.InitKernelConfig("kernel.config.yml"); err != nil {
 		slog.Error("Error mapping config", err)
@@ -35,6 +29,12 @@ func main() {
 	// Init logger
 	shared.InitLogger("kernel_logs.log")
 	defer shared.Logger().CloseFile()
+
+	// Load program args
+	if len(os.Args) < 3 {
+		shared.Logger().Error("Missing required arguments: FileName, FileSize")
+		return
+	}
 
 	// Init service locator
 	shared.InitServiceLocator()
@@ -57,6 +57,7 @@ func main() {
 
 	// Setup de los canales de comunicacion
 	schedulersNewsChannel := make(chan dto.SchedulerNew)
+	kernelHandler.SetupNewsChannel(schedulersNewsChannel)
 
 	// Setup de las colas de procesos
 	newProcessQueue := queue.NewQueue()
