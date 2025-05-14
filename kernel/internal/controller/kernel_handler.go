@@ -232,6 +232,10 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		PID:       processToBlock.PID,
 		NewStatus: enum.ProcessStatusBlocked,
 		Receiver:  enum.SubModuleShortTermScheduler,
+		IoRequest: &dto.IoRequest{
+			DeviceName:         request.DeviceName,
+			TimeInMilliseconds: request.TimeInMilliseconds,
+		},
 	}
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -247,6 +251,8 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		)
 		return
 	}
+
+	// TODO: Agregar logica desencolado del proceso de la cola del dispositivo io
 
 	processToReady := handler.blockedProcessQueue.FindByPID(request.PID)
 	if processToReady == nil {

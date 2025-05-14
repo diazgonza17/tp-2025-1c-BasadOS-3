@@ -70,3 +70,8 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 }
+
+// TODO: Completar
+func (fifo *FifoShortTermStrategy) PerformIoRequest(PID int, ioRequest *dto.IoRequest) {
+	// ioQueuesMap[DeviceName] <-- PID
+}

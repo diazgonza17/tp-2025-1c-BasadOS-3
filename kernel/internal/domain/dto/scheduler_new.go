@@ -8,4 +8,10 @@ type SchedulerNew struct {
 	NewStatus enum.ProcessStatus
 	Receiver  enum.SubmoduleName
 	Producer  enum.SubmoduleName
+	IoRequest *IoRequest
+}
+
+type IoRequest struct {
+	DeviceName         string
+	TimeInMilliseconds int
 }
