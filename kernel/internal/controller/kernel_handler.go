@@ -73,6 +73,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
 	router.Mux.Post(basePath+"/register/io", handler.registerIoOperation)
 	router.Mux.Post(basePath+"/register/cpu", handler.registerCpuOperation)
+	router.Mux.Post(basePath+"/io/finish", handler.informIoFinalizationOperation)
 	router.Mux.Post(basePath+"/syscall/init-proc", handler.initProcSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/exit", handler.exitSyscallOperation)
