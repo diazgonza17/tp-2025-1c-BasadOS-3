@@ -42,9 +42,8 @@ func (fifo *FifoShortTermStrategy) SetupStrategy(
 	fifo.blockedProcessByIoQueue = blockedProcessByIoQueue
 }
 
-func (fifo *FifoShortTermStrategy) PlanningQueue() {
-
-}
+// PlanningQueue No implementation for fifo strategy
+func (fifo *FifoShortTermStrategy) PlanningQueue() {}
 
 // PerformExecProcessOperation It retrieve the next process in ready
 // process queue and change its status to "Exec". Then it dispatch
@@ -70,8 +69,4 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		// TODO: Loggear error al despachar proceso a cpu
 		return
 	}
-}
-
-func (fifo *FifoShortTermStrategy) PerformBlockedProcessOperation() {
-
 }

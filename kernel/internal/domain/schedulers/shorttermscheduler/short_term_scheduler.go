@@ -68,8 +68,6 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 		switch schedulerNew.NewStatus {
 		case enum.ProcessStatusReady:
 			shortTermStrategy.PerformExecProcessOperation()
-		case enum.ProcessStatusBlocked:
-			shortTermStrategy.PerformExecProcessOperation()
 		}
 	}
 

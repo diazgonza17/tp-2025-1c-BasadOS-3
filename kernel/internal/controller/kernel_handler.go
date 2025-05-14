@@ -143,7 +143,7 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 
 	handler.logSyscallOperation(request.PID, enum.InitProcSyscall)
 
-	newPID := 1325 // TODO: Que va aca?
+	newPID := 1325 // TODO: Que va aca? --> Posible formula PID recibido + now
 	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
 	handler.newProcessQueue.Enqueue(newProcess)
 
@@ -223,6 +223,34 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:       processToBlock.PID,
 		NewStatus: enum.ProcessStatusBlocked,
+		Receiver:  enum.SubModuleShortTermScheduler,
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWriter, r *http.Request) {
+	var request syscallsContracts.IoFinishProcessRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	processToReady := handler.blockedProcessQueue.FindByPID(request.PID)
+	if processToReady == nil {
+		_ = encoder.EncodeJSON(w, errorhandler.NewNotFoundApiError(r.Context(), "PCB", "PID", className), http.StatusNotFound)
+		return
+	}
+
+	processToReady.ChangeStatus(enum.ProcessStatusReady)
+	handler.readyProcessQueue.Enqueue(processToReady)
+	handler.schedulersNewsChannel <- dto.SchedulerNew{
+		PID:       processToReady.PID,
+		NewStatus: enum.ProcessStatusReady,
 		Receiver:  enum.SubModuleShortTermScheduler,
 	}
 
