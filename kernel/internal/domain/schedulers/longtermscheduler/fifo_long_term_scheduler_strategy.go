@@ -2,11 +2,13 @@ package longtermscheduler
 
 import (
 	"context"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
+	"strconv"
 )
 
 func FifoLongTermSchedulerStrategyFactory(newsChannel chan dto.SchedulerNew) *FifoLongTermSchedulerStrategy {
@@ -98,12 +100,16 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(exitProcessQueue, sus
 		return
 	}
 
+	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
+	processToTerminate.LogMetrics()
+
 	nextProcess := susReadyProcessQueue.Peek()
 	if nextProcess == nil {
 		// TODO: Loggear no hay procesos en la cola de suspendedReady
 		return
 	}
 
+	nextProcess.ChangeStatus(enum.ProcessStatusNew)
 	newProcessQueue.Enqueue(nextProcess)
 	fifo.newsChannel <- dto.SchedulerNew{
 		PID:       nextProcess.PID,

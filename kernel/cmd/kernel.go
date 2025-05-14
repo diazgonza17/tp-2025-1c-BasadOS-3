@@ -55,7 +55,14 @@ func main() {
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
-	kernelHandler.SetupHandler(schedulersNewsChannel, newProcessQueue)
+	kernelHandler.SetupHandler(
+		schedulersNewsChannel,
+		newProcessQueue,
+		exitProcessQueue,
+		execProcessQueue,
+		blockedProcessQueue,
+		readyProcessQueue,
+	)
 
 	var wgApi sync.WaitGroup
 	wgApi.Add(1)
