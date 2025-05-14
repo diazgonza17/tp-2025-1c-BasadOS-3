@@ -19,6 +19,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 )
 
 type BaseRegisterDependencyService interface {
@@ -129,7 +130,6 @@ func (handler *KernelHandler) registerCpuOperation(w http.ResponseWriter, r *htt
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-// TODO: Duda aca
 func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r *http.Request) {
 	var request syscallsContracts.InitProcSyscallRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -143,9 +143,16 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 
 	handler.logSyscallOperation(request.PID, enum.InitProcSyscall)
 
-	newPID := 1325 // TODO: Que va aca? --> Posible formula PID recibido + now
+	now := time.Now()
+	newPID := request.PID + now.Minute() + now.Second()
 	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
 	handler.newProcessQueue.Enqueue(newProcess)
+
+	handler.schedulersNewsChannel <- dto.SchedulerNew{
+		PID:       newPID,
+		NewStatus: enum.ProcessStatusNew,
+		Receiver:  enum.SubModuleLongTermScheduler,
+	}
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
