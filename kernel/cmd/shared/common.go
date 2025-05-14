@@ -4,10 +4,12 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/configsloader"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/loggerwrapper"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 )
 
 var kernelConfig *dto.KernelConfig
 var logger *loggerwrapper.LoggerWrapper
+var serviceLocator *servicelocator.ServiceLocator
 
 func GetKernelConfig() *dto.KernelConfig {
 	return kernelConfig
@@ -24,4 +26,12 @@ func InitLogger(fileName string) {
 
 func Logger() *loggerwrapper.LoggerWrapper {
 	return logger
+}
+
+func InitServiceLocator() {
+	serviceLocator = servicelocator.ServiceLocatorFactory()
+}
+
+func GetServiceLocator() *servicelocator.ServiceLocator {
+	return serviceLocator
 }

@@ -1,0 +1,32 @@
+@startuml
+participant longTermScheduler as kernel
+participant Memory as memory
+
+activate kernel
+kernel -> kernel : retrieveSchedulingStrategy()
+
+''TODO: completar con el encargado de disparar el evento de nuevo proceso
+--> kernel : newProcessEvent()
+note left : Notificacion que un nuevo proceso\nfue encolado en "NEW"
+
+'' TODO: En este caso se contempla el encolado del proceso nuevo por defecto. Validar
+'' si en algun caso futuro esto va a poder resultar en que no se encole el proceso.
+kernel -> kernel : addProcessNewToQueue()
+
+'' Metodo de la estrategia (algoritmo de planificacion)
+kernel -> kernel : sortProcessNewQueue()
+
+loop foreach process in the "NEW" queue
+    kernel -> memory : requestMemory(ProcessInfo)
+    activate memory
+    memory --> kernel : memoryResponse
+
+    alt memoryResponse ok
+        kernel -> kernel : setReadyAndEnqueue(Process)
+        note left : Cambia el estado del proceso a "Ready" \ny lo agrega en la cola correspondiente
+    end
+end
+
+deactivate memory
+deactivate kernel
+@enduml
