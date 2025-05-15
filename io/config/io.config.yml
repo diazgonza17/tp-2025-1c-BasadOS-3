@@ -3,4 +3,4 @@ port_kernel: 8001
 port_io: 8003
 ip_io: "127.0.0.1"
 log_level: "DEBUG"
-max_io_queue: 4
+max_io_queue: 1
