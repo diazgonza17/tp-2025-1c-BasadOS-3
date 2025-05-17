@@ -12,14 +12,13 @@ import (
 	"github.com/sisoputnfrba/tp-golang/io/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/io/internal/service"
 
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 	"github.com/sisoputnfrba/tp-golang/io/internal/repository"
 )
 
-func IoHandlerFactory(name string) baserest.Handler {
+func IoHandlerFactory(name string) *IoHandler {
 	return newIoHandler(
 		name,
 		mapper.MapperFactory(),
@@ -119,6 +118,11 @@ func (handler *IoHandler) handleIoOperation(w http.ResponseWriter, r *http.Reque
 		w.WriteHeader(http.StatusAccepted)
 		return
 	default:
-		_ = encoder.EncodeJSON(w, errorhandler.NewServiceUnavailableError(ctx, "Error: too many requests", className, nil), http.StatusServiceUnavailable)
+		_ = encoder.EncodeJSON(w, errorhandler.NewApiError(ctx, "Too Many Requests", "Error", className, http.StatusTooManyRequests, nil), http.StatusTooManyRequests)
+		return
 	}
+}
+
+func (handler *IoHandler) CloseSemChannel() {
+	close(handler.sem)
 }

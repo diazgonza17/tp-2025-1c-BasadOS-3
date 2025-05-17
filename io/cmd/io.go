@@ -32,6 +32,7 @@ func main() {
 	r := router.NewRouter(strconv.Itoa(shared.GetIoConfig().PortIo))
 	ioHandler := controller.IoHandlerFactory(ioName)
 	ioHandler.RegisterRoutes(r)
+	defer ioHandler.CloseSemChannel()
 
 	if appErr := runWebApp(r); appErr != nil {
 		slog.Error("Error running server", appErr)
