@@ -10,6 +10,7 @@ import (
 type SchedulerShortTermStrategy interface {
 	PerformExecProcessOperation()
 	PerformIoRequest(ioRequest *dto.IoRequest)
+	UnblockProcess(PID int)
 	SetupStrategy(
 		readyProcessQueue *queue.ProcessQueue,
 		blockedProcessQueue *queue.ProcessQueue,
@@ -66,10 +67,16 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 		}
 
 		fmt.Printf("ShortTermScheduler - New message received: %v\n", schedulerNew)
-		switch schedulerNew.NewStatus {
-		case enum.ProcessStatusReady:
-			shortTermStrategy.PerformExecProcessOperation()
-		default:
+		switch schedulerNew.ActualStatus {
+		case enum.ProcessStatusReady: // Ready --> Exec
+			if schedulerNew.NewStatus == enum.ProcessStatusExec {
+				shortTermStrategy.PerformExecProcessOperation()
+			}
+		case enum.ProcessStatusBlocked: // Un proceso dejo de estar bloqueado
+			if schedulerNew.NewStatus == enum.ProcessStatusReady {
+				shortTermStrategy.UnblockProcess(schedulerNew.PID)
+			}
+		case enum.ProcessStatusExec:
 			if schedulerNew.IoRequest != nil {
 				shortTermStrategy.PerformIoRequest(schedulerNew.IoRequest)
 			}

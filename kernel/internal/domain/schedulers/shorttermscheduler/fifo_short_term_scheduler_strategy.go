@@ -54,7 +54,9 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
+	fifo.readyProcessQueue.Dequeue(nextProcess)
 	nextProcess.ChangeStatus(enum.ProcessStatusExec)
+	fifo.execProcessQueue.Enqueue(nextProcess)
 
 	serviceLocator := servicelocator.GetServiceLocator()
 	cpuIndex, cpuRepository := serviceLocator.ReturnCpuInstance()
@@ -71,13 +73,13 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	}
 }
 
-// TODO: Completar
 func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 	processToBlock := fifo.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
 		return
 	}
 
+	fifo.execProcessQueue.Dequeue(processToBlock)
 	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
 	fifo.blockedProcessQueue.Enqueue(processToBlock)
 
@@ -85,5 +87,22 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 	err := ioRepository.RequestIoOperation(ioRequest.PID, ioRequest.TimeInMilliseconds)
 	if err != nil {
 		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
+	}
+}
+
+func (fifo *FifoShortTermStrategy) UnblockProcess(PID int) {
+	processToReady := fifo.blockedProcessQueue.FindByPID(PID)
+	if processToReady == nil {
+		return
+	}
+
+	fifo.blockedProcessQueue.Dequeue(processToReady)
+	processToReady.ChangeStatus(enum.ProcessStatusReady)
+	fifo.readyProcessQueue.Enqueue(processToReady)
+	fifo.newsChannel <- dto.SchedulerNew{
+		PID:          processToReady.PID,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
 	}
 }

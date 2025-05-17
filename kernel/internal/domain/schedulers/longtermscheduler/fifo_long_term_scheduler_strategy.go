@@ -26,29 +26,52 @@ func newFifoLongTermSchedulerStrategy(memoryRepository repository.BaseMemoryRepo
 }
 
 type FifoLongTermSchedulerStrategy struct {
+	newProcessQueue      *queue.ProcessQueue
+	readyProcessQueue    *queue.ProcessQueue
+	execProcessQueue     *queue.ProcessQueue
+	susReadyProcessQueue *queue.ProcessQueue
+	exitProcessQueue     *queue.ProcessQueue
+
 	memoryRepository repository.BaseMemoryRepository
 	newsChannel      chan dto.SchedulerNew
 }
 
+func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
+	newProcessQueue,
+	readyProcessQueue,
+	execProcessQueue,
+	susReadyProcessQueue,
+	exitProcessQueue *queue.ProcessQueue,
+) {
+	fifo.newProcessQueue = newProcessQueue
+	fifo.readyProcessQueue = readyProcessQueue
+	fifo.execProcessQueue = execProcessQueue
+	fifo.susReadyProcessQueue = susReadyProcessQueue
+	fifo.exitProcessQueue = exitProcessQueue
+}
+
 // PlanningQueue method Without behavior in fifo strategy
-func (fifo *FifoLongTermSchedulerStrategy) PlanningQueue(_ *queue.ProcessQueue) {
+func (fifo *FifoLongTermSchedulerStrategy) PlanningQueue() {
 	return
 }
 
-func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(susProcessQueue, newProcessQueue, readyProcessQueue *queue.ProcessQueue) {
-	nextProcess := susProcessQueue.Peek()
+func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
+	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess != nil {
-		nextProcess.ChangeStatus(enum.ProcessStatusNew)
+		fifo.susReadyProcessQueue.Dequeue(nextProcess)
+		nextProcess.ChangeStatus(enum.ProcessStatusReady)
+		fifo.susReadyProcessQueue.Enqueue(nextProcess)
+
 		fifo.newsChannel <- dto.SchedulerNew{
-			PID:       nextProcess.PID,
-			NewStatus: enum.ProcessStatusNew,
-			Receiver:  enum.SubModuleLongTermScheduler,
-			Producer:  enum.SubModuleLongTermScheduler,
+			PID:          nextProcess.PID,
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+			Receiver:     enum.SubModuleShortTermScheduler,
 		}
-		return
+		return // TODO: que pasa con el proceso que se quiso dar de alta si habia uno en la cola de suspendido ready? se pierde?
 	}
 
-	nextProcess = newProcessQueue.Peek()
+	nextProcess = fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
 		return
 	}
@@ -68,14 +91,20 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation(susProcessQu
 		return
 	}
 
-	if result := newProcessQueue.Dequeue(nextProcess); result {
+	if result := fifo.newProcessQueue.Dequeue(nextProcess); result {
 		nextProcess.ChangeStatus(enum.ProcessStatusReady)
-		readyProcessQueue.Enqueue(nextProcess)
+		fifo.newProcessQueue.Enqueue(nextProcess)
+		fifo.newsChannel <- dto.SchedulerNew{
+			PID:          nextProcess.PID,
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+			Receiver:     enum.SubModuleShortTermScheduler,
+		}
 	}
 }
 
-func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(exitProcessQueue, susReadyProcessQueue, newProcessQueue *queue.ProcessQueue) {
-	processToTerminate := exitProcessQueue.Peek()
+func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
+	processToTerminate := fifo.execProcessQueue.FindByPID(PID)
 	if processToTerminate == nil {
 		return
 	}
@@ -90,12 +119,16 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(exitProcessQueue, sus
 		return
 	}
 
+	ok := fifo.execProcessQueue.Dequeue(processToTerminate)
+	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
+
 	if !memoryResponse.Ok {
 		// TODO: Logear respuesta negativa de la memoria para terminar un proceso
+		fifo.exitProcessQueue.Enqueue(processToTerminate)
 		return
 	}
 
-	if ok := exitProcessQueue.Dequeue(processToTerminate); !ok {
+	if !ok {
 		// TODO: Logear error al desencolar proceso a terminar
 		return
 	}
@@ -103,18 +136,20 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(exitProcessQueue, sus
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	processToTerminate.LogMetrics()
 
-	nextProcess := susReadyProcessQueue.Peek()
+	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess == nil {
 		// TODO: Loggear no hay procesos en la cola de suspendedReady
 		return
 	}
 
-	nextProcess.ChangeStatus(enum.ProcessStatusNew)
-	newProcessQueue.Enqueue(nextProcess)
+	fifo.susReadyProcessQueue.Dequeue(nextProcess)
+	nextProcess.ChangeStatus(enum.ProcessStatusReady)
+	fifo.readyProcessQueue.Enqueue(nextProcess)
+
 	fifo.newsChannel <- dto.SchedulerNew{
-		PID:       nextProcess.PID,
-		NewStatus: enum.ProcessStatusNew,
-		Receiver:  enum.SubModuleLongTermScheduler,
-		Producer:  enum.SubModuleLongTermScheduler,
+		PID:          nextProcess.PID,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
 	}
 }

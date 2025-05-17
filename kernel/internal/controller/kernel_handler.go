@@ -150,9 +150,10 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	handler.newProcessQueue.Enqueue(newProcess)
 
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
-		PID:       newPID,
-		NewStatus: enum.ProcessStatusNew,
-		Receiver:  enum.SubModuleLongTermScheduler,
+		PID:          newPID,
+		ActualStatus: enum.ProcessStatusNew,
+		NewStatus:    enum.ProcessStatusReady,
+		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -170,24 +171,12 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 	}
 
 	handler.logSyscallOperation(request.PID, enum.ExitSyscall)
-	execPCB := handler.execProcessQueue.FindByPID(request.PID)
-	if execPCB == nil {
-		_ = encoder.EncodeJSON(
-			w,
-			errorhandler.NewNotFoundApiError(r.Context(), "PCB", "PID", className),
-			http.StatusNotFound,
-		)
-		return
-	}
 
-	handler.execProcessQueue.Dequeue(execPCB)
-
-	execPCB.ChangeStatus(enum.ProcessStatusExit)
-	handler.exitProcessQueue.Enqueue(execPCB)
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
-		PID:       execPCB.PID,
-		NewStatus: enum.ProcessStatusExit,
-		Receiver:  enum.SubModuleLongTermScheduler,
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusExec,
+		NewStatus:    enum.ProcessStatusExit,
+		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -219,8 +208,9 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 	}
 
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
-		PID:      request.PID,
-		Receiver: enum.SubModuleShortTermScheduler,
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
 		IoRequest: &dto.IoRequest{
 			PID:                request.PID, // TODO: Mapear a una tarea que hacer con este PID
 			DeviceName:         request.DeviceName,
@@ -242,18 +232,10 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		return
 	}
 
-	// TODO: Agregar logica desencolado del proceso de la cola del dispositivo io
+	// TODO: Seguir aca
 
-	processToReady := handler.blockedProcessQueue.FindByPID(request.PID)
-	if processToReady == nil {
-		_ = encoder.EncodeJSON(w, errorhandler.NewNotFoundApiError(r.Context(), "PCB", "PID", className), http.StatusNotFound)
-		return
-	}
-
-	processToReady.ChangeStatus(enum.ProcessStatusReady)
-	handler.readyProcessQueue.Enqueue(processToReady)
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
-		PID:       processToReady.PID,
+		PID:       request.PID,
 		NewStatus: enum.ProcessStatusReady,
 		Receiver:  enum.SubModuleShortTermScheduler,
 	}
