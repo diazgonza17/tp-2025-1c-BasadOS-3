@@ -218,27 +218,17 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		return
 	}
 
-	processToBlock := handler.execProcessQueue.FindByPID(request.PID)
-	if processToBlock == nil {
-		_ = encoder.EncodeJSON(w, errorhandler.NewNotFoundApiError(r.Context(), "PCB", "PID", className), http.StatusNotFound)
-		return
-	}
-
-	handler.execProcessQueue.Dequeue(processToBlock)
-	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
-	handler.blockedProcessQueue.Enqueue(processToBlock)
-
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
-		PID:       processToBlock.PID,
-		NewStatus: enum.ProcessStatusBlocked,
-		Receiver:  enum.SubModuleShortTermScheduler,
+		PID:      request.PID,
+		Receiver: enum.SubModuleShortTermScheduler,
 		IoRequest: &dto.IoRequest{
+			PID:                request.PID, // TODO: Mapear a una tarea que hacer con este PID
 			DeviceName:         request.DeviceName,
 			TimeInMilliseconds: request.TimeInMilliseconds,
 		},
 	}
 
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+	_ = encoder.EncodeJSON(w, nil, http.StatusAccepted)
 }
 
 func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWriter, r *http.Request) {

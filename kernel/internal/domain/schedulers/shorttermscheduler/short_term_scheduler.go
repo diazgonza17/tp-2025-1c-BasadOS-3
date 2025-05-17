@@ -9,7 +9,7 @@ import (
 
 type SchedulerShortTermStrategy interface {
 	PerformExecProcessOperation()
-	PerformIoRequest(PID int, ioRequest *dto.IoRequest)
+	PerformIoRequest(ioRequest *dto.IoRequest)
 	SetupStrategy(
 		readyProcessQueue *queue.ProcessQueue,
 		blockedProcessQueue *queue.ProcessQueue,
@@ -69,11 +69,10 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 		switch schedulerNew.NewStatus {
 		case enum.ProcessStatusReady:
 			shortTermStrategy.PerformExecProcessOperation()
-		case enum.ProcessStatusBlocked:
+		default:
 			if schedulerNew.IoRequest != nil {
-				shortTermStrategy.PerformIoRequest(schedulerNew.PID, schedulerNew.IoRequest)
+				shortTermStrategy.PerformIoRequest(schedulerNew.IoRequest)
 			}
-			// TODO: Completar
 		}
 	}
 

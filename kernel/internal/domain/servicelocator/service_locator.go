@@ -1,9 +1,12 @@
 package servicelocator
 
 import (
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 )
 
+type BaseQueue interface {
+}
 type cpuRepositoryControlDTO struct {
 	isAvailable   bool
 	cpuRepository repository.BaseCpuRepository
@@ -29,6 +32,7 @@ func newServiceLocator(cpuRepositoriesControl []*cpuRepositoryControlDTO, ioRepo
 type ServiceLocator struct {
 	cpuRepositoriesControlDTO []*cpuRepositoryControlDTO
 	ioRepositoriesByName      map[string]repository.BaseIoRepository
+	queuesByIo                map[string]*queue.IoRequestQueue
 }
 
 // ReturnCpuInstance it returns a instance of cpuRepository
@@ -65,11 +69,11 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 }
 
 func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuRepository) {
-	cpuRepositoryControlDTO := &cpuRepositoryControlDTO{
+	cpuRepositoryDTO := &cpuRepositoryControlDTO{
 		isAvailable:   true,
 		cpuRepository: cpuRepository,
 	}
-	sl.cpuRepositoriesControlDTO = append(sl.cpuRepositoriesControlDTO, cpuRepositoryControlDTO)
+	sl.cpuRepositoriesControlDTO = append(sl.cpuRepositoriesControlDTO, cpuRepositoryDTO)
 }
 
 func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.BaseIoRepository) {

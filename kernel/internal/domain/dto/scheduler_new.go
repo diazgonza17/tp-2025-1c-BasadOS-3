@@ -10,8 +10,3 @@ type SchedulerNew struct {
 	Producer  enum.SubmoduleName
 	IoRequest *IoRequest
 }
-
-type IoRequest struct {
-	DeviceName         string
-	TimeInMilliseconds int
-}

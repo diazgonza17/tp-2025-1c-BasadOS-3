@@ -72,6 +72,18 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 }
 
 // TODO: Completar
-func (fifo *FifoShortTermStrategy) PerformIoRequest(PID int, ioRequest *dto.IoRequest) {
-	// ioQueuesMap[DeviceName] <-- PID
+func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
+	processToBlock := fifo.execProcessQueue.FindByPID(ioRequest.PID)
+	if processToBlock == nil {
+		return
+	}
+
+	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
+	fifo.blockedProcessQueue.Enqueue(processToBlock)
+
+	ioRepository := shared.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
+	err := ioRepository.RequestIoOperation(ioRequest.PID, ioRequest.TimeInMilliseconds)
+	if err != nil {
+		// Encolar el proceso a la cola de espera por io <-- Colas[IO_NAME] <- (PID,Time)
+	}
 }
