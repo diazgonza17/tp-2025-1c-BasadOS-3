@@ -2,10 +2,10 @@ package shorttermscheduler
 
 import (
 	"context"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 )
 
 func FifoShortTermStrategyFactory(newsChannel chan dto.SchedulerNew) *FifoShortTermStrategy {
@@ -56,7 +56,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 
 	nextProcess.ChangeStatus(enum.ProcessStatusExec)
 
-	serviceLocator := shared.GetServiceLocator()
+	serviceLocator := servicelocator.GetServiceLocator()
 	cpuIndex, cpuRepository := serviceLocator.ReturnCpuInstance()
 	defer serviceLocator.EnableCpuInstance(cpuIndex)
 
@@ -81,9 +81,9 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
 	fifo.blockedProcessQueue.Enqueue(processToBlock)
 
-	ioRepository := shared.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
+	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
 	err := ioRepository.RequestIoOperation(ioRequest.PID, ioRequest.TimeInMilliseconds)
 	if err != nil {
-		// Encolar el proceso a la cola de espera por io <-- Colas[IO_NAME] <- (PID,Time)
+		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
 	}
 }
