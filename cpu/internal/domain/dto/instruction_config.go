@@ -5,3 +5,10 @@ type InstructionConfig struct {
 	Operation string   `json:"operation"`
 	Operands  []string `json:"operands"`
 }
+
+type DispatchMessage struct {
+	Message string `json:"Message"`
+}
+type InterruptMessage struct {
+	Message string `json:"Message"`
+}

@@ -3,7 +3,7 @@ package executor
 import (
 	"context"
 	"fmt"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"log/slog"
 	"strings"
 
@@ -45,7 +45,7 @@ func (e *InstructionExecutor) handleRead(ctx context.Context, instruction *dto.I
 func (e *InstructionExecutor) handleWrite(ctx context.Context, instruction *dto.InstructionConfig) error {
 	address := instruction.Operands[0]
 	value := instruction.Operands[1]
-	req := &httpmessages.WriteMemoryRequest{
+	req := &contracts.WriteMemoryRequest{
 		Address: address,
 		Value:   value,
 	}
