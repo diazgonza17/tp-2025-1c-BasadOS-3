@@ -19,35 +19,35 @@ func NewInstructionExecutor(memoryRepo *repository.MemoryRepository) *Instructio
 	return &InstructionExecutor{memoryRepository: memoryRepo}
 }
 
-func (e *InstructionExecutor) ExecuteInstruction(ctx context.Context, instruction *dto.InstructionConfig) error {
+func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, instruction *dto.InstructionConfig) error {
 	switch strings.ToLower(instruction.Operation) {
 	case "no-op":
 		return nil
 	case "read":
-		return e.handleRead(ctx, instruction)
+		return executor.handleRead(ctx, instruction)
 	case "write":
-		return e.handleWrite(ctx, instruction)
+		return executor.handleWrite(ctx, instruction)
 	default:
 		slog.Error("Unknown instruction", slog.String("op", instruction.Operation))
 		return fmt.Errorf("unknown instruction: %s", instruction.Operation)
 	}
 }
 
-func (e *InstructionExecutor) handleRead(ctx context.Context, instruction *dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction *dto.InstructionConfig) error {
 	address := instruction.Operands[0]
-	req := &httpmessages.ReadMemoryRequest{
+	req := &contracts.ReadMemoryRequest{
 		Address: address,
 	}
-	_, err := e.memoryRepository.ReadMemory(ctx, req)
+	_, err := executor.memoryRepository.ReadMemory(ctx, req)
 	return err
 }
 
-func (e *InstructionExecutor) handleWrite(ctx context.Context, instruction *dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleWrite(ctx context.Context, instruction *dto.InstructionConfig) error {
 	address := instruction.Operands[0]
 	value := instruction.Operands[1]
 	req := &contracts.WriteMemoryRequest{
 		Address: address,
 		Value:   value,
 	}
-	return e.memoryRepository.WriteMemory(ctx, req)
+	return executor.memoryRepository.WriteMemory(ctx, req)
 }
