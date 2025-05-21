@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
+
 	"strconv"
 
 	gohttpclient "github.com/bozd4g/go-http-client"
@@ -44,6 +44,7 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingM
 
 func (repository *KernelRepository) NotifyKernel(ctx context.Context, pid int, notificationMessage any) errorhandler.ApiError {
 	// TODO: Completar
+
 	return nil
 }
 

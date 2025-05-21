@@ -3,11 +3,12 @@ package service
 import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/executor"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
 )
 
 func DispatchServiceFactory() *DispatchService {
-	return newDispatchService(nil)
+	return newDispatchService(nil, nil)
 }
 
 func newDispatchService(fetcher *fetcher.InstructionFetcher, executor *executor.InstructionExecutor) *DispatchService {

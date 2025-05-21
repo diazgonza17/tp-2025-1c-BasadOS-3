@@ -49,17 +49,17 @@ func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid 
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, "/pid/instructions", body)
+	response, err := repository.httpClient.Post(ctx, "/pid/instructions", gohttpclient.WithBody(body))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
 
 	// TODO: Revisar si esto mapea correctamente la lista de instrucciones de la response
 	var instructions []dto.InstructionConfig
-	if err = json.Unmarshal(response, &instructions); err != nil {
+	if err = json.Unmarshal(response.Body(), &instructions); err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize instructions", memoryRepositoryClass, err)
 	}
 

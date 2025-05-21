@@ -10,9 +10,8 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
+	repository "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
+
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/service"
 	"log/slog"
 	"net/http"
