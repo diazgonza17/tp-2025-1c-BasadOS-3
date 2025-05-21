@@ -1,14 +1,20 @@
 package service
 
 import (
-	"fmt"
+	"context"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/executor"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
+	"log/slog"
 )
 
 func DispatchServiceFactory() *DispatchService {
-	return newDispatchService(nil, nil)
+	memoryRepo := repository.MemoryRepositoryFactory()
+	kernelRepo := repository.KernelRepositoryFactory()
+	fetcherInstruction := fetcher.NewInstructionFetcher(memoryRepo)
+	executorInstruction := executor.NewInstructionExecutor(memoryRepo, kernelRepo)
+	return newDispatchService(fetcherInstruction, executorInstruction)
 }
 
 func newDispatchService(fetcher *fetcher.InstructionFetcher, executor *executor.InstructionExecutor) *DispatchService {
@@ -24,18 +30,25 @@ type DispatchService struct { // TODO : Inicializar atributos
 }
 
 func (service *DispatchService) Execute(dispatchRequest *contracts.DispatchRequest) {
+	ctx := context.Background()
+
 	pid := dispatchRequest.PID
 	firstInstruction := dispatchRequest.PC
 
-	instructions, err := service.fetcher.FetchAllInstructions(nil, pid, firstInstruction)
+	instructions, err := service.fetcher.FetchAllInstructions(ctx, pid, firstInstruction)
 	if err != nil {
-		// TODO: Logear error
+		slog.Error("Error fetching instructions", slog.Any("error", err))
 		return
 	}
 
 	for _, instruction := range instructions {
-		// TODO: Iterar instrucciones y executarlas (llamando al executor)
-		fmt.Print(instruction)
+		err := service.executor.ExecuteInstruction(ctx, pid, instruction)
+		if err != nil {
+			slog.Error("Error executing instruction",
+				slog.String("operation", instruction.Operation),
+				slog.Any("error", err))
+			return
+		}
 	}
 
 }

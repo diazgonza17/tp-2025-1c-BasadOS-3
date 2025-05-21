@@ -13,13 +13,17 @@ import (
 
 type InstructionExecutor struct {
 	memoryRepository *repository.MemoryRepository
+	kernelRepository *repository.KernelRepository
 }
 
-func NewInstructionExecutor(memoryRepo *repository.MemoryRepository) *InstructionExecutor {
-	return &InstructionExecutor{memoryRepository: memoryRepo}
+func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo *repository.KernelRepository) *InstructionExecutor {
+	return &InstructionExecutor{
+		memoryRepository: memoryRepo,
+		kernelRepository: kernelRepo,
+	}
 }
 
-func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, instruction *dto.InstructionConfig) error {
+func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
 	switch strings.ToLower(instruction.Operation) {
 	case "no-op":
 		return nil
@@ -27,13 +31,28 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, ins
 		return executor.handleRead(ctx, instruction)
 	case "write":
 		return executor.handleWrite(ctx, instruction)
+	case "goto":
+		return executor.handleGoto(ctx, instruction)
+	case "exit":
+		return executor.handleExitSyscall(ctx, pid)
+	case "io":
+		return executor.handleIoSyscall(ctx, pid)
+	case "init_proc":
+		return executor.handleInitProcSyscall(ctx, pid)
+	case "dump_memory":
+		return executor.handleDumpMemorySyscall(ctx, pid)
 	default:
 		slog.Error("Unknown instruction", slog.String("op", instruction.Operation))
 		return fmt.Errorf("unknown instruction: %s", instruction.Operation)
 	}
 }
 
-func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction *dto.InstructionConfig) error {
+// TODO implementar GOTO
+func (executor *InstructionExecutor) handleGoto(ctx context.Context, instruction dto.InstructionConfig) error {
+	return nil
+}
+
+func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction dto.InstructionConfig) error {
 	address := instruction.Operands[0]
 	req := &contracts.ReadMemoryRequest{
 		Address: address,
@@ -42,7 +61,7 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction
 	return err
 }
 
-func (executor *InstructionExecutor) handleWrite(ctx context.Context, instruction *dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleWrite(ctx context.Context, instruction dto.InstructionConfig) error {
 	address := instruction.Operands[0]
 	value := instruction.Operands[1]
 	req := &contracts.WriteMemoryRequest{
@@ -50,4 +69,36 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, instructio
 		Value:   value,
 	}
 	return executor.memoryRepository.WriteMemory(ctx, req)
+}
+
+func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, pid int) error {
+	request := &dto.SyscallRequest{
+		PID:     pid,
+		Message: "EXIT",
+	}
+	return executor.kernelRepository.SendExitSyscall(ctx, request)
+}
+
+func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid int) error {
+	request := &dto.SyscallRequest{
+		PID:     pid,
+		Message: "IO",
+	}
+	return executor.kernelRepository.SendIoSyscall(ctx, request)
+}
+
+func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, pid int) error {
+	request := &dto.SyscallRequest{
+		PID:     pid,
+		Message: "INIT PROC",
+	}
+	return executor.kernelRepository.SendInitProcSyscall(ctx, request)
+}
+
+func (executor *InstructionExecutor) handleDumpMemorySyscall(ctx context.Context, pid int) error {
+	request := &dto.SyscallRequest{
+		PID:     pid,
+		Message: "DUMP MEMORY",
+	}
+	return executor.kernelRepository.SendDumpMemorySyscall(ctx, request)
 }
