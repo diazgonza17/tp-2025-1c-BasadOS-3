@@ -17,6 +17,6 @@ func NewInstructionFetcher(memoryRepo *repository.MemoryRepository) *Instruction
 	}
 }
 
-func (fetcher *InstructionFetcher) FetchInstruction(ctx context.Context, pid, pc int) (*dto.InstructionConfig, error) {
-	return fetcher.memoryRepository.GetNextInstruction(ctx, pid, pc)
+func (fetcher *InstructionFetcher) FetchAllInstructions(ctx context.Context, pid, pc int) ([]dto.InstructionConfig, error) {
+	return fetcher.memoryRepository.GetAllInstructions(ctx, pid)
 }

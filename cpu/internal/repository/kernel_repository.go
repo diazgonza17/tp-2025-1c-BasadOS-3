@@ -42,21 +42,12 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingM
 	return message, nil
 }
 
-func (repository *KernelRepository) GetNextInstruction(ctx context.Context, pid int) (*dto.InstructionConfig, errorhandler.ApiError) {
-	response, err := repository.httpClient.Get(ctx, "/next-instruction/"+strconv.Itoa(pid))
-	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to fetch next instruction", kernelRepositoryClass, err)
-	}
-
-	var instruction dto.InstructionConfig
-	if err := json.Unmarshal(response.Body(), &instruction); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to deserialize instruction", kernelRepositoryClass, err)
-	}
-
-	return &instruction, nil
-}
-
 func (repository *KernelRepository) NotifyKernel(ctx context.Context, pid int, notificationMessage any) errorhandler.ApiError {
 	// TODO: Completar
+	return nil
+}
+
+// TODO: Implementar
+func (repository *KernelRepository) SendExitSyscall() errorhandler.ApiError {
 	return nil
 }

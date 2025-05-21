@@ -43,7 +43,30 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*http.PingM
 	return message, nil
 }
 
-func (repository *MemoryRepository) GetNextInstruction(ctx context.Context, pid int, pc int) (*dto.InstructionConfig, errorhandler.ApiError) {
+func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid int) ([]dto.InstructionConfig, errorhandler.ApiError) {
+	payload := dto.RetrieveInstructionsRequest{
+		PID: pid,
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
+	}
+
+	response, err := repository.httpClient.Post(ctx, "/pid/instructions", body)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
+	}
+
+	// TODO: Revisar si esto mapea correctamente la lista de instrucciones de la response
+	var instructions []dto.InstructionConfig
+	if err = json.Unmarshal(response, &instructions); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize instructions", memoryRepositoryClass, err)
+	}
+
+	return instructions, nil
+}
+
+func (repository *MemoryRepository) GetInstructionByPC(ctx context.Context, pid int, pc int) (*dto.InstructionConfig, errorhandler.ApiError) {
 	response, err := repository.httpClient.Get(ctx, "/next-instruction/"+strconv.Itoa(pid)+"/"+strconv.Itoa(pc))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
