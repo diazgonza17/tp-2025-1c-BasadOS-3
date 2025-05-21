@@ -55,3 +55,8 @@ func (repository *KernelRepository) GetNextInstruction(ctx context.Context, pid 
 
 	return &instruction, nil
 }
+
+func (repository *KernelRepository) NotifyKernel(ctx context.Context, pid int, notificationMessage any) errorhandler.ApiError {
+	// TODO: Completar
+	return nil
+}
