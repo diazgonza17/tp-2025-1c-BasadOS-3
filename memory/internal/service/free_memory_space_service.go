@@ -5,14 +5,14 @@ import (
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 )
 
-func FreeMemoryServiceFactory() *FreeMemoryService { return newFreeMemoryService() }
+func FreeMemorySpaceServiceFactory() *FreeMemorySpaceService { return newFreeMemorySpaceService() }
 
-func newFreeMemoryService() *FreeMemoryService { return &FreeMemoryService{} }
+func newFreeMemorySpaceService() *FreeMemorySpaceService { return &FreeMemorySpaceService{} }
 
-type FreeMemoryService struct{}
+type FreeMemorySpaceService struct{}
 
-func (service *FreeMemoryService) Execute(_ context.Context, _ *contracts.MemoryProcessTerminationRequest) (*contracts.FreeMemoryResponse, error) {
-	mockResult := &contracts.FreeMemoryResponse{
+func (service *FreeMemorySpaceService) Execute(_ context.Context, _ *contracts.MemoryProcessTerminationRequest) (*contracts.FreeMemorySpaceResponse, error) {
+	mockResult := &contracts.FreeMemorySpaceResponse{
 		Success: true,
 	}
 	return mockResult, nil

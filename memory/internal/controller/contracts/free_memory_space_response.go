@@ -1,5 +1,5 @@
 package contracts
 
-type FreeMemoryResponse struct {
+type FreeMemorySpaceResponse struct {
 	Success bool `json:"success"`
 }

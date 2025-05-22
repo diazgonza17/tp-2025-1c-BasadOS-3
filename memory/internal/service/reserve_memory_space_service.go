@@ -5,19 +5,19 @@ import (
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 )
 
-func ReserveMemoryServiceFactory() *ReserveMemoryService {
-	return newReserveMemoryService()
+func ReserveMemorySpaceServiceFactory() *ReserveMemorySpaceService {
+	return newReserveMemorySpaceService()
 }
 
-func newReserveMemoryService() *ReserveMemoryService {
-	return &ReserveMemoryService{}
+func newReserveMemorySpaceService() *ReserveMemorySpaceService {
+	return &ReserveMemorySpaceService{}
 }
 
-type ReserveMemoryService struct {
+type ReserveMemorySpaceService struct {
 }
 
-func (service *ReserveMemoryService) Execute(_ context.Context, _ *contracts.MemoryAvailabilityRequest) (*contracts.MemoryAvailabilityResponse, error) {
-	mockResult := &contracts.MemoryAvailabilityResponse{
+func (service *ReserveMemorySpaceService) Execute(_ context.Context, _ *contracts.MemorySpaceAvailabilityRequest) (*contracts.MemorySpaceAvailabilityResponse, error) {
+	mockResult := &contracts.MemorySpaceAvailabilityResponse{
 		IsAvailable: true,
 	}
 	return mockResult, nil

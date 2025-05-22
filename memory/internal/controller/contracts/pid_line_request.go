@@ -1,6 +1,6 @@
 package contracts
 
 type PIDLineRequest struct {
-	PID     string `json:"pid"`
-	LineNum int    `json:"line_num"`
+	PID  string `json:"pid"`
+	Line int    `json:"line"`
 }

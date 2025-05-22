@@ -11,7 +11,7 @@ activate kernel
 --> kernel : suspendProcessEvent(ProcessInfo)
 
 kernel -> kernel : moveToSuspendedReady(Process)
-note left: Cambia estado a "SUSPENDED_READY"\ny lo quita de la cola "READY"
+note left: Cambia estado a "SUSPENDED_BLOCKED"\n y lo quita de la cola "BLOCKED" en base al tiempo que estuvo bloqueado param (metrica de PCB)
 
 kernel -> memory : releaseMemory(ProcessInfo)
 activate memory

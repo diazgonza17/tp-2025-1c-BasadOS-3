@@ -40,7 +40,7 @@ func (service *GetInstructionByLineService) Execute(_ context.Context, req *cont
 	currentLine := 0
 
 	for scanner.Scan() {
-		if currentLine == req.LineNum {
+		if currentLine == req.Line {
 			return &contracts.InstructionResponse{
 				Instruction: scanner.Text(),
 			}, nil
@@ -48,5 +48,5 @@ func (service *GetInstructionByLineService) Execute(_ context.Context, req *cont
 		currentLine++
 	}
 
-	return nil, fmt.Errorf("line %d not found in PID %s file", req.LineNum, req.PID)
+	return nil, fmt.Errorf("line %d not found in PID %s file", req.Line, req.PID)
 }
