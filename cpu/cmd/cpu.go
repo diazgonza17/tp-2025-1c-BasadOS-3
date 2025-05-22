@@ -36,6 +36,8 @@ func main() {
 	cpuHandler := controller.CpuHandlerFactory()
 	cpuHandler.RegisterRoutes(r)
 
+	// TODO: Agregar aca instanciacion de repositorio kernel (luego se borra) y hacer el handshake con el kernel
+
 	// Init web app
 	if appErr := runWebApp(r); appErr != nil {
 		fmt.Print("Error running server")
