@@ -8,6 +8,7 @@ package "SO_TP" {
         Queue "Exit" as exit_queue
         Queue "SupReady" as susp_ready_queue
         Queue "SuspBlocked" as susp_blocked_queue
+        Queue "BlockedByIoDevice" as blocked_by_device_queue
 
 
         component "Long term scheduler" as lts
@@ -23,6 +24,7 @@ package "SO_TP" {
         sts --> blocked_queue
         sts --> exec_queue
         sts -up-> exit_queue
+        sts --> blocked_by_device_queue
 
         mts -down-> ready_queue
         mts -up-> blocked_queue

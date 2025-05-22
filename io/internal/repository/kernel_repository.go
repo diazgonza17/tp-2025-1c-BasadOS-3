@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"github.com/sisoputnfrba/tp-golang/io/internal/controller/contracts"
 
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
@@ -38,7 +39,7 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessag
 	return message, nil
 }
 
-func (repository *KernelRepository) HandshakeKernel(ctx context.Context, handshakeMessage httpmessages.HandshakeMessage) (*httpmessages.PingMessage, errorhandler.ApiError) {
+func (repository *KernelRepository) HandshakeKernel(ctx context.Context, handshakeMessage contracts.RegisterIoRequest) (*httpmessages.PingMessage, errorhandler.ApiError) {
 	body, err := json.Marshal(handshakeMessage)
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize handshake message", kernelRepositoryClass, err)

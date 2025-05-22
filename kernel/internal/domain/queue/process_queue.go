@@ -12,8 +12,19 @@ type ProcessQueue struct {
 	mu    sync.Mutex
 }
 
-func NewQueue() *ProcessQueue {
+func NewProcessQueue() *ProcessQueue {
 	return &ProcessQueue{items: []*entity.PCB{}}
+}
+
+func (q *ProcessQueue) FindByPID(pid int) *entity.PCB {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for i := range q.items {
+		if q.items[i].PID == pid {
+			return q.items[i]
+		}
+	}
+	return nil
 }
 
 func (q *ProcessQueue) Enqueue(item *entity.PCB) {

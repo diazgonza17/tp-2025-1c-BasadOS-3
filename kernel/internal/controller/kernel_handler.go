@@ -3,18 +3,23 @@ package controller
 import (
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts"
+	syscallsContracts "github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts/syscalls"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/service"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"time"
 )
 
 type BaseRegisterDependencyService interface {
@@ -22,35 +27,60 @@ type BaseRegisterDependencyService interface {
 	RegisterCpu(ioIp string, ioPort int)
 }
 
-func KernelHandlerFactory() baserest.Handler {
+func KernelHandlerFactory() *KernelHandler {
 	return newKernelHandler(
 		mapper.MapperFactory(),
 		service.RegisterDependencyServiceFactory(),
 	)
 }
 
-func newKernelHandler(automapper mapper.Mapper, registerDependencyService BaseRegisterDependencyService) *kernelHandler {
-	return &kernelHandler{
+func newKernelHandler(automapper mapper.Mapper, registerDependencyService BaseRegisterDependencyService) *KernelHandler {
+	return &KernelHandler{
 		autoMapper:                automapper,
 		registerDependencyService: registerDependencyService,
 	}
 }
 
-type kernelHandler struct {
+type KernelHandler struct {
 	autoMapper                mapper.Mapper
 	registerDependencyService BaseRegisterDependencyService
+	schedulersNewsChannel     chan dto.SchedulerNew
+	newProcessQueue           *queue.ProcessQueue
+	exitProcessQueue          *queue.ProcessQueue
+	execProcessQueue          *queue.ProcessQueue
+	blockedProcessQueue       *queue.ProcessQueue
+	readyProcessQueue         *queue.ProcessQueue
 }
 
-func (handler *kernelHandler) RegisterRoutes(router *router.Router) {
+func (handler *KernelHandler) SetupHandler(
+	schedulerNewsChannel chan dto.SchedulerNew,
+	newProcessQueue,
+	exitProcessQueue,
+	execProcessQueue,
+	blockedProcessQueue,
+	readyProcessQueue *queue.ProcessQueue,
+) {
+	handler.schedulersNewsChannel = schedulerNewsChannel
+	handler.newProcessQueue = newProcessQueue
+	handler.exitProcessQueue = exitProcessQueue
+	handler.execProcessQueue = execProcessQueue
+	handler.blockedProcessQueue = blockedProcessQueue
+	handler.readyProcessQueue = readyProcessQueue
+}
+
+func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
 	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
-	router.Mux.Post(basePath+"/io/finish", handler.finishIoOperation)
-	router.Mux.Post(basePath+"/io/handshake", handler.handshakeIo)
 	router.Mux.Post(basePath+"/register/io", handler.registerIoOperation)
 	router.Mux.Post(basePath+"/register/cpu", handler.registerCpuOperation)
+	router.Mux.Post(basePath+"/io/finish", handler.informIoFinalizationOperation)
+	router.Mux.Post(basePath+"/syscall/init-proc", handler.initProcSyscallOperation)
+	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
+	router.Mux.Post(basePath+"/syscall/exit", handler.exitSyscallOperation)
+	router.Mux.Post(basePath+"/syscall/dump-memory", handler.dumpMemorySyscallOperation)
 }
 
-func (handler *kernelHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
+func (handler *KernelHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
 	responseBody := httpmessages.PingMessage{
 		Message: "pong",
 		From:    "kernel",
@@ -58,7 +88,7 @@ func (handler *kernelHandler) pingOperation(w http.ResponseWriter, _ *http.Reque
 	_ = encoder.EncodeJSON(w, responseBody, http.StatusOK)
 }
 
-func (handler *kernelHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *KernelHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	memoryRepository := repository.MemoryRepositoryFactory()
 
@@ -71,31 +101,7 @@ func (handler *kernelHandler) pingMemoryOperation(w http.ResponseWriter, r *http
 	_ = encoder.EncodeJSON(w, memoryMessage, http.StatusOK)
 }
 
-func (handler *kernelHandler) handshakeIo(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	var message httpmessages.HandshakeMessage
-	if err := json.NewDecoder(r.Body).Decode(&message); err != nil {
-		_ = encoder.EncodeJSON(w, errorhandler.NewBadRequestApiError(ctx, "Error decoding request body", className, err), http.StatusBadRequest)
-		return
-	}
-
-	_ = encoder.EncodeJSON(w, message, http.StatusOK)
-}
-
-func (handler *kernelHandler) finishIoOperation(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	var message *dto.IoFinishMessage
-	if err := json.NewDecoder(r.Body).Decode(&message); err != nil {
-		_ = encoder.EncodeJSON(w, errorhandler.NewBadRequestApiError(ctx, "Error decoding request body", className, err), http.StatusBadRequest)
-		return
-	}
-
-	_ = encoder.EncodeJSON(w, message, http.StatusOK)
-}
-
-func (handler *kernelHandler) registerIoOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *KernelHandler) registerIoOperation(w http.ResponseWriter, r *http.Request) {
 	var request contracts.RegisterIoRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		_ = encoder.EncodeJSON(
@@ -110,7 +116,7 @@ func (handler *kernelHandler) registerIoOperation(w http.ResponseWriter, r *http
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-func (handler *kernelHandler) registerCpuOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *KernelHandler) registerCpuOperation(w http.ResponseWriter, r *http.Request) {
 	var request contracts.RegisterCpuRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		_ = encoder.EncodeJSON(
@@ -123,4 +129,120 @@ func (handler *kernelHandler) registerCpuOperation(w http.ResponseWriter, r *htt
 
 	handler.registerDependencyService.RegisterCpu(request.Ip, request.Port)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r *http.Request) {
+	var request syscallsContracts.InitProcSyscallRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	handler.logSyscallOperation(request.PID, enum.InitProcSyscall)
+
+	now := time.Now()
+	newPID := request.PID + now.Minute() + now.Second()
+	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
+	handler.newProcessQueue.Enqueue(newProcess)
+
+	handler.schedulersNewsChannel <- dto.SchedulerNew{
+		PID:          newPID,
+		ActualStatus: enum.ProcessStatusNew,
+		NewStatus:    enum.ProcessStatusReady,
+		Receiver:     enum.SubModuleLongTermScheduler,
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *http.Request) {
+	var request syscallsContracts.ExitProcSyscallRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	handler.logSyscallOperation(request.PID, enum.ExitSyscall)
+
+	handler.schedulersNewsChannel <- dto.SchedulerNew{
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusExec,
+		NewStatus:    enum.ProcessStatusExit,
+		Receiver:     enum.SubModuleLongTermScheduler,
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+// TODO: Completar
+func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, r *http.Request) {
+	var request syscallsContracts.DumpMemorySyscallRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+}
+
+func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.Request) {
+	var request syscallsContracts.IoSyscallRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	handler.schedulersNewsChannel <- dto.SchedulerNew{
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
+		IoRequest: &dto.IoRequest{
+			PID:                request.PID, // TODO: Mapear a una tarea que hacer con este PID
+			DeviceName:         request.DeviceName,
+			TimeInMilliseconds: request.TimeInMilliseconds,
+		},
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusAccepted)
+}
+
+func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWriter, r *http.Request) {
+	var request syscallsContracts.IoFinishProcessRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// TODO: Seguir aca
+
+	handler.schedulersNewsChannel <- dto.SchedulerNew{
+		PID:       request.PID,
+		NewStatus: enum.ProcessStatusReady,
+		Receiver:  enum.SubModuleShortTermScheduler,
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *KernelHandler) logSyscallOperation(PID int, syscall enum.Syscall) {
+	shared.Logger().Info("“## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String() + "\n")
 }
