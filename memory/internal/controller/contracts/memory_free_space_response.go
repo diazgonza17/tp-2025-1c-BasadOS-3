@@ -1,5 +1,5 @@
 package contracts
 
-type MemoryAvailabilitySpace struct {
+type MemoryFreeSpaceResponse struct {
 	FreeSpace int `json:"free_space"`
 }
