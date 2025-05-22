@@ -12,4 +12,5 @@ type CpuConfig struct {
 	CacheReplacement string `yaml:"cache_replacement"`
 	CacheDelay       int    `yaml:"cache_delay"`
 	LogLevel         string `yaml:"log_level"`
+	CpuName          string `yaml:"cpu_name,omitempty"`
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller"
 	"log/slog"
+	"os"
 	"strconv"
 )
 
@@ -16,9 +17,17 @@ func main() {
 		return
 	}
 
+	if len(os.Args) < 2 {
+		slog.Error("Error: Missing argument. Usage: cpu <cpu_name>")
+		os.Exit(1)
+	}
+
 	// Init logger
-	shared.InitLogger("cpu_logs.log")
+	cpuName := os.Args[1]
+	shared.InitLogger("cpu_" + cpuName + "_logs.log")
 	defer shared.Logger().CloseFile()
+
+	shared.GetCpuConfig().CpuName = cpuName
 
 	// Setup handler
 	cpuPort := strconv.Itoa(shared.GetCpuConfig().PortCpu)
