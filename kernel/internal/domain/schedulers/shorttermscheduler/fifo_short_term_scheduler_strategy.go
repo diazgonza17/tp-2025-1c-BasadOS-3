@@ -2,10 +2,10 @@ package shorttermscheduler
 
 import (
 	"context"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 )
 
 func FifoShortTermStrategyFactory(newsChannel chan dto.SchedulerNew) *FifoShortTermStrategy {
@@ -54,9 +54,11 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
+	fifo.readyProcessQueue.Dequeue(nextProcess)
 	nextProcess.ChangeStatus(enum.ProcessStatusExec)
+	fifo.execProcessQueue.Enqueue(nextProcess)
 
-	serviceLocator := shared.GetServiceLocator()
+	serviceLocator := servicelocator.GetServiceLocator()
 	cpuIndex, cpuRepository := serviceLocator.ReturnCpuInstance()
 	defer serviceLocator.EnableCpuInstance(cpuIndex)
 
@@ -71,7 +73,36 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	}
 }
 
-// TODO: Completar
-func (fifo *FifoShortTermStrategy) PerformIoRequest(PID int, ioRequest *dto.IoRequest) {
-	// ioQueuesMap[DeviceName] <-- PID
+func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
+	processToBlock := fifo.execProcessQueue.FindByPID(ioRequest.PID)
+	if processToBlock == nil {
+		return
+	}
+
+	fifo.execProcessQueue.Dequeue(processToBlock)
+	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
+	fifo.blockedProcessQueue.Enqueue(processToBlock)
+
+	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
+	err := ioRepository.RequestIoOperation(ioRequest.PID, ioRequest.TimeInMilliseconds)
+	if err != nil {
+		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
+	}
+}
+
+func (fifo *FifoShortTermStrategy) UnblockProcess(PID int) {
+	processToReady := fifo.blockedProcessQueue.FindByPID(PID)
+	if processToReady == nil {
+		return
+	}
+
+	fifo.blockedProcessQueue.Dequeue(processToReady)
+	processToReady.ChangeStatus(enum.ProcessStatusReady)
+	fifo.readyProcessQueue.Enqueue(processToReady)
+	fifo.newsChannel <- dto.SchedulerNew{
+		PID:          processToReady.PID,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
+	}
 }

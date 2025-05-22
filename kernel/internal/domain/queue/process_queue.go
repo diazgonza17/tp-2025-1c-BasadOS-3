@@ -12,7 +12,7 @@ type ProcessQueue struct {
 	mu    sync.Mutex
 }
 
-func NewQueue() *ProcessQueue {
+func NewProcessQueue() *ProcessQueue {
 	return &ProcessQueue{items: []*entity.PCB{}}
 }
 

@@ -1,8 +1,20 @@
 package servicelocator
 
 import (
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 )
+
+var serviceLocator *ServiceLocator
+
+func InitServiceLocator() {
+	serviceLocator = ServiceLocatorFactory()
+}
+
+func GetServiceLocator() *ServiceLocator {
+	return serviceLocator
+}
 
 type cpuRepositoryControlDTO struct {
 	isAvailable   bool
@@ -12,23 +24,27 @@ type cpuRepositoryControlDTO struct {
 func ServiceLocatorFactory() *ServiceLocator {
 	cpuRepositoriesControlList := make([]*cpuRepositoryControlDTO, 0)
 	ioRepositoryByName := make(map[string]repository.BaseIoRepository)
+	queuesByIo := make(map[string]*queue.IoRequestQueue)
 
 	return newServiceLocator(
 		cpuRepositoriesControlList,
 		ioRepositoryByName,
+		queuesByIo,
 	)
 }
 
-func newServiceLocator(cpuRepositoriesControl []*cpuRepositoryControlDTO, ioRepositoriesByName map[string]repository.BaseIoRepository) *ServiceLocator {
+func newServiceLocator(cpuRepositoriesControl []*cpuRepositoryControlDTO, ioRepositoriesByName map[string]repository.BaseIoRepository, queuesByIo map[string]*queue.IoRequestQueue) *ServiceLocator {
 	return &ServiceLocator{
 		cpuRepositoriesControlDTO: cpuRepositoriesControl,
 		ioRepositoriesByName:      ioRepositoriesByName,
+		queuesByIo:                queuesByIo,
 	}
 }
 
 type ServiceLocator struct {
 	cpuRepositoriesControlDTO []*cpuRepositoryControlDTO
 	ioRepositoriesByName      map[string]repository.BaseIoRepository
+	queuesByIo                map[string]*queue.IoRequestQueue
 }
 
 // ReturnCpuInstance it returns a instance of cpuRepository
@@ -65,15 +81,22 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 }
 
 func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuRepository) {
-	cpuRepositoryControlDTO := &cpuRepositoryControlDTO{
+	cpuRepositoryDTO := &cpuRepositoryControlDTO{
 		isAvailable:   true,
 		cpuRepository: cpuRepository,
 	}
-	sl.cpuRepositoriesControlDTO = append(sl.cpuRepositoriesControlDTO, cpuRepositoryControlDTO)
+	sl.cpuRepositoriesControlDTO = append(sl.cpuRepositoriesControlDTO, cpuRepositoryDTO)
 }
 
 func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.BaseIoRepository) {
 	sl.ioRepositoriesByName[ioName] = ioRepository
+	if _, ok := sl.queuesByIo[ioName]; !ok {
+		sl.queuesByIo[ioName] = queue.NewIoRequestQueue()
+	}
+}
+
+func (sl *ServiceLocator) EnqueueIoRequest(ioReq *dto.IoRequest) {
+	sl.queuesByIo[ioReq.DeviceName].Enqueue(ioReq)
 }
 
 func (sl *ServiceLocator) EnableCpuInstance(index int) {

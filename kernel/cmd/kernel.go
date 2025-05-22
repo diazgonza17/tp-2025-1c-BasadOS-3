@@ -12,6 +12,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/longtermscheduler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/middletermscheduler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/shorttermscheduler"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"log/slog"
 	"os"
 	"strconv"
@@ -37,19 +38,19 @@ func main() {
 	}
 
 	// Init service locator
-	shared.InitServiceLocator()
+	servicelocator.InitServiceLocator()
 
 	// Setup de los canales de comunicacion
 	schedulersNewsChannel := make(chan dto.SchedulerNew)
 
 	// Setup de las colas de procesos
-	newProcessQueue := queue.NewQueue()
-	blockedProcessQueue := queue.NewQueue()
-	readyProcessQueue := queue.NewQueue()
-	susReadyProcessQueue := queue.NewQueue()
-	susBlockedProcessQueue := queue.NewQueue()
-	exitProcessQueue := queue.NewQueue()
-	execProcessQueue := queue.NewQueue()
+	newProcessQueue := queue.NewProcessQueue()
+	blockedProcessQueue := queue.NewProcessQueue()
+	readyProcessQueue := queue.NewProcessQueue()
+	susReadyProcessQueue := queue.NewProcessQueue()
+	susBlockedProcessQueue := queue.NewProcessQueue()
+	exitProcessQueue := queue.NewProcessQueue()
+	execProcessQueue := queue.NewProcessQueue()
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
