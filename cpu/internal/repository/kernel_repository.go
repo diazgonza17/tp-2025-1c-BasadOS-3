@@ -41,6 +41,8 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingM
 	return message, nil
 }
 
+func (repository *KernelRepository) HandShakeKernel(ctx context.Context) {}
+
 func (repository *KernelRepository) NotifyKernel(ctx context.Context, pid int, notificationMessage any) error {
 	// TODO: Completar
 

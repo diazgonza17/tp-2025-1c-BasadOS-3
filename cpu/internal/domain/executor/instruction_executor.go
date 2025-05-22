@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"log/slog"
+	"strconv"
 	"strings"
 
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
@@ -36,9 +37,9 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid
 	case "exit":
 		return executor.handleExitSyscall(ctx, pid)
 	case "io":
-		return executor.handleIoSyscall(ctx, pid)
+		return executor.handleIoSyscall(ctx, pid, instruction.Operands)
 	case "init_proc":
-		return executor.handleInitProcSyscall(ctx, pid)
+		return executor.handleInitProcSyscall(ctx, pid, instruction.Operands)
 	case "dump_memory":
 		return executor.handleDumpMemorySyscall(ctx, pid)
 	default:
@@ -79,18 +80,29 @@ func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, pid 
 	return executor.kernelRepository.SendExitSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid int) error {
+func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid int, operands []string) error {
+	timeInMillis, _ := strconv.ParseInt(operands[0], 10, 64)
+
 	request := &dto.SyscallRequest{
 		PID:     pid,
 		Message: "IO",
+		IoSyscallRequest: &dto.IoSyscallRequest{
+			IoDeviceName: operands[1],
+			TimeInMillis: timeInMillis,
+		},
 	}
 	return executor.kernelRepository.SendIoSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, pid int) error {
+func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, pid int, operands []string) error {
+	processSize, _ := strconv.Atoi(operands[2])
 	request := &dto.SyscallRequest{
 		PID:     pid,
 		Message: "INIT PROC",
+		InitProcessRequest: &dto.InitProcessRequest{
+			FileName: operands[1],
+			Size:     processSize,
+		},
 	}
 	return executor.kernelRepository.SendInitProcSyscall(ctx, request)
 }

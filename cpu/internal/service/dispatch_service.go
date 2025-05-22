@@ -6,6 +6,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/executor"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"log/slog"
 )
 
@@ -42,9 +43,9 @@ func (service *DispatchService) Execute(dispatchRequest *contracts.DispatchReque
 	}
 
 	for _, instruction := range instructions {
-		err := service.executor.ExecuteInstruction(ctx, pid, instruction)
+		err = service.executor.ExecuteInstruction(ctx, pid, instruction)
 		if err != nil {
-			slog.Error("Error executing instruction",
+			shared.Logger().Error("Error executing instruction",
 				slog.String("operation", instruction.Operation),
 				slog.Any("error", err))
 			return

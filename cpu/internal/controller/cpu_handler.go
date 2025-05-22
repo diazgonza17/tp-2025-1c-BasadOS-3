@@ -91,30 +91,7 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 
 	handler.dispatchService.Execute(&readRequest)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
-
-	/*
-		err = handler.NotifyKernel(ctx, result)
-			if err != nil {
-				slog.Error("Error notifying kernel:", err)
-				http.Error(w, "Failed to notify kernel", http.StatusInternalServerError)
-				return
-			}
-
-			_ = encoder.EncodeJSON(w, map[string]string{
-				"status": "execution started",
-			}, http.StatusOK)
-	*/
 }
-
-/*
-func (handler *cpuHandler) ExecuteProcess(ctx context.Context, pid int, pc int) (contracts.DispatchResponse, error) {
-	return contracts.DispatchResponse{
-		PID:    pid,
-		PC:     pc + 1,
-		Reason: "FIN",
-	}, nil
-}
-*/
 
 func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, _ *http.Request) {
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
