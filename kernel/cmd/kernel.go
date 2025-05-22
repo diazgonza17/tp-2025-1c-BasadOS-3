@@ -77,7 +77,7 @@ func main() {
 
 	// Setup de los schedulers
 	ltScheduler := longtermscheduler.NewLongTermScheduler(schedulersNewsChannel, newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyProcessQueue)
-	_ = middletermscheduler.NewMiddleTermScheduler(schedulersNewsChannel, readyProcessQueue, blockedProcessQueue, susReadyProcessQueue, susBlockedProcessQueue)
+	mdScheduler := middletermscheduler.NewMiddleTermScheduler(schedulersNewsChannel, readyProcessQueue, blockedProcessQueue, susReadyProcessQueue, susBlockedProcessQueue)
 	stScheduler := shorttermscheduler.NewShortTermScheduler(schedulersNewsChannel, readyProcessQueue, blockedProcessQueue, execProcessQueue, exitProcessQueue)
 
 	// Inicio de los planificadores (al presionar "Enter")
@@ -86,6 +86,7 @@ func main() {
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 
 	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
+	go mdScheduler.StartScheduler()
 	go stScheduler.StartScheduler(enum.FifoAlgorithm)
 
 	wgApi.Wait()
