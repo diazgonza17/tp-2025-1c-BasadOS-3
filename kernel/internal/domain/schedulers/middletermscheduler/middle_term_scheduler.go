@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"log/slog"
@@ -12,19 +11,18 @@ import (
 )
 
 type SchedulerMiddleTermStrategy interface {
-	SuspendProcess(pcb *entity.PCB, blockedThreshold time.Duration)
+	ChangeToSuspendBlockProcess(PID int, blockedThreshold time.Duration)
+	ChangeToSuspendReadyProcess(PID int)
 }
 
 func NewMiddleTermScheduler(
 	newsChannel chan dto.SchedulerNew,
-	readyProcessQueue *queue.ProcessQueue,
 	blockedProcessQueue *queue.ProcessQueue,
-	susReadyProcessQueue *queue.ProcessQueue,
 	susBlockedProcessQueue *queue.ProcessQueue,
+	susReadyProcessQueue *queue.ProcessQueue,
 ) *MiddleTermScheduler {
 	return &MiddleTermScheduler{
 		newsChannel:            newsChannel,
-		readyProcessQueue:      readyProcessQueue,
 		blockedProcessQueue:    blockedProcessQueue,
 		susBlockedProcessQueue: susBlockedProcessQueue,
 		susReadyProcessQueue:   susReadyProcessQueue,
@@ -33,14 +31,15 @@ func NewMiddleTermScheduler(
 
 type MiddleTermScheduler struct {
 	newsChannel            chan dto.SchedulerNew
-	readyProcessQueue      *queue.ProcessQueue
 	blockedProcessQueue    *queue.ProcessQueue
-	susReadyProcessQueue   *queue.ProcessQueue
 	susBlockedProcessQueue *queue.ProcessQueue
+	susReadyProcessQueue   *queue.ProcessQueue
 }
 
 func (scheduler *MiddleTermScheduler) StartScheduler() {
 	shared.Logger().Info("Middle term scheduler started")
+
+	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
 
 	for schedulerNew := range scheduler.newsChannel {
 		if schedulerNew.Receiver != enum.SubModuleMiddleTermScheduler {
@@ -54,9 +53,11 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 
 		slog.Info(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew))
 
-		switch schedulerNew.NewStatus {
+		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:
+			defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID, 10*time.Second)
+		case enum.ProcessStatusSuspendedBlocked:
+			defaultMiddleTermSchedulerStrategy.ChangeToSuspendReadyProcess(schedulerNew.PID)
 		}
 	}
-
 }

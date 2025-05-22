@@ -33,7 +33,7 @@ type BaseGetInstructionByLineService interface {
 }
 
 type BaseFreeMemorySpaceService interface {
-	Execute(ctx context.Context, request *contracts.MemoryProcessTerminationRequest) (*contracts.FreeMemorySpaceResponse, error)
+	Execute(ctx context.Context, request *contracts.FreeMemorySpaceRequest) (*contracts.FreeMemorySpaceResponse, error)
 }
 
 func MemoryHandlerFactory() baserest.Handler {
@@ -169,7 +169,7 @@ func (handler *memoryHandler) getInstructionByLineOperation(w http.ResponseWrite
 func (handler *memoryHandler) freeMemorySpaceOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	var request contracts.MemoryProcessTerminationRequest
+	var request contracts.FreeMemorySpaceRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		_ = encoder.EncodeJSON(
 			w,
