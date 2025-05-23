@@ -43,15 +43,52 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*httpmessag
 	return message, nil
 }
 
-func (repository *MemoryRepository) RequestAvailability(_ context.Context, _ *dto.MemoryAvailabilityRequest) (*dto.MemoryAvailabilityResponse, errorhandler.ApiError) {
-	var memoryResponse *dto.MemoryAvailabilityResponse
-	// TODO: Implement me
-	return memoryResponse, nil
+func (repository *MemoryRepository) RequestAvailability(ctx context.Context, request *dto.MemoryAvailabilityRequest) (*dto.MemoryAvailabilityResponse, errorhandler.ApiError) {
+	requestBody, err := json.Marshal(request)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to serialize request body", memoryRepositoryClass, err)
+	}
+
+	response, err := repository.httpClient.Post(ctx,
+		"/reserve-memory-space",
+		gohttpclient.WithBody(requestBody),
+		gohttpclient.WithHeader("Content-Type", "application/json"),
+	)
+
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "error calling memory /reserve-memory-space", memoryRepositoryClass, err)
+	}
+
+	var resultEntity *dto.MemoryAvailabilityResponse
+	if err = json.Unmarshal(response.Body(), &resultEntity); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to parse response from memory", memoryRepositoryClass, err)
+	}
+
+	return resultEntity, nil
 }
 
-func (repository *MemoryRepository) InformProcessTermination(_ context.Context, _ *dto.MemoryProcessTerminationRequest) (*dto.MemoryProcessTerminationResponse, errorhandler.ApiError) {
-	// TODO: Implement me
-	return nil, nil
+func (repository *MemoryRepository) InformProcessTermination(ctx context.Context, request *dto.MemoryProcessTerminationRequest) (*dto.MemoryProcessTerminationResponse, errorhandler.ApiError) {
+	requestBody, err := json.Marshal(request)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to serialize request body", memoryRepositoryClass, err)
+	}
+
+	response, err := repository.httpClient.Post(ctx,
+		"pid/free-memory-space",
+		gohttpclient.WithBody(requestBody),
+		gohttpclient.WithHeader("Content-Type", "application/json"),
+	)
+
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "error calling memory /pid/free-memory-space", memoryRepositoryClass, err)
+	}
+
+	var resultEntity *dto.MemoryProcessTerminationResponse
+	if err = json.Unmarshal(response.Body(), &resultEntity); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to parse response from memory", memoryRepositoryClass, err)
+	}
+
+	return resultEntity, nil
 }
 
 func (repository *MemoryRepository) FreeMemorySpace(ctx context.Context, request *dto.FreeMemorySpaceRequest) (*dto.FreeMemorySpaceResponse, errorhandler.ApiError) {
@@ -65,7 +102,7 @@ func (repository *MemoryRepository) FreeMemorySpace(ctx context.Context, request
 		gohttpclient.WithBody(requestBody),
 		gohttpclient.WithHeader("Content-Type", "application/json"),
 	)
-	
+
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "error calling memory /pid/free-memory-space", memoryRepositoryClass, err)
 	}

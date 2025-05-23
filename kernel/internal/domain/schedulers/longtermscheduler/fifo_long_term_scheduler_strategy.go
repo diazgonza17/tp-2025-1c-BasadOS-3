@@ -117,7 +117,7 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	ok := fifo.execProcessQueue.Dequeue(processToTerminate)
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
 
-	if !memoryResponse.Ok {
+	if !memoryResponse.Success {
 		// TODO: Logear respuesta negativa de la memoria para terminar un proceso
 		fifo.exitProcessQueue.Enqueue(processToTerminate)
 		return
