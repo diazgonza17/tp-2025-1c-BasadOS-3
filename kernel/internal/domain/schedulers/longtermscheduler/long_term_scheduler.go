@@ -70,7 +70,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew))
 
 		switch schedulerNew.ActualStatus {
-		case enum.ProcessStatusNew:
+		case enum.ProcessStatusNew, enum.ProcessStatusSuspendedReady:
 			longTermSchedulerStrategy.PerformScheduleOperation()
 		case enum.ProcessStatusExec:
 			if schedulerNew.NewStatus == enum.ProcessStatusExit {

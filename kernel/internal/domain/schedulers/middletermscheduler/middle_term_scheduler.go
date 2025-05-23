@@ -40,6 +40,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 	shared.Logger().Info("Middle term scheduler started")
 
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
+	processThreshold := time.Duration(shared.GetKernelConfig().ProcessBlockedThreshold) * time.Second
 
 	for schedulerNew := range scheduler.newsChannel {
 		if schedulerNew.Receiver != enum.SubModuleMiddleTermScheduler {
@@ -55,7 +56,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:
-			defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID, 10*time.Second)
+			defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID, processThreshold)
 		case enum.ProcessStatusSuspendedBlocked:
 			defaultMiddleTermSchedulerStrategy.ChangeToSuspendReadyProcess(schedulerNew.PID)
 		}
