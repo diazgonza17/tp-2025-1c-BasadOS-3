@@ -77,8 +77,8 @@ func main() {
 	}()
 
 	// Setup de los schedulers
-	ltScheduler := longtermscheduler.NewLongTermScheduler(schedulersNewsChannel, newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyProcessQueue)
-	mdScheduler := middletermscheduler.NewMiddleTermScheduler(schedulersNewsChannel, readyProcessQueue, blockedProcessQueue, susReadyProcessQueue, susBlockedProcessQueue)
+	ltScheduler := longtermscheduler.NewLongTermScheduler(schedulersNewsChannel, newProcessQueue, readyProcessQueue, execProcessQueue, exitProcessQueue, susReadyProcessQueue)
+	mdScheduler := middletermscheduler.NewMiddleTermScheduler(schedulersNewsChannel, blockedProcessQueue, susBlockedProcessQueue, susReadyProcessQueue)
 	stScheduler := shorttermscheduler.NewShortTermScheduler(schedulersNewsChannel, readyProcessQueue, blockedProcessQueue, execProcessQueue, exitProcessQueue)
 
 	// Inicio de los planificadores (al presionar "Enter")

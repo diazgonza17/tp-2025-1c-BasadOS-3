@@ -50,11 +50,6 @@ func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
 	fifo.exitProcessQueue = exitProcessQueue
 }
 
-// PlanningQueue method Without behavior in fifo strategy
-func (fifo *FifoLongTermSchedulerStrategy) PlanningQueue() {
-	return
-}
-
 func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess != nil {

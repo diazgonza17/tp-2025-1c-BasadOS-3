@@ -9,7 +9,6 @@ import (
 )
 
 type SchedulerLongTermStrategy interface {
-	PlanningQueue()
 	PerformScheduleOperation()
 	FinalizeProcess(PID int)
 	SetupStrategy(

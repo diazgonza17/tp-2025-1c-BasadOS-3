@@ -17,8 +17,8 @@ type SchedulerMiddleTermStrategy interface {
 
 func NewMiddleTermScheduler(
 	newsChannel chan dto.SchedulerNew,
-	blockedProcessQueue *queue.ProcessQueue,
-	susBlockedProcessQueue *queue.ProcessQueue,
+	blockedProcessQueue,
+	susBlockedProcessQueue,
 	susReadyProcessQueue *queue.ProcessQueue,
 ) *MiddleTermScheduler {
 	return &MiddleTermScheduler{
