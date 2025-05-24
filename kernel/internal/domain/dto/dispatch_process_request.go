@@ -1,4 +1,4 @@
-package contracts
+package dto
 
 type DispatchProcessRequest struct {
 	PID int `json:"pid"`

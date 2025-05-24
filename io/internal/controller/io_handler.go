@@ -78,9 +78,9 @@ func (handler *IoHandler) pingKernelOperation(w http.ResponseWriter, r *http.Req
 func (handler *IoHandler) handshakeKernelOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	handshake := httpmessages.HandshakeMessage{
+	handshake := contracts.RegisterIoRequest{
 		Name: handler.name,
-		IP:   shared.GetIoConfig().IpIo,
+		Ip:   shared.GetIoConfig().IpIo,
 		Port: shared.GetIoConfig().PortIo,
 	}
 

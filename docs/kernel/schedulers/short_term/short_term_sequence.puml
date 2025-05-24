@@ -11,16 +11,41 @@ kernel -> kernel : retrieveSchedulingStrategy()
 
 group FIFO strategy
     loop foreach process in "READY" queue
-        kernel -> kernel : setExecAndEnqueue(Process)
+        kernel -> kernel : changeToRunning(PID)
 
-        kernel -> cpu : sendPID(PID)
+        kernel -> cpu : sendProcess(PID,PC)
         activate cpu
-        cpu -> cpu : execute()
-        cpu --> kernel : ExecutionResult
-        deactivate cpu
+        cpu --> kernel : Syscall
 
-        kernel -> kernel : validateExecutionResult()
-        '' TODO: Completar 
+        alt #ffa07a INIT_PROC
+            ''TODO: con que PID se crea aca?
+            kernel -> kernel : createNewProcess(PID)
+        else #LightBlue IO
+            kernel -> kernel : validateIoOperation()
+            alt #LightGreen ok
+                 kernel -> kernel : changeToBlocked(PID)
+                 kernel -> Io : requestIoOperation(PID, duration)
+                 activate Io
+                 Io --> kernel
+
+                 Io -> kernel : informFinishIoOperation()
+                 kernel --> Io
+
+                 kernel -> kernel : changeToExit(PID)
+                 deactivate Io
+            else #Pink
+                kernel -> kernel : changeToExit(PID)
+            end
+        else #b294ff EXIT
+            kernel -> kernel : changeToExit(PID)
+        else #e1ff94 DUMP_MEMORY
+            kernel -> memory : dumpProcessOperation(PID)
+            activate memory
+            memory --> kernel
+            deactivate memory
+        end
+
+        deactivate cpu
     end
 end
 

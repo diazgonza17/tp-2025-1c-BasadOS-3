@@ -12,6 +12,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/longtermscheduler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/middletermscheduler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/shorttermscheduler"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"log/slog"
 	"os"
 	"strconv"
@@ -20,12 +21,6 @@ import (
 )
 
 func main() {
-	// Load program args
-	if len(os.Args) < 3 {
-		shared.Logger().Error("Missing required arguments: FileName, FileSize")
-		return
-	}
-
 	// Load and map configs
 	if err := shared.InitKernelConfig("kernel.config.yml"); err != nil {
 		slog.Error("Error mapping config", err)
@@ -36,13 +31,39 @@ func main() {
 	shared.InitLogger("kernel_logs.log")
 	defer shared.Logger().CloseFile()
 
+	// Load program args
+	if len(os.Args) < 3 {
+		shared.Logger().Error("Missing required arguments: FileName, FileSize")
+		return
+	}
+
 	// Init service locator
-	shared.InitServiceLocator()
+	servicelocator.InitServiceLocator()
+
+	// Setup de los canales de comunicacion
+	schedulersNewsChannel := make(chan dto.SchedulerNew)
+
+	// Setup de las colas de procesos
+	newProcessQueue := queue.NewProcessQueue()
+	blockedProcessQueue := queue.NewProcessQueue()
+	readyProcessQueue := queue.NewProcessQueue()
+	susReadyProcessQueue := queue.NewProcessQueue()
+	susBlockedProcessQueue := queue.NewProcessQueue()
+	exitProcessQueue := queue.NewProcessQueue()
+	execProcessQueue := queue.NewProcessQueue()
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
+	kernelHandler.SetupHandler(
+		schedulersNewsChannel,
+		newProcessQueue,
+		exitProcessQueue,
+		execProcessQueue,
+		blockedProcessQueue,
+		readyProcessQueue,
+	)
 
 	var wgApi sync.WaitGroup
 	wgApi.Add(1)
@@ -54,18 +75,6 @@ func main() {
 			shared.Logger().Error("Error running server", fmt.Sprintf("cause: %s", appErr))
 		}
 	}()
-
-	// Setup de los canales de comunicacion
-	schedulersNewsChannel := make(chan dto.SchedulerNew)
-
-	// Setup de las colas de procesos
-	newProcessQueue := queue.NewQueue()
-	blockedProcessQueue := queue.NewQueue()
-	readyProcessQueue := queue.NewQueue()
-	susReadyProcessQueue := queue.NewQueue()
-	susBlockedProcessQueue := queue.NewQueue()
-	exitProcessQueue := queue.NewQueue()
-	execProcessQueue := queue.NewQueue()
 
 	// Setup de los schedulers
 	ltScheduler := longtermscheduler.NewLongTermScheduler(schedulersNewsChannel, newProcessQueue, readyProcessQueue, exitProcessQueue, susReadyProcessQueue)

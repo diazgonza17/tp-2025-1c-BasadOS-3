@@ -1,7 +1,10 @@
 package entity
 
 import (
+	"fmt"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"strconv"
 	"time"
 )
 
@@ -23,6 +26,7 @@ type PCB struct {
 }
 
 func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
+	shared.Logger().Info("## PID: " + strconv.Itoa(pid) + " Se crea el proceso - Estado: NEW")
 	return &PCB{
 		PID:       pid,
 		PC:        pc,
@@ -36,6 +40,7 @@ func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
 
 func (p *PCB) ChangeStatus(newStatus enum.ProcessStatus) {
 	now := time.Now()
+	shared.Logger().Info("## PID: " + strconv.Itoa(p.PID) + " Pasa del estado " + p.Status.String() + " al estado " + newStatus.String())
 
 	// Modifica el mapa de estado del proceso:
 	// 1. En caso de que el proceso haya pasado por dicho estado, aumenta la cantidad en 1
@@ -59,4 +64,14 @@ func (p *PCB) ChangeStatus(newStatus enum.ProcessStatus) {
 
 	p.Status = newStatus
 	p.UpdatedAt = &now
+}
+
+// TODO: Completar logeo de metricas
+func (p *PCB) LogMetrics() {
+	statusMetrics := map[string]int{}
+
+	shared.Logger().Info(
+		"## PID: "+strconv.Itoa(p.PID)+" - Métricas de estado",
+		fmt.Sprint(statusMetrics),
+	)
 }
