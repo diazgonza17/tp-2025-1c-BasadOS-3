@@ -1,6 +1,7 @@
 package dto
 
 type CpuConfig struct {
+	IpCpu            string `yaml:"ip_cpu"`
 	PortCpu          int    `yaml:"port_cpu"`
 	IpMemory         string `yaml:"ip_memory"`
 	PortMemory       int    `yaml:"port_memory"`

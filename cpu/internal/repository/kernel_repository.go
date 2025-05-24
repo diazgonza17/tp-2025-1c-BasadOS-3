@@ -41,7 +41,18 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingM
 	return message, nil
 }
 
-func (repository *KernelRepository) HandShakeKernel(ctx context.Context) {}
+func (repository *KernelRepository) HandShakeKernel(ctx context.Context, request *dto.RegisterCpuRequest) errorhandler.ApiError {
+	body, err := json.Marshal(request)
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize cpu information", kernelRepositoryClass, err)
+	}
+
+	_, apiErr := repository.httpClient.Post(ctx, "/register/cpu", gohttpclient.WithBody(body))
+	if apiErr != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error registering cpu", kernelRepositoryClass, err)
+	}
+	return nil
+}
 
 func (repository *KernelRepository) NotifyKernel(ctx context.Context, pid int, notificationMessage any) error {
 	// TODO: Completar

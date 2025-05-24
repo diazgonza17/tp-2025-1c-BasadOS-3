@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
 	"os"
 	"strconv"
@@ -31,15 +35,18 @@ func main() {
 
 	// Setup handler
 	cpuPort := strconv.Itoa(shared.GetCpuConfig().PortCpu)
-	r := router.NewRouter(cpuPort)
+	cpuRouter := router.NewRouter(cpuPort)
 
 	cpuHandler := controller.CpuHandlerFactory()
-	cpuHandler.RegisterRoutes(r)
+	cpuHandler.RegisterRoutes(cpuRouter)
 
-	// TODO: Agregar aca instanciacion de repositorio kernel (luego se borra) y hacer el handshake con el kernel
+	if err := registerCpuWithKernel(); err != nil {
+		shared.Logger().Error("Error registering cpu with kernel", err)
+		return
+	}
 
 	// Init web app
-	if appErr := runWebApp(r); appErr != nil {
+	if appErr := runWebApp(cpuRouter); appErr != nil {
 		fmt.Print("Error running server")
 	}
 }
@@ -49,4 +56,14 @@ func runWebApp(r *router.Router) error {
 		return err
 	}
 	return nil
+}
+
+func registerCpuWithKernel() errorhandler.ApiError {
+	ctx := context.Background()
+	kernelRepository := repository.KernelRepositoryFactory()
+	request := &dto.RegisterCpuRequest{
+		Ip:   shared.GetCpuConfig().IpCpu,
+		Port: shared.GetCpuConfig().PortCpu,
+	}
+	return kernelRepository.HandShakeKernel(ctx, request)
 }
