@@ -240,6 +240,12 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		Receiver:  enum.SubModuleShortTermScheduler,
 	}
 
+	handler.schedulersNewsChannel <- dto.SchedulerNew{
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusSuspendedBlocked,
+		Receiver:     enum.SubModuleMiddleTermScheduler,
+	}
+
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
