@@ -64,6 +64,7 @@ func registerCpuWithKernel() errorhandler.ApiError {
 	request := &dto.RegisterCpuRequest{
 		Ip:   shared.GetCpuConfig().IpCpu,
 		Port: shared.GetCpuConfig().PortCpu,
+		Name: shared.GetCpuConfig().CpuName,
 	}
 	return kernelRepository.HandShakeKernel(ctx, request)
 }
