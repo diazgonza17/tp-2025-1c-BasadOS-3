@@ -76,7 +76,6 @@ func (handler *cpuHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Re
 	_ = encoder.EncodeJSON(w, memoryMessage, http.StatusOK)
 }
 
-// TODO: Corregir este metodo
 func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
