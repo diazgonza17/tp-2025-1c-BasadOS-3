@@ -40,7 +40,7 @@ func main() {
 	defer ioHandler.CloseSemChannel()
 
 	if err := registerIoWithKernel(); err != nil {
-		shared.Logger().Error("Error registering cpu with kernel", err)
+		shared.Logger().Error("Error registering io device with kernel", err)
 		return
 	}
 
