@@ -1,6 +1,6 @@
 package contracts
 
 type IoOperationRequest struct {
-	PID  int `json:"pid"`
-	Time int `json:"time"`
+	PID               int `json:"pid"`
+	TimeInMiliseconds int `json:"time"`
 }

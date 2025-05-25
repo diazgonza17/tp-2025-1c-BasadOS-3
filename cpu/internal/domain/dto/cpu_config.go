@@ -1,6 +1,7 @@
 package dto
 
 type CpuConfig struct {
+	IpCpu            string `yaml:"ip_cpu"`
 	PortCpu          int    `yaml:"port_cpu"`
 	IpMemory         string `yaml:"ip_memory"`
 	PortMemory       int    `yaml:"port_memory"`
@@ -12,4 +13,5 @@ type CpuConfig struct {
 	CacheReplacement string `yaml:"cache_replacement"`
 	CacheDelay       int    `yaml:"cache_delay"`
 	LogLevel         string `yaml:"log_level"`
+	CpuName          string `yaml:"cpu_name,omitempty"`
 }
