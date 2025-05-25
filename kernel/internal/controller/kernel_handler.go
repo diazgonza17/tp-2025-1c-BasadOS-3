@@ -232,8 +232,6 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		return
 	}
 
-	// TODO: Seguir aca
-
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:       request.PID,
 		NewStatus: enum.ProcessStatusReady,

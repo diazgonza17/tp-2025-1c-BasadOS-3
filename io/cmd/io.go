@@ -1,6 +1,10 @@
 package main
 
 import (
+	"context"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-golang/io/internal/controller/contracts"
+	"github.com/sisoputnfrba/tp-golang/io/internal/repository"
 	"log/slog"
 	"os"
 	"strconv"
@@ -27,12 +31,18 @@ func main() {
 	}
 
 	ioName := os.Args[1]
+	shared.GetIoConfig().DeviceName = ioName
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetIoConfig().PortIo))
 	ioHandler := controller.IoHandlerFactory(ioName)
 	ioHandler.RegisterRoutes(r)
 	defer ioHandler.CloseSemChannel()
+
+	if err := registerIoWithKernel(); err != nil {
+		shared.Logger().Error("Error registering cpu with kernel", err)
+		return
+	}
 
 	if appErr := runWebApp(r); appErr != nil {
 		slog.Error("Error running server", appErr)
@@ -41,6 +51,21 @@ func main() {
 
 func runWebApp(r *router.Router) error {
 	if err := r.Listen(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func registerIoWithKernel() errorhandler.ApiError {
+	ctx := context.Background()
+	kernelRepository := repository.KernelRepositoryFactory()
+	request := contracts.RegisterIoRequest{
+		Name: shared.GetIoConfig().DeviceName,
+		Ip:   shared.GetIoConfig().IpIo,
+		Port: shared.GetIoConfig().PortIo,
+	}
+
+	if _, err := kernelRepository.HandshakeKernel(ctx, request); err != nil {
 		return err
 	}
 	return nil
