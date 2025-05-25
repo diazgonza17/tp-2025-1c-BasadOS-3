@@ -4,3 +4,4 @@
 *.xml
 *.patch
 *.iml
+*.DS_Store
