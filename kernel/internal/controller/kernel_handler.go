@@ -232,12 +232,16 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		return
 	}
 
-	// TODO: Seguir aca
-
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:       request.PID,
 		NewStatus: enum.ProcessStatusReady,
 		Receiver:  enum.SubModuleShortTermScheduler,
+	}
+
+	handler.schedulersNewsChannel <- dto.SchedulerNew{
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusSuspendedBlocked,
+		Receiver:     enum.SubModuleMiddleTermScheduler,
 	}
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)

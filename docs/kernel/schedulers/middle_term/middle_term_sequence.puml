@@ -1,0 +1,22 @@
+package middle_term
+
+
+@startuml
+participant mediumTermScheduler as kernel
+participant memory as memory
+
+activate kernel
+
+'' Evento interno o externo que detecta sobrecarga o necesidad de suspender
+--> kernel : suspendProcessEvent(ProcessInfo)
+
+kernel -> kernel : moveToSuspendedReady(Process)
+note left: Cambia estado a "SUSPENDED_BLOCKED"\n y lo quita de la cola "BLOCKED" en base al tiempo que estuvo bloqueado param (metrica de PCB)
+
+kernel -> memory : releaseMemory(ProcessInfo)
+activate memory
+memory --> kernel
+deactivate memory
+
+deactivate kernel
+@enduml

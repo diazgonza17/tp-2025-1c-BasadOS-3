@@ -1,0 +1,103 @@
+package middletermscheduler
+
+import (
+	"context"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
+	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
+	"strconv"
+	"time"
+)
+
+func DefaultMiddleTermSchedulerStrategyFactory(newsChannel chan dto.SchedulerNew) *DefaultMiddleTermSchedulerStrategy {
+	return newDefaultMiddleTermSchedulerStrategy(
+		repo.MemoryRepositoryFactory(),
+		newsChannel,
+	)
+}
+
+func newDefaultMiddleTermSchedulerStrategy(memoryRepository repository.BaseMemoryRepository, newChannel chan dto.SchedulerNew) *DefaultMiddleTermSchedulerStrategy {
+	return &DefaultMiddleTermSchedulerStrategy{
+		memoryRepository: memoryRepository,
+		newChannel:       newChannel,
+	}
+}
+
+type DefaultMiddleTermSchedulerStrategy struct {
+	memoryRepository       repository.BaseMemoryRepository
+	newChannel             chan dto.SchedulerNew
+	blockedProcessQueue    *queue.ProcessQueue
+	susBlockedProcessQueue *queue.ProcessQueue
+	susReadyProcessQueue   *queue.ProcessQueue
+}
+
+func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int, blockedThreshold time.Duration) {
+	shared.Logger().Info("Suspending process", "PID", PID)
+
+	pcb := strategy.blockedProcessQueue.FindByPID(PID)
+	if pcb == nil {
+		// TODO: loggear que no encontre el pcb
+		return
+	}
+
+	if pcb.Status != enum.ProcessStatusBlocked || pcb.UpdatedAt == nil {
+		return
+	}
+
+	timeInBlocked := time.Since(*pcb.UpdatedAt)
+	if timeInBlocked < blockedThreshold {
+		return
+	}
+
+	shared.Logger().Info("Suspending process due to prolonged time in BLOCKED",
+		"PID: "+strconv.Itoa(pcb.PID),
+		"blocked_duration: "+timeInBlocked.String(),
+	)
+
+	strategy.blockedProcessQueue.Dequeue(pcb)
+	pcb.ChangeStatus(enum.ProcessStatusSuspendedBlocked)
+	strategy.susBlockedProcessQueue.Enqueue(pcb)
+
+	ctx := context.Background()
+	req := &dto.FreeMemorySpaceRequest{
+		PID: pcb.PID,
+	}
+
+	if _, err := strategy.memoryRepository.FreeMemorySpace(ctx, req); err != nil {
+		shared.Logger().Error("Failed to free memory for process",
+			"PID", pcb.PID,
+			"error", err,
+		)
+	}
+}
+
+func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(PID int) {
+	shared.Logger().Info("Moving to suspended ready", "PID", PID)
+
+	pcb := strategy.susBlockedProcessQueue.FindByPID(PID)
+	if pcb == nil {
+		// TODO: loggear que no encontre el pcb
+		return
+	}
+
+	if pcb.Status != enum.ProcessStatusSuspendedBlocked {
+		return
+	}
+
+	shared.Logger().Info("Suspending ready process due to IO finished",
+		"PID", pcb.PID,
+	)
+
+	strategy.susBlockedProcessQueue.Dequeue(pcb)
+	pcb.ChangeStatus(enum.ProcessStatusSuspendedReady)
+	strategy.susReadyProcessQueue.Enqueue(pcb)
+
+	strategy.newChannel <- dto.SchedulerNew{
+		PID:          PID,
+		ActualStatus: pcb.Status,
+		Receiver:     enum.SubModuleLongTermScheduler,
+	}
+}

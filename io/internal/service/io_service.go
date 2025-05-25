@@ -27,7 +27,7 @@ type IoService struct {
 func (service *IoService) Execute(operation *dto.IoOperation) {
 	ctx := context.Background()
 	pid := operation.PID
-	dur := operation.Time
+	dur := operation.TimeInMiliseconds
 
 	shared.Logger().Info(
 		fmt.Sprintf("## PID: %d - Inicio de IO - Tiempo: %d", pid, dur),

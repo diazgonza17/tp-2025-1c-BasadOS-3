@@ -1,24 +1,34 @@
 package repository
 
-import "github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+import (
+	"context"
+	"encoding/json"
+	gohttpclient "github.com/bozd4g/go-http-client"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"strconv"
+)
 
 func NewIoRepository(ip string, port int) *IoRepository {
+	ioDomain := "http://" + ip + ":" + strconv.Itoa(port) + "/io"
+	client := gohttpclient.New(ioDomain)
 	return &IoRepository{
-		ip:   ip,
-		port: port,
+		httpClient: client,
 	}
 }
 
 type IoRepository struct {
-	port int
-	ip   string
+	httpClient *gohttpclient.Client
 }
 
-// TODO: Borrar este metodo
-func (repository *IoRepository) IsAvailable() bool {
-	return true
-}
+func (repository *IoRepository) RequestIoOperation(ctx context.Context, PID, time int) errorhandler.ApiError {
+	requestBody, err := json.Marshal(map[string]int{"PID": PID, "time": time})
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Io repository error", "failed to serialize request body", className, err)
+	}
 
-func (repository *IoRepository) RequestIoOperation(PID, time int) errorhandler.ApiError {
+	_, err = repository.httpClient.Post(ctx, "/operation", gohttpclient.WithBody(requestBody))
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Io operation", "there was an error in io operation", className, err)
+	}
 	return nil
 }

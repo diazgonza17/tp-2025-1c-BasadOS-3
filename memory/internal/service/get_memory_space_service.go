@@ -16,8 +16,8 @@ func newGetMemorySpaceService() *GetMemorySpaceService {
 type GetMemorySpaceService struct {
 }
 
-func (service *GetMemorySpaceService) Execute(_ context.Context, _ *contracts.MemoryAvailabilitySpace) (*contracts.MemoryAvailabilitySpace, error) {
-	mockResult := &contracts.MemoryAvailabilitySpace{
+func (service *GetMemorySpaceService) Execute(_ context.Context) (*contracts.MemoryFreeSpaceResponse, error) {
+	mockResult := &contracts.MemoryFreeSpaceResponse{
 		FreeSpace: 1024,
 	}
 	return mockResult, nil

@@ -50,11 +50,6 @@ func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
 	fifo.exitProcessQueue = exitProcessQueue
 }
 
-// PlanningQueue method Without behavior in fifo strategy
-func (fifo *FifoLongTermSchedulerStrategy) PlanningQueue() {
-	return
-}
-
 func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess != nil {
@@ -122,7 +117,7 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	ok := fifo.execProcessQueue.Dequeue(processToTerminate)
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
 
-	if !memoryResponse.Ok {
+	if !memoryResponse.Success {
 		// TODO: Logear respuesta negativa de la memoria para terminar un proceso
 		fifo.exitProcessQueue.Enqueue(processToTerminate)
 		return

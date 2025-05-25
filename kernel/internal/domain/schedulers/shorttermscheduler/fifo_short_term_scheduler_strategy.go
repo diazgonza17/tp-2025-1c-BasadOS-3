@@ -42,9 +42,6 @@ func (fifo *FifoShortTermStrategy) SetupStrategy(
 	fifo.blockedProcessByIoQueue = blockedProcessByIoQueue
 }
 
-// PlanningQueue No implementation for fifo strategy
-func (fifo *FifoShortTermStrategy) PlanningQueue() {}
-
 // PerformExecProcessOperation It retrieve the next process in ready
 // process queue and change its status to "Exec". Then it dispatch
 // the PID and the PC to CPU module.
@@ -74,6 +71,8 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 }
 
 func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
+	ctx := context.Background()
+
 	processToBlock := fifo.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
 		return
@@ -84,7 +83,7 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 	fifo.blockedProcessQueue.Enqueue(processToBlock)
 
 	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
-	err := ioRepository.RequestIoOperation(ioRequest.PID, ioRequest.TimeInMilliseconds)
+	err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds)
 	if err != nil {
 		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
 	}

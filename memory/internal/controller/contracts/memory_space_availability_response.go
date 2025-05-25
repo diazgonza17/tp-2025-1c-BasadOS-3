@@ -1,5 +1,5 @@
 package contracts
 
-type MemoryAvailabilityResponse struct {
+type MemorySpaceAvailabilityResponse struct {
 	IsAvailable bool `json:"is_available"`
 }
