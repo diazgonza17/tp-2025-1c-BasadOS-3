@@ -47,14 +47,14 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 		return
 	}
 
-	timeInBlocked := time.Since(*pcb.UpdatedAt)
-	if timeInBlocked < blockedThreshold {
-		return
-	}
+	//timeInBlocked := time.Since(*pcb.UpdatedAt)
+	//if timeInBlocked < blockedThreshold {
+	//	return
+	//}
 
 	shared.Logger().Info("Suspending process due to prolonged time in BLOCKED",
 		"PID: "+strconv.Itoa(pcb.PID),
-		"blocked_duration: "+timeInBlocked.String(),
+		"blocked_duration: "+time.Since(*pcb.UpdatedAt).String(),
 	)
 
 	strategy.blockedProcessQueue.Dequeue(pcb)
