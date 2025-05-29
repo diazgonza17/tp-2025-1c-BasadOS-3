@@ -1,5 +1,3 @@
-package middle_term
-
 
 @startuml
 participant mediumTermScheduler as kernel
