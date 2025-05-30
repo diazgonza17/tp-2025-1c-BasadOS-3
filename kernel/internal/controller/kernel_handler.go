@@ -80,6 +80,13 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/syscall/dump-memory", handler.dumpMemorySyscallOperation)
 }
 
+// pingOperation godoc
+// @Summary      Ping del kernel
+// @Description  Verifica que el kernel está activo
+// @Tags         Kernel
+// @Produce      json
+// @Success      200  {object}  httpmessages.PingMessage
+// @Router       /kernel/ping [get]
 func (handler *KernelHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
 	responseBody := httpmessages.PingMessage{
 		Message: "pong",
