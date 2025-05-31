@@ -13,13 +13,13 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/service"
 	"log/slog"
 	"net/http"
 	"strconv"
-	"time"
 )
 
 type BaseRegisterDependencyService interface {
@@ -151,8 +151,7 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 
 	handler.logSyscallOperation(request.PID, enum.InitProcSyscall)
 
-	now := time.Now()
-	newPID := request.PID + now.Minute() + now.Second()
+	newPID := helpers.GeneratePIDByTimeAndBasePID(request.PID)
 	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
 	handler.newProcessQueue.Enqueue(newProcess)
 	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")

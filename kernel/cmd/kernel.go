@@ -7,7 +7,9 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/longtermscheduler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/middletermscheduler"
@@ -33,7 +35,13 @@ func main() {
 
 	// Load program args
 	if len(os.Args) < 3 {
-		shared.Logger().Error("Missing required arguments: FileName, FileSize")
+		slog.Error("Missing required arguments: FileName, ProcessSize")
+		return
+	}
+	_ = os.Args[1] // TODO: Y esto para que???
+	processSize, argsErr := strconv.Atoi(os.Args[2])
+	if argsErr != nil {
+		slog.Error("Error parsing process size: %s\n", argsErr.Error())
 		return
 	}
 
@@ -89,6 +97,14 @@ func main() {
 	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
 	go mdScheduler.StartScheduler()
 	go stScheduler.StartScheduler(enum.FifoAlgorithm)
+
+	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
+	newProcessQueue.Enqueue(mainProcess)
+	schedulersNewsChannel <- dto.SchedulerNew{
+		PID:          mainProcess.PID,
+		ActualStatus: enum.ProcessStatusNew,
+		Receiver:     enum.SubModuleLongTermScheduler,
+	}
 
 	wgApi.Wait()
 	close(schedulersNewsChannel)
