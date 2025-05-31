@@ -2,10 +2,12 @@ package shorttermscheduler
 
 import (
 	"context"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
+	"strconv"
 )
 
 func FifoShortTermStrategyFactory(newsChannel chan dto.SchedulerNew) *FifoShortTermStrategy {
@@ -81,6 +83,8 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 	fifo.execProcessQueue.Dequeue(processToBlock)
 	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
 	fifo.blockedProcessQueue.Enqueue(processToBlock)
+
+	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
 
 	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
 	err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds)

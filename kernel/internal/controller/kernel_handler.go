@@ -155,6 +155,7 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	newPID := request.PID + now.Minute() + now.Second()
 	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
 	handler.newProcessQueue.Enqueue(newProcess)
+	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")
 
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:          newPID,
@@ -201,6 +202,7 @@ func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, 
 		return
 	}
 
+	handler.logSyscallOperation(request.PID, enum.DumpMemorySyscall)
 }
 
 func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.Request) {
@@ -213,6 +215,8 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		)
 		return
 	}
+
+	handler.logSyscallOperation(request.PID, enum.IOSyscall)
 
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:          request.PID,
@@ -238,6 +242,8 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		)
 		return
 	}
+
+	shared.Logger().Info("## PID: " + strconv.Itoa(request.PID) + " finalizo IO y pasa a READY o SUSPENDED_READY")
 
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:       request.PID,

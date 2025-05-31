@@ -1,7 +1,6 @@
 package entity
 
 import (
-	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"strconv"
@@ -21,7 +20,7 @@ type PCB struct {
 	Status    enum.ProcessStatus
 	IoName    string
 	Size      int
-	UpdatedAt *time.Time // TODO: Medir la metrica con esto
+	UpdatedAt *time.Time
 	CreatedAt time.Time
 }
 
@@ -66,12 +65,15 @@ func (p *PCB) ChangeStatus(newStatus enum.ProcessStatus) {
 	p.UpdatedAt = &now
 }
 
-// TODO: Completar logeo de metricas
 func (p *PCB) LogMetrics() {
-	statusMetrics := map[string]int{}
-
 	shared.Logger().Info(
-		"## PID: "+strconv.Itoa(p.PID)+" - Métricas de estado",
-		fmt.Sprint(statusMetrics),
+		"## PID: "+strconv.Itoa(p.PID)+" - Métricas de estado:",
+		"NEW: "+strconv.Itoa(p.ME[enum.ProcessStatusNew])+" Time: "+p.MT[enum.ProcessStatusNew].String(),
+		"READY: "+strconv.Itoa(p.ME[enum.ProcessStatusReady])+" Time: "+p.MT[enum.ProcessStatusReady].String(),
+		"BLOCKED: "+strconv.Itoa(p.ME[enum.ProcessStatusBlocked])+" Time: "+p.MT[enum.ProcessStatusBlocked].String(),
+		"EXEC: "+strconv.Itoa(p.ME[enum.ProcessStatusExec])+" Time: "+p.MT[enum.ProcessStatusExec].String(),
+		"SUSPENDED_BLOCKED: "+strconv.Itoa(p.ME[enum.ProcessStatusSuspendedBlocked])+" Time: "+p.MT[enum.ProcessStatusSuspendedBlocked].String(),
+		"SUSPENDED_READY: "+strconv.Itoa(p.ME[enum.ProcessStatusReady])+" Time: "+p.MT[enum.ProcessStatusReady].String(),
+		"EXIT: "+strconv.Itoa(p.ME[enum.ProcessStatusExit])+" Time: "+p.MT[enum.ProcessStatusExit].String(),
 	)
 }
