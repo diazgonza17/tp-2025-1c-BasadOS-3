@@ -6,6 +6,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"log/slog"
@@ -121,6 +122,8 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 
 	ok := fifo.execProcessQueue.Dequeue(processToTerminate)
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
+
+	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
 
 	if !memoryResponse.Success {
 		// TODO: Logear respuesta negativa de la memoria para terminar un proceso
