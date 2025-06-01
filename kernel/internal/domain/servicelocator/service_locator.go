@@ -16,53 +16,52 @@ func GetServiceLocator() *ServiceLocator {
 	return serviceLocator
 }
 
-type cpuRepositoryControlDTO struct {
-	isAvailable   bool
-	cpuRepository repository.BaseCpuRepository
-}
-
 func ServiceLocatorFactory() *ServiceLocator {
-	cpuRepositoriesControlList := make([]*cpuRepositoryControlDTO, 0)
+	cpuRepositories := make([]repository.BaseCpuRepository, 0)
 	ioRepositoryByName := make(map[string]repository.BaseIoRepository)
 	queuesByIo := make(map[string]*queue.IoRequestQueue)
 
 	return newServiceLocator(
-		cpuRepositoriesControlList,
+		cpuRepositories,
 		ioRepositoryByName,
 		queuesByIo,
 	)
 }
 
-func newServiceLocator(cpuRepositoriesControl []*cpuRepositoryControlDTO, ioRepositoriesByName map[string]repository.BaseIoRepository, queuesByIo map[string]*queue.IoRequestQueue) *ServiceLocator {
+func newServiceLocator(cpuRepositories []repository.BaseCpuRepository, ioRepositoriesByName map[string]repository.BaseIoRepository, queuesByIo map[string]*queue.IoRequestQueue) *ServiceLocator {
 	return &ServiceLocator{
-		cpuRepositoriesControlDTO: cpuRepositoriesControl,
-		ioRepositoriesByName:      ioRepositoriesByName,
-		queuesByIo:                queuesByIo,
+		cpuRepositories:      cpuRepositories,
+		ioRepositoriesByName: ioRepositoriesByName,
+		queuesByIo:           queuesByIo,
 	}
 }
 
 type ServiceLocator struct {
-	cpuRepositoriesControlDTO []*cpuRepositoryControlDTO
-	ioRepositoriesByName      map[string]repository.BaseIoRepository
-	queuesByIo                map[string]*queue.IoRequestQueue
+	cpuRepositories      []repository.BaseCpuRepository
+	pidByCpuInExecution  map[string]int
+	ioRepositoriesByName map[string]repository.BaseIoRepository
+	queuesByIo           map[string]*queue.IoRequestQueue
 }
 
 // ReturnCpuInstance it returns a instance of cpuRepository
-// which is not being used and its index in the list of repositories.
-// If there are not one available, it returns null and -1.
-func (sl *ServiceLocator) ReturnCpuInstance() (int, repository.BaseCpuRepository) {
-	if len(sl.cpuRepositoriesControlDTO) == 0 {
-		return -1, nil
+// which is not executing any pid.
+// If there are not one available, it returns null.
+func (sl *ServiceLocator) ReturnCpuInstance(pid int) repository.BaseCpuRepository {
+	if len(sl.cpuRepositories) == 0 {
+		return nil
 	}
 
-	for index := range sl.cpuRepositoriesControlDTO {
-		if sl.cpuRepositoriesControlDTO[index].isAvailable {
-			sl.cpuRepositoriesControlDTO[index].isAvailable = false
-			return index, sl.cpuRepositoriesControlDTO[index].cpuRepository
+	var indexToReturn int
+	for i, cpuRepository := range sl.cpuRepositories {
+		if _, ok := sl.pidByCpuInExecution[cpuRepository.GetID()]; !ok {
+			indexToReturn = i
+			break
 		}
 	}
 
-	return -1, nil
+	sl.pidByCpuInExecution[sl.cpuRepositories[indexToReturn].GetID()] = pid
+
+	return sl.cpuRepositories[indexToReturn]
 }
 
 // ReturnIoInstance it returns a instance of ioRepository
@@ -81,11 +80,7 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 }
 
 func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuRepository) {
-	cpuRepositoryDTO := &cpuRepositoryControlDTO{
-		isAvailable:   true,
-		cpuRepository: cpuRepository,
-	}
-	sl.cpuRepositoriesControlDTO = append(sl.cpuRepositoriesControlDTO, cpuRepositoryDTO)
+	sl.cpuRepositories = append(sl.cpuRepositories, cpuRepository)
 }
 
 func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.BaseIoRepository) {
@@ -99,6 +94,5 @@ func (sl *ServiceLocator) EnqueueIoRequest(ioReq *dto.IoRequest) {
 	sl.queuesByIo[ioReq.DeviceName].Enqueue(ioReq)
 }
 
-func (sl *ServiceLocator) EnableCpuInstance(index int) {
-	sl.cpuRepositoriesControlDTO[index].isAvailable = true
+func (sl *ServiceLocator) EnableCpuInstance() {
 }

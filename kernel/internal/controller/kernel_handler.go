@@ -24,7 +24,7 @@ import (
 
 type BaseRegisterDependencyService interface {
 	RegisterIo(name string, ioIp string, ioPort int)
-	RegisterCpu(ioIp string, ioPort int)
+	RegisterCpu(cpuID, ioIp string, ioPort int)
 }
 
 func KernelHandlerFactory() *KernelHandler {
@@ -134,7 +134,7 @@ func (handler *KernelHandler) registerCpuOperation(w http.ResponseWriter, r *htt
 		return
 	}
 
-	handler.registerDependencyService.RegisterCpu(request.Ip, request.Port)
+	handler.registerDependencyService.RegisterCpu(request.Name, request.Ip, request.Port)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 

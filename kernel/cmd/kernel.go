@@ -35,10 +35,10 @@ func main() {
 
 	// Load program args
 	if len(os.Args) < 3 {
-		slog.Error("Missing required arguments: FileName, ProcessSize")
+		slog.Error("Missing required arguments: FileName, ProcessSize. Usage: kernel <file_name> <process_size>")
 		return
 	}
-	_ = os.Args[1] // TODO: Y esto para que???
+	processInstructionsFile := os.Args[1]
 	processSize, argsErr := strconv.Atoi(os.Args[2])
 	if argsErr != nil {
 		slog.Error("Error parsing process size: %s\n", argsErr.Error())
@@ -99,6 +99,7 @@ func main() {
 	go stScheduler.StartScheduler(enum.FifoAlgorithm)
 
 	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
+	mainProcess.InstructionsFileName = processInstructionsFile
 	newProcessQueue.Enqueue(mainProcess)
 	schedulersNewsChannel <- dto.SchedulerNew{
 		PID:          mainProcess.PID,

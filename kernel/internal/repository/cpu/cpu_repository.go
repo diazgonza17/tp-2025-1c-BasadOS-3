@@ -9,20 +9,26 @@ import (
 	"strconv"
 )
 
-func CpuRepositoryFactory(ipCpu string, portCpu int) *CpuRepository {
+func CpuRepositoryFactory(cpuID, ipCpu string, portCpu int) *CpuRepository {
 	cpuDomain := "http:// " + ipCpu + ":" + strconv.Itoa(portCpu) + "/cpu"
 	client := gohttpclient.New(cpuDomain)
-	return newCpuRepository(client)
+	return newCpuRepository(cpuID, client)
 }
 
-func newCpuRepository(httpClient *gohttpclient.Client) *CpuRepository {
+func newCpuRepository(cpuID string, httpClient *gohttpclient.Client) *CpuRepository {
 	return &CpuRepository{
+		id:         cpuID,
 		httpClient: httpClient,
 	}
 }
 
 type CpuRepository struct {
+	id         string
 	httpClient *gohttpclient.Client
+}
+
+func (repository *CpuRepository) GetID() string {
+	return repository.id
 }
 
 func (repository *CpuRepository) DispatchProcess(ctx context.Context, request *dto.DispatchProcessRequest) errorhandler.ApiError {

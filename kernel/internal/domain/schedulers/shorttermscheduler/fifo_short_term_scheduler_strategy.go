@@ -7,6 +7,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
+	"log/slog"
 	"strconv"
 )
 
@@ -53,23 +54,32 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
+	serviceLocator := servicelocator.GetServiceLocator()
+	cpuRepository := serviceLocator.ReturnCpuInstance(nextProcess.PID)
+	if cpuRepository == nil {
+		slog.Debug("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
+		fifo.newsChannel <- dto.SchedulerNew{
+			PID:          nextProcess.PID,
+			ActualStatus: nextProcess.Status,
+			NewStatus:    enum.ProcessStatusExec,
+		}
+		return
+	}
+
+	dispatchProcessRequest := &dto.DispatchProcessRequest{
+		PID:                         nextProcess.PID,
+		PC:                          nextProcess.PC,
+		ProcessInstructionsFileName: nextProcess.InstructionsFileName,
+	}
+
+	if err := cpuRepository.DispatchProcess(context.Background(), dispatchProcessRequest); err != nil {
+		slog.Error("Error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
+		return
+	}
+
 	fifo.readyProcessQueue.Dequeue(nextProcess)
 	nextProcess.ChangeStatus(enum.ProcessStatusExec)
 	fifo.execProcessQueue.Enqueue(nextProcess)
-
-	serviceLocator := servicelocator.GetServiceLocator()
-	cpuIndex, cpuRepository := serviceLocator.ReturnCpuInstance()
-	defer serviceLocator.EnableCpuInstance(cpuIndex)
-
-	dispatchProcessRequest := &dto.DispatchProcessRequest{
-		PID: nextProcess.PID,
-		PC:  nextProcess.PC,
-	}
-	err := cpuRepository.DispatchProcess(context.Background(), dispatchProcessRequest)
-	if err != nil {
-		// TODO: Loggear error al despachar proceso a cpu
-		return
-	}
 }
 
 func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
