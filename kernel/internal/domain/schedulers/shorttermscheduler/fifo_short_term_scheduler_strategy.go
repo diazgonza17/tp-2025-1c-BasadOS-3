@@ -95,10 +95,10 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 	fifo.blockedProcessQueue.Enqueue(processToBlock)
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
+	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
 
 	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
-	err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds)
-	if err != nil {
+	if err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds); err != nil {
 		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
 	}
 }

@@ -222,7 +222,7 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		ActualStatus: enum.ProcessStatusExec,
 		Receiver:     enum.SubModuleShortTermScheduler,
 		IoRequest: &dto.IoRequest{
-			PID:                request.PID, // TODO: Mapear a una tarea que hacer con este PID
+			PID:                request.PID,
 			DeviceName:         request.DeviceName,
 			TimeInMilliseconds: request.TimeInMilliseconds,
 		},

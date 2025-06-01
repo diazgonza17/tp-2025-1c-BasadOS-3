@@ -94,5 +94,11 @@ func (sl *ServiceLocator) EnqueueIoRequest(ioReq *dto.IoRequest) {
 	sl.queuesByIo[ioReq.DeviceName].Enqueue(ioReq)
 }
 
-func (sl *ServiceLocator) EnableCpuInstance() {
+func (sl *ServiceLocator) EnableCpuInstance(releasingPID int) {
+	for cpuID, pid := range sl.pidByCpuInExecution {
+		if pid == releasingPID {
+			delete(sl.pidByCpuInExecution, cpuID)
+			return
+		}
+	}
 }

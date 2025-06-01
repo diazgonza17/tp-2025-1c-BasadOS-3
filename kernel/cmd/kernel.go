@@ -101,6 +101,7 @@ func main() {
 	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
 	mainProcess.InstructionsFileName = processInstructionsFile
 	newProcessQueue.Enqueue(mainProcess)
+
 	schedulersNewsChannel <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
 		ActualStatus: enum.ProcessStatusNew,
