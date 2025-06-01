@@ -67,7 +67,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 			break
 		}
 
-		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew))
+		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew.ToString()))
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusNew, enum.ProcessStatusSuspendedReady:
