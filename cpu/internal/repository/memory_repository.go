@@ -43,9 +43,10 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*http.PingM
 	return message, nil
 }
 
-func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid int) ([]dto.InstructionConfig, errorhandler.ApiError) {
+func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid int, instructionFileName string) ([]dto.InstructionConfig, errorhandler.ApiError) {
 	payload := dto.RetrieveInstructionsRequest{
-		PID: pid,
+		PID:                 pid,
+		InstructionFileName: instructionFileName,
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {

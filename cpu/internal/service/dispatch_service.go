@@ -25,7 +25,7 @@ func newDispatchService(fetcher *fetcher.InstructionFetcher, executor *executor.
 	}
 }
 
-type DispatchService struct { // TODO : Inicializar atributos
+type DispatchService struct {
 	fetcher  *fetcher.InstructionFetcher
 	executor *executor.InstructionExecutor
 }
@@ -35,8 +35,9 @@ func (service *DispatchService) Execute(dispatchRequest *contracts.DispatchReque
 
 	pid := dispatchRequest.PID
 	firstInstruction := dispatchRequest.PC
+	instructionFileName := dispatchRequest.InstructionFileName
 
-	instructions, err := service.fetcher.FetchAllInstructions(ctx, pid, firstInstruction)
+	instructions, err := service.fetcher.FetchAllInstructions(ctx, pid, firstInstruction, instructionFileName)
 	if err != nil {
 		slog.Error("Error fetching instructions", slog.Any("error", err))
 		return
