@@ -1,5 +1,5 @@
 package contracts
 
 type FreeMemorySpaceRequest struct {
-	*PIDRequest
+	PID string `json:"pid"`
 }

@@ -29,7 +29,7 @@ type BaseGetInstructionsService interface {
 }
 
 type BaseGetInstructionByLineService interface {
-	Execute(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, error)
+	Execute(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError)
 }
 
 type BaseFreeMemorySpaceService interface {
@@ -158,8 +158,7 @@ func (handler *memoryHandler) getInstructionByLineOperation(w http.ResponseWrite
 
 	result, err := handler.getInstructionByLineService.Execute(ctx, &request)
 	if err != nil {
-		apiErr := errorhandler.NewNotFoundApiError(ctx, "get instruction by line", err.Error(), className)
-		_ = encoder.EncodeJSON(w, apiErr, http.StatusNotFound)
+		_ = encoder.EncodeJSON(w, err, http.StatusNotFound)
 		return
 	}
 
