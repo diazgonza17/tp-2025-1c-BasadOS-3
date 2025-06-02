@@ -3,7 +3,7 @@ package contracts
 type DispatchRequest struct {
 	PID                 int    `json:"pid"`
 	PC                  int    `json:"pc"`
-	InstructionFileName string `json:"instruction_file_name"`
+	InstructionFileName string `json:"instructions_file_name"`
 }
 
 type DispatchResponse struct {

@@ -31,7 +31,7 @@ func (service *GetInstructionByLineService) Execute(ctx context.Context, req *co
 	file, err := os.Open(filePath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, errorhandler.NewNotFoundApiError(ctx, "InstructionFile", fmt.Sprintf("not found file with name %s", req.InstructionsFileName), getInstructionsByLineServiceClassName)
+			return nil, errorhandler.NewNotFoundApiError(ctx, "InstructionFile", fmt.Sprintf("%s", req.InstructionsFileName), getInstructionsByLineServiceClassName)
 		}
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsByLineServiceClassName, err)
 	}

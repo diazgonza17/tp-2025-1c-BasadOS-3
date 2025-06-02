@@ -21,10 +21,6 @@ func main() {
 		return
 	}
 
-	// Init logger
-	shared.InitLogger("io_logs.log")
-	defer shared.Logger().CloseFile()
-
 	if len(os.Args) < 2 {
 		slog.Error("Error: Missing argument. Usage: io <io_name>")
 		os.Exit(1)
@@ -32,6 +28,10 @@ func main() {
 
 	ioName := os.Args[1]
 	shared.GetIoConfig().DeviceName = ioName
+
+	// Init logger
+	shared.InitLogger("io_" + ioName + "_logs.log")
+	defer shared.Logger().CloseFile()
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetIoConfig().PortIo))
@@ -65,7 +65,7 @@ func registerIoWithKernel() errorhandler.ApiError {
 		Port: shared.GetIoConfig().PortIo,
 	}
 
-	if _, err := kernelRepository.HandshakeKernel(ctx, request); err != nil {
+	if err := kernelRepository.RegisterWithKernel(ctx, request); err != nil {
 		return err
 	}
 	return nil

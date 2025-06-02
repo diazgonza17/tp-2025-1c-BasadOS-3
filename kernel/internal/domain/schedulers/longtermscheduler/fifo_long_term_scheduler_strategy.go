@@ -94,7 +94,7 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 
 	if result := fifo.newProcessQueue.Dequeue(nextProcess); result {
 		nextProcess.ChangeStatus(enum.ProcessStatusReady)
-		fifo.newProcessQueue.Enqueue(nextProcess)
+		fifo.readyProcessQueue.Enqueue(nextProcess)
 		fifo.newsChannel <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
 			ActualStatus: enum.ProcessStatusReady,

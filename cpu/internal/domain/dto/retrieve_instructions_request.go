@@ -2,5 +2,6 @@ package dto
 
 type RetrieveInstructionsRequest struct {
 	PID                 int    `json:"pid"`
-	InstructionFileName string `json:"instruction_file_name"`
+	Line                int    `json:"line"`
+	InstructionFileName string `json:"instructions_file_name"`
 }

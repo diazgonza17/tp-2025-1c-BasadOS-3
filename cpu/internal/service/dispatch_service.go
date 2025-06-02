@@ -2,11 +2,11 @@ package service
 
 import (
 	"context"
+	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/executor"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"log/slog"
 )
 

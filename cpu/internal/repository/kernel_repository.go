@@ -54,7 +54,7 @@ func (repository *KernelRepository) HandShakeKernel(ctx context.Context, request
 	return nil
 }
 
-func (repository *KernelRepository) NotifyKernel(ctx context.Context, pid int, notificationMessage any) error {
+func (repository *KernelRepository) NotifyKernel(_ context.Context, _ int, _ any) error {
 	// TODO: Completar
 
 	return nil
@@ -82,7 +82,7 @@ func (repository *KernelRepository) sendSyscall(ctx context.Context, request *dt
 		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize syscall request", kernelRepositoryClass, err)
 	}
 
-	if _, err = repository.httpClient.Post(ctx, endpoint, gohttpclient.WithBody(body)); err != nil {
+	if _, err = repository.httpClient.Post(ctx, "/syscall"+endpoint, gohttpclient.WithBody(body)); err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send syscall to kernel", kernelRepositoryClass, err)
 	}
 

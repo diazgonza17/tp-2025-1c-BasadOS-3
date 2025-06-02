@@ -26,7 +26,7 @@ func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo 
 
 func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
 	switch strings.ToLower(instruction.Operation) {
-	case "no-op":
+	case "noop":
 		return nil
 	case "read":
 		return executor.handleRead(ctx, instruction)
@@ -37,9 +37,9 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid
 	case "exit":
 		return executor.handleExitSyscall(ctx, pid)
 	case "io":
-		return executor.handleIoSyscall(ctx, pid, instruction.Operands)
+		return executor.handleIoSyscall(ctx, pid, instruction)
 	case "init_proc":
-		return executor.handleInitProcSyscall(ctx, pid, instruction.Operands)
+		return executor.handleInitProcSyscall(ctx, pid, instruction)
 	case "dump_memory":
 		return executor.handleDumpMemorySyscall(ctx, pid)
 	default:
@@ -49,12 +49,13 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid
 }
 
 // TODO implementar GOTO
-func (executor *InstructionExecutor) handleGoto(ctx context.Context, instruction dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleGoto(_ context.Context, instruction dto.InstructionConfig) error {
+	slog.Info("Executing goto", slog.String("operation", instruction.Operation))
 	return nil
 }
 
 func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction dto.InstructionConfig) error {
-	address := instruction.Operands[0]
+	address := instruction.FirstOperand
 	req := &contracts.ReadMemoryRequest{
 		Address: address,
 	}
@@ -63,8 +64,8 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction
 }
 
 func (executor *InstructionExecutor) handleWrite(ctx context.Context, instruction dto.InstructionConfig) error {
-	address := instruction.Operands[0]
-	value := instruction.Operands[1]
+	address := instruction.FirstOperand
+	value := instruction.SecondOperand
 	req := &contracts.WriteMemoryRequest{
 		Address: address,
 		Value:   value,
@@ -80,27 +81,27 @@ func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, pid 
 	return executor.kernelRepository.SendExitSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid int, operands []string) error {
-	timeInMillis, _ := strconv.ParseInt(operands[0], 10, 64)
+func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
+	timeInMillis, _ := strconv.ParseInt(instruction.SecondOperand, 10, 64)
 
 	request := &dto.SyscallRequest{
 		PID:     pid,
 		Message: "IO",
 		IoSyscallRequest: &dto.IoSyscallRequest{
-			IoDeviceName: operands[1],
+			IoDeviceName: instruction.FirstOperand,
 			TimeInMillis: timeInMillis,
 		},
 	}
 	return executor.kernelRepository.SendIoSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, pid int, operands []string) error {
-	processSize, _ := strconv.Atoi(operands[2])
+func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
+	processSize, _ := strconv.Atoi(instruction.SecondOperand)
 	request := &dto.SyscallRequest{
 		PID:     pid,
 		Message: "INIT PROC",
 		InitProcessRequest: &dto.InitProcessRequest{
-			FileName: operands[1],
+			FileName: instruction.FirstOperand,
 			Size:     processSize,
 		},
 	}

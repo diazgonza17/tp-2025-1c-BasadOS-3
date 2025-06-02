@@ -26,6 +26,7 @@ type PCB struct {
 }
 
 func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
+	now := time.Now()
 	shared.Logger().Info("## PID: " + strconv.Itoa(pid) + " Se crea el proceso - Estado: NEW")
 	return &PCB{
 		PID:       pid,
@@ -34,7 +35,8 @@ func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
 		MT:        make(map[enum.ProcessStatus]time.Duration),
 		Status:    status,
 		Size:      size,
-		CreatedAt: time.Now(),
+		UpdatedAt: &now,
+		CreatedAt: now,
 	}
 }
 

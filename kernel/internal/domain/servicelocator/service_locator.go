@@ -20,19 +20,27 @@ func ServiceLocatorFactory() *ServiceLocator {
 	cpuRepositories := make([]repository.BaseCpuRepository, 0)
 	ioRepositoryByName := make(map[string]repository.BaseIoRepository)
 	queuesByIo := make(map[string]*queue.IoRequestQueue)
+	pidByCpuInExecution := make(map[string]int)
 
 	return newServiceLocator(
 		cpuRepositories,
 		ioRepositoryByName,
 		queuesByIo,
+		pidByCpuInExecution,
 	)
 }
 
-func newServiceLocator(cpuRepositories []repository.BaseCpuRepository, ioRepositoriesByName map[string]repository.BaseIoRepository, queuesByIo map[string]*queue.IoRequestQueue) *ServiceLocator {
+func newServiceLocator(
+	cpuRepositories []repository.BaseCpuRepository,
+	ioRepositoriesByName map[string]repository.BaseIoRepository,
+	queuesByIo map[string]*queue.IoRequestQueue,
+	pidByCpuInExecution map[string]int,
+) *ServiceLocator {
 	return &ServiceLocator{
 		cpuRepositories:      cpuRepositories,
 		ioRepositoriesByName: ioRepositoriesByName,
 		queuesByIo:           queuesByIo,
+		pidByCpuInExecution:  pidByCpuInExecution,
 	}
 }
 

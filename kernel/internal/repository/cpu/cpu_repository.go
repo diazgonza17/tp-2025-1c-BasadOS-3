@@ -10,7 +10,7 @@ import (
 )
 
 func CpuRepositoryFactory(cpuID, ipCpu string, portCpu int) *CpuRepository {
-	cpuDomain := "http:// " + ipCpu + ":" + strconv.Itoa(portCpu) + "/cpu"
+	cpuDomain := "http://" + ipCpu + ":" + strconv.Itoa(portCpu) + "/cpu"
 	client := gohttpclient.New(cpuDomain)
 	return newCpuRepository(cpuID, client)
 }
@@ -38,7 +38,7 @@ func (repository *CpuRepository) DispatchProcess(ctx context.Context, request *d
 	}
 
 	if _, err = repository.httpClient.Post(ctx, "/dispatch", gohttpclient.WithBody(body)); err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send syscall to kernel", className, err)
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send process to cpu", className, err)
 	}
 	return nil
 }
