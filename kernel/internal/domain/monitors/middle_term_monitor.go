@@ -15,19 +15,22 @@ func NewMiddleTermMonitor(
 	return &MiddleTermMonitor{
 		newsChannel: newsChannel,
 		queue:       queueToWatch,
+		stop:        false,
 	}
 }
 
 type MiddleTermMonitor struct {
 	newsChannel chan dto.SchedulerNew
 	queue       *queue.ProcessQueue
+	stop        bool
 }
 
 func (monitor *MiddleTermMonitor) CheckQueue() {
 	actualQueueLen := monitor.queue.Len()
 	threshold := time.Duration(shared.GetKernelConfig().ProcessBlockedThreshold) * time.Second
 
-	for i := 0; i < actualQueueLen; i++ {
+	i := 0
+	for !monitor.stop {
 		pcb := monitor.queue.RetrieveByIndex(i)
 		if pcb == nil {
 			continue
@@ -42,5 +45,11 @@ func (monitor *MiddleTermMonitor) CheckQueue() {
 				Receiver:     enum.SubModuleMiddleTermScheduler,
 			}
 		}
+
+		i = (i + 1) % actualQueueLen
 	}
+}
+
+func (monitor *MiddleTermMonitor) StopMonitor() {
+	monitor.stop = true
 }

@@ -34,7 +34,7 @@ type DefaultMiddleTermSchedulerStrategy struct {
 	susReadyProcessQueue   *queue.ProcessQueue
 }
 
-func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int, blockedThreshold time.Duration) {
+func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int) {
 	shared.Logger().Info("Suspending process", "PID", PID)
 
 	pcb := strategy.blockedProcessQueue.FindByPID(PID)
@@ -46,11 +46,6 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 	if pcb.Status != enum.ProcessStatusBlocked || pcb.UpdatedAt == nil {
 		return
 	}
-
-	//timeInBlocked := time.Since(*pcb.UpdatedAt)
-	//if timeInBlocked < blockedThreshold {
-	//	return
-	//}
 
 	shared.Logger().Info("Suspending process due to prolonged time in BLOCKED",
 		"PID: "+strconv.Itoa(pcb.PID),
