@@ -34,6 +34,16 @@ type DefaultMiddleTermSchedulerStrategy struct {
 	susReadyProcessQueue   *queue.ProcessQueue
 }
 
+func (strategy *DefaultMiddleTermSchedulerStrategy) SetupStrategy(
+	blockedProcessQueue *queue.ProcessQueue,
+	susBlockedProcessQueue *queue.ProcessQueue,
+	susReadyProcessQueue *queue.ProcessQueue,
+) {
+	strategy.susReadyProcessQueue = susReadyProcessQueue
+	strategy.susBlockedProcessQueue = susBlockedProcessQueue
+	strategy.blockedProcessQueue = blockedProcessQueue
+}
+
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int, blockedThreshold time.Duration) {
 	shared.Logger().Info("Suspending process", "PID", PID)
 
@@ -75,8 +85,6 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 }
 
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(PID int) {
-	shared.Logger().Info("Moving to suspended ready", "PID", PID)
-
 	pcb := strategy.susBlockedProcessQueue.FindByPID(PID)
 	if pcb == nil {
 		// TODO: loggear que no encontre el pcb

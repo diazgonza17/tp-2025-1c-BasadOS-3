@@ -67,9 +67,9 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	}
 
 	dispatchProcessRequest := &dto.DispatchProcessRequest{
-		PID:                         nextProcess.PID,
-		PC:                          nextProcess.PC,
-		ProcessInstructionsFileName: nextProcess.InstructionsFileName,
+		PID:                  nextProcess.PID,
+		PC:                   nextProcess.PC,
+		InstructionsFileName: nextProcess.InstructionsFileName,
 	}
 
 	if err := cpuRepository.DispatchProcess(context.Background(), dispatchProcessRequest); err != nil {

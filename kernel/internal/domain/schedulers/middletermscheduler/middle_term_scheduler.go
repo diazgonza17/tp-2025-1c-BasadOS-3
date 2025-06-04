@@ -40,6 +40,8 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 	shared.Logger().Info("Middle term scheduler started")
 
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
+	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue)
+
 	processThreshold := time.Duration(shared.GetKernelConfig().ProcessBlockedThreshold) * time.Second
 
 	for schedulerNew := range scheduler.newsChannel {

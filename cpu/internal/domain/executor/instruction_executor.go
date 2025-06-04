@@ -25,6 +25,7 @@ func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo 
 }
 
 func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
+	slog.Debug("Executing instruction: ", instruction.Operation)
 	switch strings.ToLower(instruction.Operation) {
 	case "noop":
 		return nil
