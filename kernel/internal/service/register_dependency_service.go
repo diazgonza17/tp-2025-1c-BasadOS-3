@@ -27,7 +27,7 @@ func (service *RegisterDependencyService) RegisterIo(name, ioIp string, ioPort i
 	service.serviceLocator.AddIoInstance(name, ioRepository)
 }
 
-func (service *RegisterDependencyService) RegisterCpu(cpuIp string, cpuPort int) {
-	cpuRepository := repository.CpuRepositoryFactory(cpuIp, cpuPort)
+func (service *RegisterDependencyService) RegisterCpu(cpuID, cpuIp string, cpuPort int) {
+	cpuRepository := repository.CpuRepositoryFactory(cpuID, cpuIp, cpuPort)
 	service.serviceLocator.AddCpuInstance(cpuRepository)
 }

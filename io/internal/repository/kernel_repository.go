@@ -3,7 +3,10 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"github.com/sisoputnfrba/tp-golang/io/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/io/internal/controller/contracts"
+	"strconv"
 
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
@@ -11,6 +14,7 @@ import (
 )
 
 func KernelRepositoryFactory() *KernelRepository {
+	kernelDomain := fmt.Sprintf("http://%s:%s/kernel", shared.GetIoConfig().IpKernel, strconv.Itoa(shared.GetIoConfig().PortKernel))
 	client := gohttpclient.New(kernelDomain)
 	return newKernelRepository(client)
 }
@@ -39,23 +43,17 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessag
 	return message, nil
 }
 
-func (repository *KernelRepository) HandshakeKernel(ctx context.Context, handshakeMessage contracts.RegisterIoRequest) (*httpmessages.PingMessage, errorhandler.ApiError) {
+func (repository *KernelRepository) RegisterWithKernel(ctx context.Context, handshakeMessage contracts.RegisterIoRequest) errorhandler.ApiError {
 	body, err := json.Marshal(handshakeMessage)
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize handshake message", kernelRepositoryClass, err)
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize handshake message", kernelRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, "/io/handshake", gohttpclient.WithBody(body))
-	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error handshaking kernel", kernelRepositoryClass, err)
+	response, err := repository.httpClient.Post(ctx, "/register/io", gohttpclient.WithBody(body))
+	if err != nil || response.Status() != 204 {
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error handshaking kernel", kernelRepositoryClass, err)
 	}
-
-	var handshakeResponse *httpmessages.PingMessage
-	if err = json.Unmarshal(response.Body(), &handshakeResponse); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to deserialize handshake response", kernelRepositoryClass, err)
-	}
-
-	return handshakeResponse, nil
+	return nil
 }
 
 func (repository *KernelRepository) InformIoFinish(ctx context.Context, PID int) errorhandler.ApiError {

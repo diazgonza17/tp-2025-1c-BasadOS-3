@@ -1,6 +1,10 @@
 package dto
 
-import "github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+import (
+	"fmt"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"strconv"
+)
 
 type SchedulerNew struct {
 	PID          int
@@ -10,4 +14,8 @@ type SchedulerNew struct {
 	Receiver     enum.SubmoduleName
 	Producer     enum.SubmoduleName
 	IoRequest    *IoRequest
+}
+
+func (schNew *SchedulerNew) ToString() string {
+	return fmt.Sprintf("PID: %s; ShutDown: %t; ActualStatus: %s; NewStatus: %s", strconv.Itoa(schNew.PID), schNew.ShutDown, schNew.ActualStatus, schNew.NewStatus)
 }

@@ -45,7 +45,7 @@ func (monitor *MiddleTermMonitor) CheckQueue() {
 			}
 		}
 
-		if monitor.queue.Len() < 0 {
+		if monitor.queue.Len() <= 0 {
 			continue
 		}
 		i = (i + 1) % monitor.queue.Len()

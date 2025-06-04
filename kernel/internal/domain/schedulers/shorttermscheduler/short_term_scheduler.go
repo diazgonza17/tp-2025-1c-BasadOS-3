@@ -1,7 +1,6 @@
 package shorttermscheduler
 
 import (
-	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -66,7 +65,6 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			break
 		}
 
-		fmt.Printf("ShortTermScheduler - New message received: %v\n", schedulerNew)
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusReady: // Ready --> Exec
 			if schedulerNew.NewStatus == enum.ProcessStatusExec {

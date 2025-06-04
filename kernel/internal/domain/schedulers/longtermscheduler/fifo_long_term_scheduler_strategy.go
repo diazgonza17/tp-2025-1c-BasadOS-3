@@ -6,8 +6,10 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
+	"log/slog"
 	"strconv"
 )
 
@@ -68,27 +70,31 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 
 	nextProcess = fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
+		slog.Debug("No se encontraron procesos en la cola NEW")
 		return
 	}
 
 	ctx := context.Background()
 	memoryRequest := &dto.MemoryAvailabilityRequest{
-		PID:     nextProcess.PID,
-		PcbSize: nextProcess.Size,
+		PID:                 nextProcess.PID,
+		PcbSize:             nextProcess.Size,
+		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
+
 	memoryAvailability, err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest)
 	if err != nil {
-		// TODO: Logear error al consultar disponibilidad a la memoria
+		slog.Error("Error requesting new process availability with memory app", err)
 		return
 	}
 
 	if !memoryAvailability.IsAvailable {
+		slog.Error("PID: ", memoryRequest.PID, " not allowed by memory")
 		return
 	}
 
 	if result := fifo.newProcessQueue.Dequeue(nextProcess); result {
 		nextProcess.ChangeStatus(enum.ProcessStatusReady)
-		fifo.newProcessQueue.Enqueue(nextProcess)
+		fifo.readyProcessQueue.Enqueue(nextProcess)
 		fifo.newsChannel <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
 			ActualStatus: enum.ProcessStatusReady,
@@ -116,6 +122,8 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 
 	ok := fifo.execProcessQueue.Dequeue(processToTerminate)
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
+
+	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
 
 	if !memoryResponse.Success {
 		// TODO: Logear respuesta negativa de la memoria para terminar un proceso

@@ -8,7 +8,7 @@ type SyscallRequest struct {
 }
 
 type IoSyscallRequest struct {
-	IoDeviceName string `json:"io_device_name"`
+	IoDeviceName string `json:"device_name"`
 	TimeInMillis int64  `json:"time_in_millis"`
 }
 

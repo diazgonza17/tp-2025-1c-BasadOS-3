@@ -13,18 +13,18 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/service"
 	"log/slog"
 	"net/http"
 	"strconv"
-	"time"
 )
 
 type BaseRegisterDependencyService interface {
 	RegisterIo(name string, ioIp string, ioPort int)
-	RegisterCpu(ioIp string, ioPort int)
+	RegisterCpu(cpuID, ioIp string, ioPort int)
 }
 
 func KernelHandlerFactory() *KernelHandler {
@@ -80,6 +80,13 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/syscall/dump-memory", handler.dumpMemorySyscallOperation)
 }
 
+// pingOperation godoc
+// @Summary      Ping del kernel
+// @Description  Verifica que el kernel está activo
+// @Tags         Kernel
+// @Produce      json
+// @Success      200  {object}  httpmessages.PingMessage
+// @Router       /kernel/ping [get]
 func (handler *KernelHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
 	responseBody := httpmessages.PingMessage{
 		Message: "pong",
@@ -127,7 +134,7 @@ func (handler *KernelHandler) registerCpuOperation(w http.ResponseWriter, r *htt
 		return
 	}
 
-	handler.registerDependencyService.RegisterCpu(request.Ip, request.Port)
+	handler.registerDependencyService.RegisterCpu(request.Name, request.Ip, request.Port)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
@@ -144,10 +151,10 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 
 	handler.logSyscallOperation(request.PID, enum.InitProcSyscall)
 
-	now := time.Now()
-	newPID := request.PID + now.Minute() + now.Second()
+	newPID := helpers.GeneratePIDByTimeAndBasePID(request.PID)
 	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
 	handler.newProcessQueue.Enqueue(newProcess)
+	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")
 
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:          newPID,
@@ -194,6 +201,7 @@ func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, 
 		return
 	}
 
+	handler.logSyscallOperation(request.PID, enum.DumpMemorySyscall)
 }
 
 func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.Request) {
@@ -207,12 +215,14 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		return
 	}
 
+	handler.logSyscallOperation(request.PID, enum.IOSyscall)
+
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
 		Receiver:     enum.SubModuleShortTermScheduler,
 		IoRequest: &dto.IoRequest{
-			PID:                request.PID, // TODO: Mapear a una tarea que hacer con este PID
+			PID:                request.PID,
 			DeviceName:         request.DeviceName,
 			TimeInMilliseconds: request.TimeInMilliseconds,
 		},
@@ -231,6 +241,8 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		)
 		return
 	}
+
+	shared.Logger().Info("## PID: " + strconv.Itoa(request.PID) + " finalizo IO y pasa a READY o SUSPENDED_READY")
 
 	handler.schedulersNewsChannel <- dto.SchedulerNew{
 		PID:       request.PID,

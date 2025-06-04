@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
@@ -8,6 +9,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/service"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
@@ -77,7 +79,7 @@ func (handler *cpuHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Re
 }
 
 func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+	ctx, _ := context.WithTimeout(r.Context(), 60*time.Second)
 
 	var readRequest contracts.DispatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&readRequest); err != nil {

@@ -7,6 +7,7 @@ import (
 )
 
 type BaseCpuRepository interface {
+	GetID() string
 	DispatchProcess(ctx context.Context, dispatchRequest *dto.DispatchProcessRequest) errorhandler.ApiError
 	SentInterrupt(ctx context.Context, interruptRequest *dto.InterruptRequest) errorhandler.ApiError
 }

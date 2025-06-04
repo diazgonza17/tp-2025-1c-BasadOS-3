@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"os"
 	"path/filepath"
@@ -21,20 +22,20 @@ func newGetInstructionByLineService() *GetInstructionByLineService {
 type GetInstructionByLineService struct {
 }
 
-func (service *GetInstructionByLineService) Execute(_ context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, error) {
+func (service *GetInstructionByLineService) Execute(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError) {
 	_, currentFile, _, _ := runtime.Caller(0)
 	projectRoot := filepath.Join(filepath.Dir(currentFile), "..", "..", "..")
 
-	filePath := filepath.Join(projectRoot, "memory/instruction_files", fmt.Sprintf("%s.txt", req.PID))
+	filePath := filepath.Join(projectRoot, "memory/instruction_files", fmt.Sprintf("/%s.txt", req.InstructionsFileName))
 
 	file, err := os.Open(filePath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("file for PID %s not found", req.PID)
+			return nil, errorhandler.NewNotFoundApiError(ctx, "InstructionFile", fmt.Sprintf("%s", req.InstructionsFileName), getInstructionsByLineServiceClassName)
 		}
-		return nil, err
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsByLineServiceClassName, err)
 	}
-	defer file.Close()
+	defer func(file *os.File) { _ = file.Close() }(file)
 
 	scanner := bufio.NewScanner(file)
 	currentLine := 0
@@ -48,5 +49,5 @@ func (service *GetInstructionByLineService) Execute(_ context.Context, req *cont
 		currentLine++
 	}
 
-	return nil, fmt.Errorf("line %d not found in PID %s file", req.Line, req.PID)
+	return nil, errorhandler.NewBadRequestApiError(ctx, "invalid line", getInstructionsByLineServiceClassName, fmt.Errorf("line %d not found in file %s", req.Line, req.InstructionsFileName))
 }

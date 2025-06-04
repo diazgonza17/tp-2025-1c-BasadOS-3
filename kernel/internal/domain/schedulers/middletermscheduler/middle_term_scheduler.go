@@ -44,6 +44,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 	shared.Logger().Info("Middle term scheduler started")
 
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
+	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue)
 	go scheduler.blockedProcessMonitor.CheckQueue()
 
 	for schedulerNew := range scheduler.newsChannel {
@@ -57,7 +58,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 			break
 		}
 
-		slog.Info(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew))
+		slog.Info(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew.ToString()))
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:

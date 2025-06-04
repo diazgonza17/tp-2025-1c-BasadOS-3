@@ -8,10 +8,15 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"strconv"
+	"strings"
 
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 )
+
+type MemoryInstructionsResponse struct {
+	RawInstructions []string `json:"instructions"`
+}
 
 func MemoryRepositoryFactory() *MemoryRepository {
 	memoryDomain := "http://" + shared.GetCpuConfig().IpMemory + ":" + strconv.Itoa(shared.GetCpuConfig().PortMemory) + "/memory"
@@ -43,9 +48,10 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*http.PingM
 	return message, nil
 }
 
-func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid int) ([]dto.InstructionConfig, errorhandler.ApiError) {
+func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid int, instructionFileName string) ([]dto.InstructionConfig, errorhandler.ApiError) {
 	payload := dto.RetrieveInstructionsRequest{
-		PID: pid,
+		PID:                 pid,
+		InstructionFileName: instructionFileName,
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -57,25 +63,46 @@ func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid 
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
 
-	// TODO: Revisar si esto mapea correctamente la lista de instrucciones de la response
+	var rawInstructions MemoryInstructionsResponse
+	if err = json.Unmarshal(response.Body(), &rawInstructions); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize rawInstructions", memoryRepositoryClass, err)
+	}
+
 	var instructions []dto.InstructionConfig
-	if err = json.Unmarshal(response.Body(), &instructions); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize instructions", memoryRepositoryClass, err)
+	for i := range rawInstructions.RawInstructions {
+		newInstruction := dto.InstructionConfig{
+			PID: pid,
+		}
+		repository.mapInstruction(rawInstructions.RawInstructions[i], &newInstruction)
+		instructions = append(instructions, newInstruction)
 	}
 
 	return instructions, nil
 }
 
-func (repository *MemoryRepository) GetInstructionByPC(ctx context.Context, pid int, pc int) (*dto.InstructionConfig, errorhandler.ApiError) {
-	response, err := repository.httpClient.Get(ctx, "/next-instruction/"+strconv.Itoa(pid)+"/"+strconv.Itoa(pc))
+func (repository *MemoryRepository) GetInstructionByPC(ctx context.Context, pid, pc int, instructionsFileName string) (*dto.InstructionConfig, errorhandler.ApiError) {
+	payload := dto.RetrieveInstructionsRequest{
+		PID:                 pid,
+		Line:                pc,
+		InstructionFileName: instructionsFileName,
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
+	}
+
+	response, err := repository.httpClient.Post(ctx, "pid/instruction-line", gohttpclient.WithBody(body))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
 
-	var instruction dto.InstructionConfig
-	if err = json.Unmarshal(response.Body(), &instruction); err != nil {
+	var rawInstruction string
+	if err = json.Unmarshal(response.Body(), &rawInstruction); err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize instruction", memoryRepositoryClass, err)
 	}
+
+	var instruction dto.InstructionConfig
+	repository.mapInstruction(rawInstruction, &instruction)
 
 	return &instruction, nil
 }
@@ -111,4 +138,22 @@ func (repository *MemoryRepository) WriteMemory(ctx context.Context, request *co
 	}
 
 	return nil
+}
+
+func (repository *MemoryRepository) mapInstruction(rawInstruction string, instruction *dto.InstructionConfig) {
+	splitedInstructions := strings.Split(rawInstruction, " ")
+	instruction.Operation = splitedInstructions[0]
+
+	if len(splitedInstructions) > 3 {
+		//shared.Logger().Error("Invalid operation", rawInstruction)
+		return
+	}
+
+	if len(splitedInstructions) > 1 {
+		instruction.FirstOperand = splitedInstructions[1]
+	}
+
+	if len(splitedInstructions) > 2 {
+		instruction.SecondOperand = splitedInstructions[2]
+	}
 }
