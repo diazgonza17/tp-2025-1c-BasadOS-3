@@ -110,6 +110,7 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	processToTerminate := fifo.execProcessQueue.FindByPID(PID)
 	if processToTerminate == nil {
+		slog.Info("There is not a process with PID: " + strconv.Itoa(PID) + " in EXEC queue")
 		return
 	}
 
@@ -134,6 +135,7 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 		return
 	}
 
+	slog.Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	processToTerminate.LogMetrics()
 

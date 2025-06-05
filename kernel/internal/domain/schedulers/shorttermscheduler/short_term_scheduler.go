@@ -56,6 +56,10 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
+		if schedulerNew.ShutDown {
+			break
+		}
+
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusReady: // Ready --> Exec
 			if schedulerNew.NewStatus == enum.ProcessStatusExec {
