@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"os"
 	"path/filepath"
@@ -30,7 +31,7 @@ func (service *GetInstructionsService) Execute(_ context.Context, req *contracts
 	content, err := os.ReadFile(filePath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("not found file with name %s.txt", req.InstructionsFileName)
+			shared.Logger().Error("not found instructions file with name: " + req.InstructionsFileName + ".txt")
 		}
 		return nil, err
 	}

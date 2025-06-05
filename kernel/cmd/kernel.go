@@ -50,6 +50,9 @@ func main() {
 
 	// Setup de los canales de comunicacion
 	schedulersNewsChannel := make(chan dto.SchedulerNew)
+	//shortTermSchedulerNews := make(chan dto.SchedulerNew) // TODO: Continuar con esta idea
+	//longtermSchedulerNews := make(chan dto.SchedulerNew)
+	//middleTermsSchedulerNews := make(chan dto.SchedulerNew)
 
 	// Setup de las colas de procesos
 	newProcessQueue := queue.NewProcessQueue()

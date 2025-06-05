@@ -37,8 +37,6 @@ type MiddleTermScheduler struct {
 }
 
 func (scheduler *MiddleTermScheduler) StartScheduler() {
-	shared.Logger().Info("Middle term scheduler started")
-
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
 	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue)
 

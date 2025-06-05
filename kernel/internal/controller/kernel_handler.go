@@ -260,5 +260,5 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 }
 
 func (handler *KernelHandler) logSyscallOperation(PID int, syscall enum.Syscall) {
-	shared.Logger().Info("“## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String() + "\n")
+	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String() + "\n")
 }

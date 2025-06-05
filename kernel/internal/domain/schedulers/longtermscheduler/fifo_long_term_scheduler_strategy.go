@@ -120,7 +120,7 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 		return
 	}
 
-	ok := fifo.execProcessQueue.Dequeue(processToTerminate)
+	_ = fifo.execProcessQueue.Dequeue(processToTerminate)
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
 
 	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
@@ -128,11 +128,6 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	if !memoryResponse.Success {
 		// TODO: Logear respuesta negativa de la memoria para terminar un proceso
 		fifo.exitProcessQueue.Enqueue(processToTerminate)
-		return
-	}
-
-	if !ok {
-		// TODO: Logear error al desencolar proceso a terminar
 		return
 	}
 
