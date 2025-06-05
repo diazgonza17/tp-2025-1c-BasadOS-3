@@ -32,16 +32,19 @@ type DefaultMiddleTermSchedulerStrategy struct {
 	blockedProcessQueue    *queue.ProcessQueue
 	susBlockedProcessQueue *queue.ProcessQueue
 	susReadyProcessQueue   *queue.ProcessQueue
+	longTermSchedulerNews  chan dto.SchedulerNew
 }
 
 func (strategy *DefaultMiddleTermSchedulerStrategy) SetupStrategy(
 	blockedProcessQueue *queue.ProcessQueue,
 	susBlockedProcessQueue *queue.ProcessQueue,
 	susReadyProcessQueue *queue.ProcessQueue,
+	longTermScheduler chan dto.SchedulerNew,
 ) {
 	strategy.susReadyProcessQueue = susReadyProcessQueue
 	strategy.susBlockedProcessQueue = susBlockedProcessQueue
 	strategy.blockedProcessQueue = blockedProcessQueue
+	strategy.longTermSchedulerNews = longTermScheduler
 }
 
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int, blockedThreshold time.Duration) {
@@ -103,7 +106,7 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(
 	pcb.ChangeStatus(enum.ProcessStatusSuspendedReady)
 	strategy.susReadyProcessQueue.Enqueue(pcb)
 
-	strategy.newChannel <- dto.SchedulerNew{
+	strategy.longTermSchedulerNews <- dto.SchedulerNew{
 		PID:          PID,
 		ActualStatus: pcb.Status,
 		Receiver:     enum.SubModuleLongTermScheduler,

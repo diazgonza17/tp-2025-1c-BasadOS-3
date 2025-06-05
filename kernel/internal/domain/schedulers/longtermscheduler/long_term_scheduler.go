@@ -17,20 +17,23 @@ type SchedulerLongTermStrategy interface {
 		execProcessQueue,
 		susReadyProcessQueue,
 		exitProcessQueue *queue.ProcessQueue,
+		shortTermSchedulerNews chan dto.SchedulerNew,
 	)
 }
 
 func NewLongTermScheduler(
 	newsChannel chan dto.SchedulerNew,
 	newProcessQueue, readyProcessQueue, execProcessQueue, exitProcessQueue, susReadyQueue *queue.ProcessQueue,
+	shortTermSchedulerNews chan dto.SchedulerNew,
 ) *LongTermScheduler {
 	return &LongTermScheduler{
-		newsChannel:       newsChannel,
-		newProcessQueue:   newProcessQueue,
-		readyProcessQueue: readyProcessQueue,
-		execProcessQueue:  execProcessQueue,
-		exitProcessQueue:  exitProcessQueue,
-		susReadyQueue:     susReadyQueue,
+		newsChannel:            newsChannel,
+		newProcessQueue:        newProcessQueue,
+		readyProcessQueue:      readyProcessQueue,
+		execProcessQueue:       execProcessQueue,
+		exitProcessQueue:       exitProcessQueue,
+		susReadyQueue:          susReadyQueue,
+		shortTermSchedulerNews: shortTermSchedulerNews,
 	}
 }
 
@@ -41,6 +44,8 @@ type LongTermScheduler struct {
 	execProcessQueue  *queue.ProcessQueue
 	exitProcessQueue  *queue.ProcessQueue
 	susReadyQueue     *queue.ProcessQueue
+
+	shortTermSchedulerNews chan dto.SchedulerNew
 }
 
 func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
@@ -53,16 +58,11 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 		scheduler.execProcessQueue,
 		scheduler.susReadyQueue,
 		scheduler.exitProcessQueue,
+		scheduler.shortTermSchedulerNews,
 	)
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		// Solo escucha los mensajes destinados al long term scheduler
-		if schedulerNew.Receiver != enum.SubModuleLongTermScheduler {
-			scheduler.newsChannel <- schedulerNew
-			continue
-		}
-
 		if schedulerNew.ShutDown {
 			break
 		}

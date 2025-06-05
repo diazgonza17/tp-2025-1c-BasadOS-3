@@ -20,12 +20,14 @@ func NewMiddleTermScheduler(
 	blockedProcessQueue,
 	susBlockedProcessQueue,
 	susReadyProcessQueue *queue.ProcessQueue,
+	longTermSchedulerNews chan dto.SchedulerNew,
 ) *MiddleTermScheduler {
 	return &MiddleTermScheduler{
 		newsChannel:            newsChannel,
 		blockedProcessQueue:    blockedProcessQueue,
 		susBlockedProcessQueue: susBlockedProcessQueue,
 		susReadyProcessQueue:   susReadyProcessQueue,
+		longTermSchedulerNews:  longTermSchedulerNews,
 	}
 }
 
@@ -34,20 +36,17 @@ type MiddleTermScheduler struct {
 	blockedProcessQueue    *queue.ProcessQueue
 	susBlockedProcessQueue *queue.ProcessQueue
 	susReadyProcessQueue   *queue.ProcessQueue
+
+	longTermSchedulerNews chan dto.SchedulerNew
 }
 
 func (scheduler *MiddleTermScheduler) StartScheduler() {
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
-	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue)
+	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue, scheduler.longTermSchedulerNews)
 
 	processThreshold := time.Duration(shared.GetKernelConfig().ProcessBlockedThreshold) * time.Second
 
 	for schedulerNew := range scheduler.newsChannel {
-		if schedulerNew.Receiver != enum.SubModuleMiddleTermScheduler {
-			scheduler.newsChannel <- schedulerNew
-			continue
-		}
-
 		if schedulerNew.ShutDown {
 			break
 		}

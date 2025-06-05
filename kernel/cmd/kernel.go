@@ -49,10 +49,10 @@ func main() {
 	servicelocator.InitServiceLocator()
 
 	// Setup de los canales de comunicacion
-	schedulersNewsChannel := make(chan dto.SchedulerNew)
-	//shortTermSchedulerNews := make(chan dto.SchedulerNew) // TODO: Continuar con esta idea
-	//longtermSchedulerNews := make(chan dto.SchedulerNew)
-	//middleTermsSchedulerNews := make(chan dto.SchedulerNew)
+	//schedulersNewsChannel := make(chan dto.SchedulerNew)
+	shortTermSchedulerNews := make(chan dto.SchedulerNew)
+	longtermSchedulerNews := make(chan dto.SchedulerNew)
+	middleTermsSchedulerNews := make(chan dto.SchedulerNew)
 
 	// Setup de las colas de procesos
 	newProcessQueue := queue.NewProcessQueue()
@@ -68,12 +68,14 @@ func main() {
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
 	kernelHandler.SetupHandler(
-		schedulersNewsChannel,
 		newProcessQueue,
 		exitProcessQueue,
 		execProcessQueue,
 		blockedProcessQueue,
 		readyProcessQueue,
+		shortTermSchedulerNews,
+		middleTermsSchedulerNews,
+		longtermSchedulerNews,
 	)
 
 	var wgApi sync.WaitGroup
@@ -88,9 +90,25 @@ func main() {
 	}()
 
 	// Setup de los schedulers
-	ltScheduler := longtermscheduler.NewLongTermScheduler(schedulersNewsChannel, newProcessQueue, readyProcessQueue, execProcessQueue, exitProcessQueue, susReadyProcessQueue)
-	mdScheduler := middletermscheduler.NewMiddleTermScheduler(schedulersNewsChannel, blockedProcessQueue, susBlockedProcessQueue, susReadyProcessQueue)
-	stScheduler := shorttermscheduler.NewShortTermScheduler(schedulersNewsChannel, readyProcessQueue, blockedProcessQueue, execProcessQueue, exitProcessQueue)
+	ltScheduler := longtermscheduler.NewLongTermScheduler(
+		longtermSchedulerNews,
+		newProcessQueue,
+		readyProcessQueue,
+		execProcessQueue,
+		exitProcessQueue,
+		susReadyProcessQueue,
+		shortTermSchedulerNews,
+	)
+
+	mdScheduler := middletermscheduler.NewMiddleTermScheduler(
+		middleTermsSchedulerNews,
+		blockedProcessQueue,
+		susBlockedProcessQueue,
+		susReadyProcessQueue,
+		longtermSchedulerNews,
+	)
+
+	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermSchedulerNews, readyProcessQueue, blockedProcessQueue, execProcessQueue, exitProcessQueue)
 
 	// Inicio de los planificadores (al presionar "Enter")
 	time.Sleep(300 * time.Millisecond) // Pequeño sleep para que levante correctamente la api
@@ -105,14 +123,16 @@ func main() {
 	mainProcess.InstructionsFileName = processInstructionsFile
 	newProcessQueue.Enqueue(mainProcess)
 
-	schedulersNewsChannel <- dto.SchedulerNew{
+	longtermSchedulerNews <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
 		ActualStatus: enum.ProcessStatusNew,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 
 	wgApi.Wait()
-	close(schedulersNewsChannel)
+	close(longtermSchedulerNews)
+	close(middleTermsSchedulerNews)
+	close(shortTermSchedulerNews)
 }
 
 func runWebApp(r *router.Router) error {

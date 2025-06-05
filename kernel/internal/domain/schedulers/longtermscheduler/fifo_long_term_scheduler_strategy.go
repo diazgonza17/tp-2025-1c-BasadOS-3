@@ -34,8 +34,9 @@ type FifoLongTermSchedulerStrategy struct {
 	susReadyProcessQueue *queue.ProcessQueue
 	exitProcessQueue     *queue.ProcessQueue
 
-	memoryRepository repository.BaseMemoryRepository
-	newsChannel      chan dto.SchedulerNew
+	memoryRepository       repository.BaseMemoryRepository
+	newsChannel            chan dto.SchedulerNew
+	shortTermSchedulerNews chan dto.SchedulerNew
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
@@ -44,12 +45,14 @@ func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
 	execProcessQueue,
 	susReadyProcessQueue,
 	exitProcessQueue *queue.ProcessQueue,
+	shortTermSchedulerNews chan dto.SchedulerNew,
 ) {
 	fifo.newProcessQueue = newProcessQueue
 	fifo.readyProcessQueue = readyProcessQueue
 	fifo.execProcessQueue = execProcessQueue
 	fifo.susReadyProcessQueue = susReadyProcessQueue
 	fifo.exitProcessQueue = exitProcessQueue
+	fifo.shortTermSchedulerNews = shortTermSchedulerNews
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
@@ -59,7 +62,7 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 		nextProcess.ChangeStatus(enum.ProcessStatusReady)
 		fifo.susReadyProcessQueue.Enqueue(nextProcess)
 
-		fifo.newsChannel <- dto.SchedulerNew{
+		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
 			ActualStatus: enum.ProcessStatusReady,
 			NewStatus:    enum.ProcessStatusExec,
@@ -95,7 +98,7 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 	if result := fifo.newProcessQueue.Dequeue(nextProcess); result {
 		nextProcess.ChangeStatus(enum.ProcessStatusReady)
 		fifo.readyProcessQueue.Enqueue(nextProcess)
-		fifo.newsChannel <- dto.SchedulerNew{
+		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
 			ActualStatus: enum.ProcessStatusReady,
 			NewStatus:    enum.ProcessStatusExec,
@@ -144,7 +147,7 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	nextProcess.ChangeStatus(enum.ProcessStatusReady)
 	fifo.readyProcessQueue.Enqueue(nextProcess)
 
-	fifo.newsChannel <- dto.SchedulerNew{
+	fifo.shortTermSchedulerNews <- dto.SchedulerNew{
 		PID:          nextProcess.PID,
 		ActualStatus: enum.ProcessStatusReady,
 		NewStatus:    enum.ProcessStatusExec,
