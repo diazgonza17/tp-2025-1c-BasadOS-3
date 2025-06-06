@@ -61,7 +61,7 @@ func (p *PCB) ChangeStatus(newStatus enum.ProcessStatus) {
 	if ok {
 		p.MT[newStatus] = duration + dif
 	} else {
-		p.MT[newStatus] = dif
+		p.MT[newStatus] = dif // TODO: Revisar esto
 	}
 
 	p.Status = newStatus

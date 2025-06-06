@@ -21,6 +21,7 @@ func NewMiddleTermScheduler(
 	blockedProcessQueue,
 	susBlockedProcessQueue,
 	susReadyProcessQueue *queue.ProcessQueue,
+	longTermSchedulerNews chan dto.SchedulerNew,
 ) *MiddleTermScheduler {
 	blockedProcessMonitor := monitors.NewMiddleTermMonitor(newsChannel, blockedProcessQueue)
 	return &MiddleTermScheduler{
@@ -29,6 +30,7 @@ func NewMiddleTermScheduler(
 		susBlockedProcessQueue: susBlockedProcessQueue,
 		susReadyProcessQueue:   susReadyProcessQueue,
 		blockedProcessMonitor:  blockedProcessMonitor,
+		longTermSchedulerNews:  longTermSchedulerNews,
 	}
 }
 
@@ -38,21 +40,16 @@ type MiddleTermScheduler struct {
 	susBlockedProcessQueue *queue.ProcessQueue
 	susReadyProcessQueue   *queue.ProcessQueue
 	blockedProcessMonitor  *monitors.MiddleTermMonitor
+
+	longTermSchedulerNews chan dto.SchedulerNew
 }
 
 func (scheduler *MiddleTermScheduler) StartScheduler() {
-	shared.Logger().Info("Middle term scheduler started")
-
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
-	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue)
+	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue, scheduler.longTermSchedulerNews)
 	go scheduler.blockedProcessMonitor.CheckQueue()
 
 	for schedulerNew := range scheduler.newsChannel {
-		if schedulerNew.Receiver != enum.SubModuleMiddleTermScheduler {
-			scheduler.newsChannel <- schedulerNew
-			continue
-		}
-
 		if schedulerNew.ShutDown {
 			scheduler.blockedProcessMonitor.StopMonitor()
 			break

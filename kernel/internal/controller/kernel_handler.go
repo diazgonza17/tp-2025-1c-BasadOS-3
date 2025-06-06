@@ -44,28 +44,34 @@ func newKernelHandler(automapper mapper.Mapper, registerDependencyService BaseRe
 type KernelHandler struct {
 	autoMapper                mapper.Mapper
 	registerDependencyService BaseRegisterDependencyService
-	schedulersNewsChannel     chan dto.SchedulerNew
 	newProcessQueue           *queue.ProcessQueue
 	exitProcessQueue          *queue.ProcessQueue
 	execProcessQueue          *queue.ProcessQueue
 	blockedProcessQueue       *queue.ProcessQueue
 	readyProcessQueue         *queue.ProcessQueue
+	shortTermSchedulerNews    chan dto.SchedulerNew
+	middleTermSchedulerNews   chan dto.SchedulerNew
+	longTermSchedulerNews     chan dto.SchedulerNew
 }
 
 func (handler *KernelHandler) SetupHandler(
-	schedulerNewsChannel chan dto.SchedulerNew,
 	newProcessQueue,
 	exitProcessQueue,
 	execProcessQueue,
 	blockedProcessQueue,
 	readyProcessQueue *queue.ProcessQueue,
+	shortTermSchedulerNews chan dto.SchedulerNew,
+	middleTermSchedulerNews chan dto.SchedulerNew,
+	longTermSchedulerNews chan dto.SchedulerNew,
 ) {
-	handler.schedulersNewsChannel = schedulerNewsChannel
 	handler.newProcessQueue = newProcessQueue
 	handler.exitProcessQueue = exitProcessQueue
 	handler.execProcessQueue = execProcessQueue
 	handler.blockedProcessQueue = blockedProcessQueue
 	handler.readyProcessQueue = readyProcessQueue
+	handler.shortTermSchedulerNews = shortTermSchedulerNews
+	handler.middleTermSchedulerNews = middleTermSchedulerNews
+	handler.longTermSchedulerNews = longTermSchedulerNews
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -156,7 +162,7 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	handler.newProcessQueue.Enqueue(newProcess)
 	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")
 
-	handler.schedulersNewsChannel <- dto.SchedulerNew{
+	handler.longTermSchedulerNews <- dto.SchedulerNew{
 		PID:          newPID,
 		ActualStatus: enum.ProcessStatusNew,
 		NewStatus:    enum.ProcessStatusReady,
@@ -179,7 +185,7 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 
 	handler.logSyscallOperation(request.PID, enum.ExitSyscall)
 
-	handler.schedulersNewsChannel <- dto.SchedulerNew{
+	handler.longTermSchedulerNews <- dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
 		NewStatus:    enum.ProcessStatusExit,
@@ -217,7 +223,7 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 
 	handler.logSyscallOperation(request.PID, enum.IOSyscall)
 
-	handler.schedulersNewsChannel <- dto.SchedulerNew{
+	handler.shortTermSchedulerNews <- dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
 		Receiver:     enum.SubModuleShortTermScheduler,
@@ -244,13 +250,13 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(request.PID) + " finalizo IO y pasa a READY o SUSPENDED_READY")
 
-	handler.schedulersNewsChannel <- dto.SchedulerNew{
+	handler.shortTermSchedulerNews <- dto.SchedulerNew{
 		PID:       request.PID,
 		NewStatus: enum.ProcessStatusReady,
 		Receiver:  enum.SubModuleShortTermScheduler,
 	}
 
-	handler.schedulersNewsChannel <- dto.SchedulerNew{
+	handler.middleTermSchedulerNews <- dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusSuspendedBlocked,
 		Receiver:     enum.SubModuleMiddleTermScheduler,
@@ -260,5 +266,5 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 }
 
 func (handler *KernelHandler) logSyscallOperation(PID int, syscall enum.Syscall) {
-	shared.Logger().Info("“## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String() + "\n")
+	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String() + "\n")
 }

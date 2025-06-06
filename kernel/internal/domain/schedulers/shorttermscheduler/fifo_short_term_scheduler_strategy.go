@@ -62,6 +62,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 			PID:          nextProcess.PID,
 			ActualStatus: nextProcess.Status,
 			NewStatus:    enum.ProcessStatusExec,
+			Receiver:     enum.SubModuleShortTermScheduler,
 		}
 		return
 	}

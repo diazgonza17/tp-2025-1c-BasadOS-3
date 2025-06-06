@@ -56,11 +56,6 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		if schedulerNew.Receiver != enum.SubModuleShortTermScheduler {
-			scheduler.newsChannel <- schedulerNew
-			continue
-		}
-
 		if schedulerNew.ShutDown {
 			break
 		}
