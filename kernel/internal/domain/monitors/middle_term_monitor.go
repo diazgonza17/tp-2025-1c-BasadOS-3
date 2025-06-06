@@ -35,7 +35,7 @@ func (monitor *MiddleTermMonitor) CheckQueue() {
 			continue
 		}
 		timeInBlocked := time.Since(*pcb.UpdatedAt)
-		if timeInBlocked < threshold {
+		if timeInBlocked > threshold {
 			monitor.newsChannel <- dto.SchedulerNew{
 				PID:          pcb.PID,
 				ShutDown:     false,
