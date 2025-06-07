@@ -1,12 +1,12 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/service"
-	"golang.org/x/net/context"
 	"log/slog"
 	"net/http"
 	"time"

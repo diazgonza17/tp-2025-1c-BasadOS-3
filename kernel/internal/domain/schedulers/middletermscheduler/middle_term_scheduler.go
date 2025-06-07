@@ -5,6 +5,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/monitors"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"log/slog"
 	"time"
@@ -22,11 +23,13 @@ func NewMiddleTermScheduler(
 	susReadyProcessQueue *queue.ProcessQueue,
 	longTermSchedulerNews chan dto.SchedulerNew,
 ) *MiddleTermScheduler {
+	blockedProcessMonitor := monitors.NewMiddleTermMonitor(newsChannel, blockedProcessQueue)
 	return &MiddleTermScheduler{
 		newsChannel:            newsChannel,
 		blockedProcessQueue:    blockedProcessQueue,
 		susBlockedProcessQueue: susBlockedProcessQueue,
 		susReadyProcessQueue:   susReadyProcessQueue,
+		blockedProcessMonitor:  blockedProcessMonitor,
 		longTermSchedulerNews:  longTermSchedulerNews,
 	}
 }
@@ -36,6 +39,7 @@ type MiddleTermScheduler struct {
 	blockedProcessQueue    *queue.ProcessQueue
 	susBlockedProcessQueue *queue.ProcessQueue
 	susReadyProcessQueue   *queue.ProcessQueue
+	blockedProcessMonitor  *monitors.MiddleTermMonitor
 
 	longTermSchedulerNews chan dto.SchedulerNew
 }
@@ -43,11 +47,11 @@ type MiddleTermScheduler struct {
 func (scheduler *MiddleTermScheduler) StartScheduler() {
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
 	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue, scheduler.longTermSchedulerNews)
-
-	processThreshold := time.Duration(shared.GetKernelConfig().ProcessBlockedThreshold) * time.Second
+	go scheduler.blockedProcessMonitor.CheckQueue()
 
 	for schedulerNew := range scheduler.newsChannel {
 		if schedulerNew.ShutDown {
+			scheduler.blockedProcessMonitor.StopMonitor()
 			break
 		}
 
@@ -55,7 +59,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:
-			defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID, processThreshold)
+			defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID)
 		case enum.ProcessStatusSuspendedBlocked:
 			defaultMiddleTermSchedulerStrategy.ChangeToSuspendReadyProcess(schedulerNew.PID)
 		}

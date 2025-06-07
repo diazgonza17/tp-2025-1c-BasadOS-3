@@ -76,3 +76,12 @@ func (q *ProcessQueue) PrintQueue() {
 		)
 	}
 }
+
+func (q *ProcessQueue) RetrieveByIndex(index int) *entity.PCB {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.items) == 0 {
+		return nil
+	}
+	return q.items[index]
+}

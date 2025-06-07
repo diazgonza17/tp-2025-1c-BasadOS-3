@@ -47,7 +47,7 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) SetupStrategy(
 	strategy.longTermSchedulerNews = longTermScheduler
 }
 
-func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int, blockedThreshold time.Duration) {
+func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int) {
 	shared.Logger().Info("Suspending process", "PID", PID)
 
 	pcb := strategy.blockedProcessQueue.FindByPID(PID)
@@ -60,14 +60,9 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 		return
 	}
 
-	timeInBlocked := time.Since(*pcb.UpdatedAt)
-	if timeInBlocked < blockedThreshold {
-		return
-	}
-
 	shared.Logger().Info("Suspending process due to prolonged time in BLOCKED",
 		"PID: "+strconv.Itoa(pcb.PID),
-		"blocked_duration: "+timeInBlocked.String(),
+		"blocked_duration: "+time.Since(*pcb.UpdatedAt).String(),
 	)
 
 	strategy.blockedProcessQueue.Dequeue(pcb)
@@ -90,7 +85,6 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(PID int) {
 	pcb := strategy.susBlockedProcessQueue.FindByPID(PID)
 	if pcb == nil {
-		// TODO: loggear que no encontre el pcb
 		return
 	}
 
