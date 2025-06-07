@@ -146,6 +146,7 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	}
 
 	_ = fifo.execProcessQueue.Dequeue(processToTerminate)
+	fifo.execProcessQueue.Mu.Unlock()
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
 
 	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
@@ -169,8 +170,12 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	}
 
 	fifo.susReadyProcessQueue.Dequeue(nextProcess)
+	fifo.susReadyProcessQueue.Mu.Unlock()
+
 	nextProcess.ChangeStatus(enum.ProcessStatusReady)
+	fifo.readyProcessQueue.Mu.Lock()
 	fifo.readyProcessQueue.Enqueue(nextProcess)
+	fifo.readyProcessQueue.Mu.Unlock()
 
 	fifo.shortTermSchedulerNews <- dto.SchedulerNew{
 		PID:          nextProcess.PID,

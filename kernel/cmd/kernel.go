@@ -123,7 +123,7 @@ func main() {
 	go mdScheduler.StartScheduler()
 	go stScheduler.StartScheduler(enum.FifoAlgorithm)
 
-	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
+	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusSuspendedReady, processSize)
 	mainProcess.InstructionsFileName = processInstructionsFile
 
 	susReadyProcessQueue.Mu.Lock()
