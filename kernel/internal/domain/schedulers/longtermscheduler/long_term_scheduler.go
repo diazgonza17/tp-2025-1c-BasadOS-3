@@ -6,7 +6,23 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"log/slog"
+	"sync"
 )
+
+type InitialData struct {
+	Wg *sync.WaitGroup
+
+	// Process Queues
+	NewProcessQueue   *queue.ProcessQueue
+	ReadyProcessQueue *queue.ProcessQueue
+	ExecProcessQueue  *queue.ProcessQueue
+	ExitProcessQueue  *queue.ProcessQueue
+	SusReadyQueue     *queue.ProcessQueue
+
+	// Channels News
+	LongTermSchedulerNews  chan dto.SchedulerNew
+	ShortTermSchedulerNews chan dto.SchedulerNew
+}
 
 type SchedulerLongTermStrategy interface {
 	PerformScheduleOperation()
@@ -21,30 +37,33 @@ type SchedulerLongTermStrategy interface {
 	)
 }
 
-func NewLongTermScheduler(
-	newsChannel chan dto.SchedulerNew,
-	newProcessQueue, readyProcessQueue, execProcessQueue, exitProcessQueue, susReadyQueue *queue.ProcessQueue,
-	shortTermSchedulerNews chan dto.SchedulerNew,
-) *LongTermScheduler {
+func NewLongTermScheduler(data *InitialData) *LongTermScheduler {
 	return &LongTermScheduler{
-		newsChannel:            newsChannel,
-		newProcessQueue:        newProcessQueue,
-		readyProcessQueue:      readyProcessQueue,
-		execProcessQueue:       execProcessQueue,
-		exitProcessQueue:       exitProcessQueue,
-		susReadyQueue:          susReadyQueue,
-		shortTermSchedulerNews: shortTermSchedulerNews,
+		wg: data.Wg,
+
+		newProcessQueue:   data.NewProcessQueue,
+		readyProcessQueue: data.ReadyProcessQueue,
+		execProcessQueue:  data.ExecProcessQueue,
+		exitProcessQueue:  data.ExitProcessQueue,
+		susReadyQueue:     data.SusReadyQueue,
+
+		newsChannel:            data.LongTermSchedulerNews,
+		shortTermSchedulerNews: data.ShortTermSchedulerNews,
 	}
 }
 
 type LongTermScheduler struct {
-	newsChannel       chan dto.SchedulerNew
+	wg *sync.WaitGroup
+
+	// Process Queues
 	newProcessQueue   *queue.ProcessQueue
 	readyProcessQueue *queue.ProcessQueue
 	execProcessQueue  *queue.ProcessQueue
 	exitProcessQueue  *queue.ProcessQueue
 	susReadyQueue     *queue.ProcessQueue
 
+	// Scheduler channel News
+	newsChannel            chan dto.SchedulerNew
 	shortTermSchedulerNews chan dto.SchedulerNew
 }
 
@@ -64,6 +83,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
 		if schedulerNew.ShutDown {
+			scheduler.wg.Done()
 			break
 		}
 

@@ -30,6 +30,7 @@ func (monitor *MiddleTermMonitor) CheckQueue() {
 
 	i := 0
 	for !monitor.stop {
+		monitor.queue.WaitForItems()
 		pcb := monitor.queue.RetrieveByIndex(i)
 		if pcb == nil {
 			continue

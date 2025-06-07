@@ -56,11 +56,17 @@ func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
+	fifo.susReadyProcessQueue.WaitForItems() // It waits for items available in the queue
+
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess != nil {
 		fifo.susReadyProcessQueue.Dequeue(nextProcess)
+		fifo.susReadyProcessQueue.Mu.Unlock()
+
 		nextProcess.ChangeStatus(enum.ProcessStatusReady)
-		fifo.susReadyProcessQueue.Enqueue(nextProcess)
+		fifo.readyProcessQueue.Mu.Lock()
+		fifo.readyProcessQueue.Enqueue(nextProcess)
+		fifo.readyProcessQueue.Mu.Unlock()
 
 		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
@@ -68,12 +74,18 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 			NewStatus:    enum.ProcessStatusExec,
 			Receiver:     enum.SubModuleShortTermScheduler,
 		}
-		return // TODO: que pasa con el proceso que se quiso dar de alta si habia uno en la cola de suspendido ready? se pierde?
+		fifo.readyProcessQueue.ItemReleased()
+		return
 	}
+	fifo.susReadyProcessQueue.Mu.Unlock()
 
+	fifo.newProcessQueue.WaitForItems()
+
+	fifo.newProcessQueue.Mu.Lock()
 	nextProcess = fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
 		slog.Debug("No se encontraron procesos en la cola NEW")
+		fifo.newProcessQueue.Mu.Unlock()
 		return
 	}
 
@@ -92,22 +104,31 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 
 	if !memoryAvailability.IsAvailable {
 		slog.Error("PID: ", memoryRequest.PID, " not allowed by memory")
+		fifo.newProcessQueue.Mu.Unlock()
+
 		return
 	}
 
-	if result := fifo.newProcessQueue.Dequeue(nextProcess); result {
-		nextProcess.ChangeStatus(enum.ProcessStatusReady)
-		fifo.readyProcessQueue.Enqueue(nextProcess)
-		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
+	fifo.newProcessQueue.Dequeue(nextProcess)
+	fifo.newProcessQueue.Mu.Unlock()
+
+	nextProcess.ChangeStatus(enum.ProcessStatusReady)
+	fifo.readyProcessQueue.Mu.Lock()
+	fifo.readyProcessQueue.Enqueue(nextProcess)
+	fifo.readyProcessQueue.Mu.Unlock()
+
+	fifo.shortTermSchedulerNews <- dto.SchedulerNew{
+		PID:          nextProcess.PID,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
 	}
+	fifo.readyProcessQueue.ItemReleased()
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
+	fifo.execProcessQueue.WaitForItems()
+
 	processToTerminate := fifo.execProcessQueue.FindByPID(PID)
 	if processToTerminate == nil {
 		slog.Info("There is not a process with PID: " + strconv.Itoa(PID) + " in EXEC queue")
@@ -139,6 +160,8 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	processToTerminate.LogMetrics()
 
+	fifo.susReadyProcessQueue.WaitForItems()
+
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess == nil {
 		// TODO: Loggear no hay procesos en la cola de suspendedReady
@@ -155,4 +178,6 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 		NewStatus:    enum.ProcessStatusExec,
 		Receiver:     enum.SubModuleShortTermScheduler,
 	}
+
+	fifo.readyProcessQueue.ItemReleased()
 }

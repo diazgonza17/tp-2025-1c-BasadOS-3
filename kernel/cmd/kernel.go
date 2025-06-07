@@ -78,7 +78,7 @@ func main() {
 		longtermSchedulerNews,
 	)
 
-	var wgApi sync.WaitGroup
+	var wgApi, wgSchedulers sync.WaitGroup
 	wgApi.Add(1)
 
 	// Comportamiento de la Api derivado a una go routine
@@ -90,15 +90,19 @@ func main() {
 	}()
 
 	// Setup de los schedulers
-	ltScheduler := longtermscheduler.NewLongTermScheduler(
-		longtermSchedulerNews,
-		newProcessQueue,
-		readyProcessQueue,
-		execProcessQueue,
-		exitProcessQueue,
-		susReadyProcessQueue,
-		shortTermSchedulerNews,
-	)
+	wgSchedulers.Add(3) // Setting 3 schedulers to manage
+
+	longTermData := &longtermscheduler.InitialData{
+		Wg:                     &wgSchedulers,
+		NewProcessQueue:        newProcessQueue,
+		ReadyProcessQueue:      readyProcessQueue,
+		ExecProcessQueue:       execProcessQueue,
+		ExitProcessQueue:       exitProcessQueue,
+		SusReadyQueue:          susReadyProcessQueue,
+		LongTermSchedulerNews:  longtermSchedulerNews,
+		ShortTermSchedulerNews: shortTermSchedulerNews,
+	}
+	ltScheduler := longtermscheduler.NewLongTermScheduler(longTermData)
 
 	mdScheduler := middletermscheduler.NewMiddleTermScheduler(
 		middleTermsSchedulerNews,
@@ -121,18 +125,32 @@ func main() {
 
 	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
 	mainProcess.InstructionsFileName = processInstructionsFile
-	newProcessQueue.Enqueue(mainProcess)
+
+	susReadyProcessQueue.Mu.Lock()
+	susReadyProcessQueue.Enqueue(mainProcess)
+	susReadyProcessQueue.Mu.Unlock()
 
 	longtermSchedulerNews <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
-		ActualStatus: enum.ProcessStatusNew,
+		ActualStatus: enum.ProcessStatusSuspendedReady,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
+	susReadyProcessQueue.ItemReleased()
 
 	wgApi.Wait()
-	close(longtermSchedulerNews)
-	close(middleTermsSchedulerNews)
-	close(shortTermSchedulerNews)
+
+	closeAllChannels(
+		longtermSchedulerNews,
+		middleTermsSchedulerNews,
+		shortTermSchedulerNews,
+		newProcessQueue,
+		susReadyProcessQueue,
+		execProcessQueue,
+		exitProcessQueue,
+		readyProcessQueue,
+		susBlockedProcessQueue,
+		blockedProcessQueue,
+	)
 }
 
 func runWebApp(r *router.Router) error {
@@ -140,4 +158,17 @@ func runWebApp(r *router.Router) error {
 		return err
 	}
 	return nil
+}
+
+func closeAllChannels(
+	longtermSchedulerNews, middleTermsSchedulerNews, shortTermSchedulerNews chan dto.SchedulerNew,
+	queues ...*queue.ProcessQueue,
+) {
+	close(longtermSchedulerNews)
+	close(middleTermsSchedulerNews)
+	close(shortTermSchedulerNews)
+
+	for i := range queues {
+		queues[i].CloseChannel()
+	}
 }

@@ -49,10 +49,15 @@ func (fifo *FifoShortTermStrategy) SetupStrategy(
 // process queue and change its status to "Exec". Then it dispatch
 // the PID and the PC to CPU module.
 func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
+	fifo.readyProcessQueue.WaitForItems()
+
 	nextProcess := fifo.readyProcessQueue.Peek()
 	if nextProcess == nil {
+		fifo.readyProcessQueue.Mu.Unlock()
 		return
 	}
+	fifo.readyProcessQueue.Dequeue(nextProcess)
+	fifo.readyProcessQueue.Mu.Unlock()
 
 	serviceLocator := servicelocator.GetServiceLocator()
 	cpuRepository := serviceLocator.ReturnCpuInstance(nextProcess.PID)
@@ -78,9 +83,11 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
-	fifo.readyProcessQueue.Dequeue(nextProcess)
 	nextProcess.ChangeStatus(enum.ProcessStatusExec)
+	fifo.execProcessQueue.Mu.Lock()
 	fifo.execProcessQueue.Enqueue(nextProcess)
+	fifo.execProcessQueue.Mu.Unlock()
+	fifo.readyProcessQueue.ItemReleased()
 }
 
 func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
@@ -88,12 +95,17 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 
 	processToBlock := fifo.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
+		fifo.execProcessQueue.Mu.Unlock()
 		return
 	}
-
 	fifo.execProcessQueue.Dequeue(processToBlock)
+	fifo.execProcessQueue.Mu.Unlock()
+
 	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
+	fifo.blockedProcessQueue.Mu.Lock()
 	fifo.blockedProcessQueue.Enqueue(processToBlock)
+	fifo.blockedProcessQueue.Mu.Unlock()
+	fifo.blockedProcessQueue.ItemReleased()
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
 	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
@@ -105,14 +117,21 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 }
 
 func (fifo *FifoShortTermStrategy) UnblockProcess(PID int) {
+	fifo.blockedProcessQueue.Mu.Lock()
 	processToReady := fifo.blockedProcessQueue.FindByPID(PID)
 	if processToReady == nil {
+		fifo.blockedProcessQueue.Mu.Unlock()
 		return
 	}
-
 	fifo.blockedProcessQueue.Dequeue(processToReady)
+	fifo.blockedProcessQueue.Mu.Unlock()
+
 	processToReady.ChangeStatus(enum.ProcessStatusReady)
+	fifo.readyProcessQueue.Mu.Lock()
 	fifo.readyProcessQueue.Enqueue(processToReady)
+	fifo.readyProcessQueue.Mu.Unlock()
+	fifo.readyProcessQueue.ItemReleased()
+
 	fifo.newsChannel <- dto.SchedulerNew{
 		PID:          processToReady.PID,
 		ActualStatus: enum.ProcessStatusReady,
