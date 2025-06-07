@@ -87,7 +87,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	fifo.execProcessQueue.Mu.Lock()
 	fifo.execProcessQueue.Enqueue(nextProcess)
 	fifo.execProcessQueue.Mu.Unlock()
-	fifo.readyProcessQueue.ItemReleased()
+	fifo.execProcessQueue.ItemReleased()
 }
 
 func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
