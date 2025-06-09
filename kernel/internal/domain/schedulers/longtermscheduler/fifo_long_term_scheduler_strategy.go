@@ -56,8 +56,8 @@ func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
-	fifo.susReadyProcessQueue.WaitForItems() // It waits for items available in the queue
-
+	// Check SUSREADY queue first (priority)
+	fifo.susReadyProcessQueue.Mu.Lock()
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess != nil {
 		fifo.susReadyProcessQueue.Dequeue(nextProcess)
@@ -74,13 +74,11 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 			NewStatus:    enum.ProcessStatusExec,
 			Receiver:     enum.SubModuleShortTermScheduler,
 		}
-		fifo.readyProcessQueue.ItemReleased()
 		return
 	}
 	fifo.susReadyProcessQueue.Mu.Unlock()
 
-	fifo.newProcessQueue.WaitForItems()
-
+	// Check NEW queue
 	fifo.newProcessQueue.Mu.Lock()
 	nextProcess = fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
@@ -89,6 +87,7 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 		return
 	}
 
+	// Check memory availability
 	ctx := context.Background()
 	memoryRequest := &dto.MemoryAvailabilityRequest{
 		PID:                 nextProcess.PID,
@@ -105,7 +104,6 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 	if !memoryAvailability.IsAvailable {
 		slog.Error("PID: ", memoryRequest.PID, " not allowed by memory")
 		fifo.newProcessQueue.Mu.Unlock()
-
 		return
 	}
 
@@ -123,7 +121,6 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 		NewStatus:    enum.ProcessStatusExec,
 		Receiver:     enum.SubModuleShortTermScheduler,
 	}
-	fifo.readyProcessQueue.ItemReleased()
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {

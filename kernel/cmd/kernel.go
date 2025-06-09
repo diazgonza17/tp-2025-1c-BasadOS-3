@@ -123,19 +123,18 @@ func main() {
 	go mdScheduler.StartScheduler()
 	go stScheduler.StartScheduler(enum.FifoAlgorithm)
 
-	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusSuspendedReady, processSize)
+	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
 	mainProcess.InstructionsFileName = processInstructionsFile
 
-	susReadyProcessQueue.Mu.Lock()
-	susReadyProcessQueue.Enqueue(mainProcess)
-	susReadyProcessQueue.Mu.Unlock()
+	newProcessQueue.Mu.Lock()
+	newProcessQueue.Enqueue(mainProcess)
+	newProcessQueue.Mu.Unlock()
 
 	longtermSchedulerNews <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
-		ActualStatus: enum.ProcessStatusSuspendedReady,
+		ActualStatus: enum.ProcessStatusNew,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
-	susReadyProcessQueue.ItemReleased()
 
 	wgApi.Wait()
 
