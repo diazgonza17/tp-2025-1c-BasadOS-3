@@ -49,28 +49,23 @@ func (fifo *FifoShortTermStrategy) SetupStrategy(
 // process queue and change its status to "Exec". Then it dispatch
 // the PID and the PC to CPU module.
 func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
-	fifo.readyProcessQueue.WaitForItems()
-
+	// Check READY queue
+	fifo.readyProcessQueue.Mu.Lock()
 	nextProcess := fifo.readyProcessQueue.Peek()
 	if nextProcess == nil {
 		fifo.readyProcessQueue.Mu.Unlock()
 		return
 	}
-	fifo.readyProcessQueue.Dequeue(nextProcess)
-	fifo.readyProcessQueue.Mu.Unlock()
 
 	serviceLocator := servicelocator.GetServiceLocator()
 	cpuRepository := serviceLocator.ReturnCpuInstance(nextProcess.PID)
 	if cpuRepository == nil {
 		slog.Debug("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
-		fifo.newsChannel <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
-			ActualStatus: nextProcess.Status,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
 		return
 	}
+
+	fifo.readyProcessQueue.Dequeue(nextProcess)
+	fifo.readyProcessQueue.Mu.Unlock()
 
 	dispatchProcessRequest := &dto.DispatchProcessRequest{
 		PID:                  nextProcess.PID,

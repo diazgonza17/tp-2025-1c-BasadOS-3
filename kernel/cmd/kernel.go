@@ -133,6 +133,7 @@ func main() {
 	longtermSchedulerNews <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
 		ActualStatus: enum.ProcessStatusNew,
+		NewStatus:    enum.ProcessStatusReady,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 

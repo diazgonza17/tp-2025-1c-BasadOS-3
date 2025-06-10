@@ -1,0 +1,68 @@
+@startuml
+participant "Short Term\nScheduler" as sts
+participant "Ready Queue" as ready
+participant "Exec Queue" as exec
+participant "Blocked Queue" as blocked
+participant CPU
+participant IO
+
+' Process Ready->Exec flow (success)
+group Process Ready → Exec
+--> sts: News(Ready → Exec)
+activate sts
+sts -> ready: Peek Process
+sts -> CPU: Check Availability
+alt CPU Available
+    sts -> ready: Dequeue Process
+    sts -> exec: Enqueue Process
+    sts -> CPU: Dispatch Process
+else No CPU Available
+    sts -> sts: Start Periodic Check
+    sts -> sts: processesAwaitingCpu ++
+end
+deactivate sts
+end
+
+' Periodic CPU Check
+group Periodic CPU Check [processesAwaitingCpu > 0]
+loop until CPU available
+    sts -> CPU: Check Availability
+    alt CPU Available
+        sts -> ready: Dequeue Process
+        sts -> exec: Enqueue Process
+        sts -> CPU: Dispatch Process
+        sts -> sts: processesAwaitingCpu --
+    end
+end
+end
+
+' Process Exec->Ready flow (e.g., quantum expired)
+group Process Exec → Ready
+--> sts: News(Exec → Ready)
+activate sts
+sts -> exec: Dequeue Process
+sts -> ready: Enqueue Process
+deactivate sts
+end
+
+' Process Exec->Blocked flow
+group Process Exec → Blocked
+--> sts: News(Exec → Blocked)
+activate sts
+sts -> exec: Dequeue Process
+sts -> blocked: Enqueue Process
+sts -> IO: Request IO Operation
+deactivate sts
+end
+
+' Process Blocked->Ready flow
+group Process Blocked → Ready
+--> sts: News(Blocked → Ready)
+activate sts
+sts -> blocked: Dequeue Process
+sts -> ready: Enqueue Process
+sts -> sts: News(Ready → Exec)
+deactivate sts
+end
+
+@enduml
