@@ -60,7 +60,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	fifo.readyProcessQueue.Mu.Unlock()
 
 	serviceLocator := servicelocator.GetServiceLocator()
-	cpuRepository := serviceLocator.ReturnCpuInstance(nextProcess.PID)
+	cpuRepository := serviceLocator.RetrieveCpuInstance(nextProcess.PID)
 	if cpuRepository == nil {
 		slog.Debug("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
 		fifo.newsChannel <- dto.SchedulerNew{
@@ -78,7 +78,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		InstructionsFileName: nextProcess.InstructionsFileName,
 	}
 
-	if err := cpuRepository.DispatchProcess(context.Background(), dispatchProcessRequest); err != nil {
+	if err := cpuRepository.DispatchProcess(dispatchProcessRequest); err != nil {
 		slog.Error("Error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
 		return
 	}
@@ -91,7 +91,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 }
 
 func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
-	ctx := context.Background()
+	fifo.execProcessQueue.WaitForItems()
 
 	processToBlock := fifo.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
@@ -110,6 +110,7 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
 	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
 
+	ctx := context.Background()
 	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
 	if err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds); err != nil {
 		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)

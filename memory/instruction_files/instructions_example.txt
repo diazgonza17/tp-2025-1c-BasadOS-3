@@ -1,2 +1,2 @@
-NOOP
+IO impresora 1000
 EXIT

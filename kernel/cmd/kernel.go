@@ -78,7 +78,7 @@ func main() {
 		longtermSchedulerNews,
 	)
 
-	var wgApi, wgSchedulers sync.WaitGroup
+	var wgApi sync.WaitGroup
 	wgApi.Add(1)
 
 	// Comportamiento de la Api derivado a una go routine
@@ -90,10 +90,7 @@ func main() {
 	}()
 
 	// Setup de los schedulers
-	wgSchedulers.Add(3) // Setting 3 schedulers to manage
-
 	longTermData := &longtermscheduler.InitialData{
-		Wg:                     &wgSchedulers,
 		NewProcessQueue:        newProcessQueue,
 		ReadyProcessQueue:      readyProcessQueue,
 		ExecProcessQueue:       execProcessQueue,
@@ -112,7 +109,14 @@ func main() {
 		longtermSchedulerNews,
 	)
 
-	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermSchedulerNews, readyProcessQueue, blockedProcessQueue, execProcessQueue, exitProcessQueue)
+	shortTermData := &shorttermscheduler.InitialData{
+		NewsChannel:             shortTermSchedulerNews,
+		ReadyProcessQueue:       readyProcessQueue,
+		BlockedProcessQueue:     blockedProcessQueue,
+		ExecProcessQueue:        execProcessQueue,
+		ExitBlockedProcessQueue: exitProcessQueue,
+	}
+	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
 
 	// Inicio de los planificadores (al presionar "Enter")
 	time.Sleep(300 * time.Millisecond) // Pequeño sleep para que levante correctamente la api
@@ -123,19 +127,19 @@ func main() {
 	go mdScheduler.StartScheduler()
 	go stScheduler.StartScheduler(enum.FifoAlgorithm)
 
-	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusSuspendedReady, processSize)
+	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
 	mainProcess.InstructionsFileName = processInstructionsFile
 
-	susReadyProcessQueue.Mu.Lock()
-	susReadyProcessQueue.Enqueue(mainProcess)
-	susReadyProcessQueue.Mu.Unlock()
+	newProcessQueue.Mu.Lock()
+	newProcessQueue.Enqueue(mainProcess)
+	newProcessQueue.Mu.Unlock()
 
 	longtermSchedulerNews <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
-		ActualStatus: enum.ProcessStatusSuspendedReady,
+		ActualStatus: enum.ProcessStatusNew,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
-	susReadyProcessQueue.ItemReleased()
+	newProcessQueue.ItemReleased()
 
 	wgApi.Wait()
 

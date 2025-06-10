@@ -55,34 +55,10 @@ func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
 	fifo.shortTermSchedulerNews = shortTermSchedulerNews
 }
 
-func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
-	fifo.susReadyProcessQueue.WaitForItems() // It waits for items available in the queue
-
-	nextProcess := fifo.susReadyProcessQueue.Peek()
-	if nextProcess != nil {
-		fifo.susReadyProcessQueue.Dequeue(nextProcess)
-		fifo.susReadyProcessQueue.Mu.Unlock()
-
-		nextProcess.ChangeStatus(enum.ProcessStatusReady)
-		fifo.readyProcessQueue.Mu.Lock()
-		fifo.readyProcessQueue.Enqueue(nextProcess)
-		fifo.readyProcessQueue.Mu.Unlock()
-
-		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
-		fifo.readyProcessQueue.ItemReleased()
-		return
-	}
-	fifo.susReadyProcessQueue.Mu.Unlock()
-
+func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 	fifo.newProcessQueue.WaitForItems()
 
-	fifo.newProcessQueue.Mu.Lock()
-	nextProcess = fifo.newProcessQueue.Peek()
+	nextProcess := fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
 		slog.Debug("No se encontraron procesos en la cola NEW")
 		fifo.newProcessQueue.Mu.Unlock()
@@ -124,6 +100,32 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 		Receiver:     enum.SubModuleShortTermScheduler,
 	}
 	fifo.readyProcessQueue.ItemReleased()
+}
+
+func (fifo *FifoLongTermSchedulerStrategy) StartSuspendedReadyProcess() {
+	fifo.susReadyProcessQueue.WaitForItems() // It waits for items available in the queue
+
+	nextProcess := fifo.susReadyProcessQueue.Peek()
+	if nextProcess != nil {
+		fifo.susReadyProcessQueue.Dequeue(nextProcess)
+		fifo.susReadyProcessQueue.Mu.Unlock()
+
+		nextProcess.ChangeStatus(enum.ProcessStatusReady)
+		fifo.readyProcessQueue.Mu.Lock()
+		fifo.readyProcessQueue.Enqueue(nextProcess)
+		fifo.readyProcessQueue.Mu.Unlock()
+
+		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
+			PID:          nextProcess.PID,
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+			Receiver:     enum.SubModuleShortTermScheduler,
+		}
+		fifo.readyProcessQueue.ItemReleased()
+		return
+	}
+	fifo.susReadyProcessQueue.Mu.Unlock()
+
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {

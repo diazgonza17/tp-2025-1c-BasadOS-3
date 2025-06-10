@@ -1,17 +1,17 @@
 package longtermscheduler
 
 import (
+	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"log/slog"
 	"sync"
+	"time"
 )
 
 type InitialData struct {
-	Wg *sync.WaitGroup
-
 	// Process Queues
 	NewProcessQueue   *queue.ProcessQueue
 	ReadyProcessQueue *queue.ProcessQueue
@@ -25,7 +25,8 @@ type InitialData struct {
 }
 
 type SchedulerLongTermStrategy interface {
-	PerformScheduleOperation()
+	StartNewProcess()
+	StartSuspendedReadyProcess()
 	FinalizeProcess(PID int)
 	SetupStrategy(
 		newProcessQueue,
@@ -39,8 +40,6 @@ type SchedulerLongTermStrategy interface {
 
 func NewLongTermScheduler(data *InitialData) *LongTermScheduler {
 	return &LongTermScheduler{
-		wg: data.Wg,
-
 		newProcessQueue:   data.NewProcessQueue,
 		readyProcessQueue: data.ReadyProcessQueue,
 		execProcessQueue:  data.ExecProcessQueue,
@@ -90,8 +89,13 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew.ToString()))
 
 		switch schedulerNew.ActualStatus {
-		case enum.ProcessStatusNew, enum.ProcessStatusSuspendedReady:
-			longTermSchedulerStrategy.PerformScheduleOperation()
+		case enum.ProcessStatusNew:
+			if !scheduler.thereIsSuspendedReadyProcess() {
+				longTermSchedulerStrategy.StartNewProcess()
+			}
+			fallthrough
+		case enum.ProcessStatusSuspendedReady:
+			longTermSchedulerStrategy.StartSuspendedReadyProcess()
 		case enum.ProcessStatusExec:
 			if schedulerNew.NewStatus == enum.ProcessStatusExit {
 				longTermSchedulerStrategy.FinalizeProcess(schedulerNew.PID)
@@ -110,4 +114,24 @@ func (scheduler *LongTermScheduler) retrieveSchedulerStrategy(strategyType enum.
 		return strategy
 	}
 	return nil
+}
+
+func (scheduler *LongTermScheduler) thereIsSuspendedReadyProcess() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+
+	resultChannel := make(chan bool, 1)
+	go func() {
+		defer scheduler.susReadyQueue.Mu.Unlock()
+		scheduler.susReadyQueue.WaitForItems()
+		resultChannel <- true
+	}()
+
+	select {
+	case <-ctx.Done():
+		cancel()
+		return false
+	case <-resultChannel:
+		cancel()
+		return true
+	}
 }
