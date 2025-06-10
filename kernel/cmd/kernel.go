@@ -49,7 +49,6 @@ func main() {
 	servicelocator.InitServiceLocator()
 
 	// Setup de los canales de comunicacion
-	//schedulersNewsChannel := make(chan dto.SchedulerNew)
 	shortTermSchedulerNews := make(chan dto.SchedulerNew)
 	longtermSchedulerNews := make(chan dto.SchedulerNew)
 	middleTermsSchedulerNews := make(chan dto.SchedulerNew)
@@ -62,32 +61,6 @@ func main() {
 	susBlockedProcessQueue := queue.NewProcessQueue()
 	exitProcessQueue := queue.NewProcessQueue()
 	execProcessQueue := queue.NewProcessQueue()
-
-	// Setup handler
-	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
-	kernelHandler := controller.KernelHandlerFactory()
-	kernelHandler.RegisterRoutes(r)
-	kernelHandler.SetupHandler(
-		newProcessQueue,
-		exitProcessQueue,
-		execProcessQueue,
-		blockedProcessQueue,
-		readyProcessQueue,
-		shortTermSchedulerNews,
-		middleTermsSchedulerNews,
-		longtermSchedulerNews,
-	)
-
-	var wgApi sync.WaitGroup
-	wgApi.Add(1)
-
-	// Comportamiento de la Api derivado a una go routine
-	go func() {
-		defer wgApi.Done()
-		if appErr := runWebApp(r); appErr != nil {
-			shared.Logger().Error("Error running server", fmt.Sprintf("cause: %s", appErr))
-		}
-	}()
 
 	// Setup de los schedulers
 	longTermData := &longtermscheduler.InitialData{
@@ -118,14 +91,42 @@ func main() {
 	}
 	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
 
+	// Inicio de los schedulers
+	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
+	go mdScheduler.StartScheduler()
+	go stScheduler.StartScheduler(enum.FifoAlgorithm)
+
+	// Setup handler
+	initialHandlerData := &controller.HandlerInitialData{
+		NewProcessQueue:         newProcessQueue,
+		ExitProcessQueue:        exitProcessQueue,
+		ExecProcessQueue:        execProcessQueue,
+		BlockedProcessQueue:     blockedProcessQueue,
+		ReadyProcessQueue:       readyProcessQueue,
+		ShortTermSchedulerNews:  shortTermSchedulerNews,
+		MiddleTermSchedulerNews: middleTermsSchedulerNews,
+		LongTermSchedulerNews:   longtermSchedulerNews,
+	}
+	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
+	kernelHandler := controller.KernelHandlerFactory()
+	kernelHandler.RegisterRoutes(r)
+	kernelHandler.SetupHandler(initialHandlerData)
+
+	var wgApi sync.WaitGroup
+	wgApi.Add(1)
+
+	// Comportamiento de la Api derivado a una go routine
+	go func() {
+		defer wgApi.Done()
+		if appErr := runWebApp(r); appErr != nil {
+			shared.Logger().Error("Error running server", fmt.Sprintf("cause: %s", appErr))
+		}
+	}()
+
 	// Inicio de los planificadores (al presionar "Enter")
 	time.Sleep(300 * time.Millisecond) // Pequeño sleep para que levante correctamente la api
 	fmt.Println("¨\nPress enter to start...")
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
-
-	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
-	go mdScheduler.StartScheduler()
-	go stScheduler.StartScheduler(enum.FifoAlgorithm)
 
 	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
 	mainProcess.InstructionsFileName = processInstructionsFile
