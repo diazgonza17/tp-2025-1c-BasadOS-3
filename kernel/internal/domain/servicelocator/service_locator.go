@@ -1,6 +1,7 @@
 package servicelocator
 
 import (
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
@@ -84,6 +85,7 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 		return repo
 	}
 
+	shared.Logger().Error("ServiceLocator: There is no io device registered with name: " + ioName)
 	return nil
 }
 
