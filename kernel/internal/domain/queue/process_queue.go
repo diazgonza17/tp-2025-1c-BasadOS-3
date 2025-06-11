@@ -3,13 +3,14 @@ package queue
 import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"log/slog"
+	"sort"
 	"strconv"
 	"sync"
 )
 
 type ProcessQueue struct {
 	items []*entity.PCB
-	mu    sync.Mutex
+	Mu    sync.Mutex
 }
 
 func NewProcessQueue() *ProcessQueue {
@@ -17,8 +18,8 @@ func NewProcessQueue() *ProcessQueue {
 }
 
 func (q *ProcessQueue) FindByPID(pid int) *entity.PCB {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	q.Mu.Lock()
+	defer q.Mu.Unlock()
 	for i := range q.items {
 		if q.items[i].PID == pid {
 			return q.items[i]
@@ -28,14 +29,14 @@ func (q *ProcessQueue) FindByPID(pid int) *entity.PCB {
 }
 
 func (q *ProcessQueue) Enqueue(item *entity.PCB) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	q.Mu.Lock()
+	defer q.Mu.Unlock()
 	q.items = append(q.items, item)
 }
 
 func (q *ProcessQueue) Dequeue(pcb *entity.PCB) bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	q.Mu.Lock()
+	defer q.Mu.Unlock()
 	if len(q.items) == 0 {
 		return false
 	}
@@ -51,8 +52,8 @@ func (q *ProcessQueue) Dequeue(pcb *entity.PCB) bool {
 }
 
 func (q *ProcessQueue) Peek() *entity.PCB {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	q.Mu.Lock()
+	defer q.Mu.Unlock()
 	if len(q.items) == 0 {
 		return nil
 	}
@@ -60,14 +61,14 @@ func (q *ProcessQueue) Peek() *entity.PCB {
 }
 
 func (q *ProcessQueue) Len() int {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	q.Mu.Lock()
+	defer q.Mu.Unlock()
 	return len(q.items)
 }
 
 func (q *ProcessQueue) PrintQueue() {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	q.Mu.Lock()
+	defer q.Mu.Unlock()
 	for i := range q.items {
 		slog.Info(
 			"Item [ "+strconv.Itoa(i)+" ] ==> ",
@@ -78,10 +79,18 @@ func (q *ProcessQueue) PrintQueue() {
 }
 
 func (q *ProcessQueue) RetrieveByIndex(index int) *entity.PCB {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	q.Mu.Lock()
+	defer q.Mu.Unlock()
 	if len(q.items) == 0 {
 		return nil
 	}
 	return q.items[index]
+}
+
+func (q *ProcessQueue) SortBySize() {
+	q.Mu.Lock()
+	defer q.Mu.Unlock()
+	sort.Slice(q.items, func(i, j int) bool {
+		return q.items[i].Size < q.items[j].Size
+	})
 }
