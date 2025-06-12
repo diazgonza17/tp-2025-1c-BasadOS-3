@@ -187,12 +187,16 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 
 	handler.logSyscallOperation(request.PID, enum.ExitSyscall)
 
-	handler.longTermSchedulerNews <- dto.SchedulerNew{
+	longTermSchedulerNew := dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
 		NewStatus:    enum.ProcessStatusExit,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
+
+	go func() {
+		handler.longTermSchedulerNews <- longTermSchedulerNew
+	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -235,7 +239,9 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 			TimeInMilliseconds: request.TimeInMilliseconds,
 		},
 	}
-	handler.shortTermSchedulerNews <- shortTermNew
+	go func() {
+		handler.shortTermSchedulerNews <- shortTermNew
+	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }

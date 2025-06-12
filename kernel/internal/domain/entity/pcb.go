@@ -28,11 +28,17 @@ type PCB struct {
 func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
 	now := time.Now()
 	shared.Logger().Info("## PID: " + strconv.Itoa(pid) + " Se crea el proceso - Estado: NEW")
+	me := map[enum.ProcessStatus]int{
+		enum.ProcessStatusNew: 1,
+	}
+	mt := map[enum.ProcessStatus]time.Duration{
+		enum.ProcessStatusNew: time.Second,
+	}
 	return &PCB{
 		PID:       pid,
 		PC:        pc,
-		ME:        make(map[enum.ProcessStatus]int),
-		MT:        make(map[enum.ProcessStatus]time.Duration),
+		ME:        me,
+		MT:        mt,
 		Status:    status,
 		Size:      size,
 		UpdatedAt: &now,
@@ -54,14 +60,12 @@ func (p *PCB) ChangeStatus(newStatus enum.ProcessStatus) {
 		p.ME[newStatus] = 1
 	}
 
-	// Modifica el mapa de tiempo por estado:
-	dif := now.Sub(*p.UpdatedAt)
-
-	duration, ok := p.MT[newStatus]
-	if ok {
-		p.MT[newStatus] = (duration + dif) * time.Millisecond
+	// Insertar logica para calcular las metricas
+	duration := now.Sub(*p.UpdatedAt).Nanoseconds()
+	if _, exists := p.MT[newStatus]; exists {
+		p.MT[newStatus] += time.Duration(duration)
 	} else {
-		p.MT[newStatus] = dif * time.Millisecond // TODO: Revisar esto
+		p.MT[newStatus] = time.Duration(duration)
 	}
 
 	p.Status = newStatus
@@ -71,12 +75,17 @@ func (p *PCB) ChangeStatus(newStatus enum.ProcessStatus) {
 func (p *PCB) LogMetrics() {
 	shared.Logger().Info(
 		"## PID: "+strconv.Itoa(p.PID)+" - Métricas de estado:",
-		"NEW: "+strconv.Itoa(p.ME[enum.ProcessStatusNew])+" Time: "+p.MT[enum.ProcessStatusNew].String(),
-		"READY: "+strconv.Itoa(p.ME[enum.ProcessStatusReady])+" Time: "+p.MT[enum.ProcessStatusReady].String(),
-		"BLOCKED: "+strconv.Itoa(p.ME[enum.ProcessStatusBlocked])+" Time: "+p.MT[enum.ProcessStatusBlocked].String(),
-		"EXEC: "+strconv.Itoa(p.ME[enum.ProcessStatusExec])+" Time: "+p.MT[enum.ProcessStatusExec].String(),
-		"SUSPENDED_BLOCKED: "+strconv.Itoa(p.ME[enum.ProcessStatusSuspendedBlocked])+" Time: "+p.MT[enum.ProcessStatusSuspendedBlocked].String(),
-		"SUSPENDED_READY: "+strconv.Itoa(p.ME[enum.ProcessStatusReady])+" Time: "+p.MT[enum.ProcessStatusReady].String(),
-		"EXIT: "+strconv.Itoa(p.ME[enum.ProcessStatusExit])+" Time: "+p.MT[enum.ProcessStatusExit].String(),
+		"--- NEW: "+strconv.Itoa(p.ME[enum.ProcessStatusNew])+" Time: "+p.timeStatusInSeconds(enum.ProcessStatusNew)+"s ---",
+		"--- READY: "+strconv.Itoa(p.ME[enum.ProcessStatusReady])+" Time: "+p.timeStatusInSeconds(enum.ProcessStatusReady)+"s ---",
+		"--- BLOCKED: "+strconv.Itoa(p.ME[enum.ProcessStatusBlocked])+" Time: "+p.timeStatusInSeconds(enum.ProcessStatusBlocked)+"s ---",
+		"--- EXEC: "+strconv.Itoa(p.ME[enum.ProcessStatusExec])+" Time: "+p.timeStatusInSeconds(enum.ProcessStatusExec)+"s ---",
+		"--- SUSPENDED_BLOCKED: "+strconv.Itoa(p.ME[enum.ProcessStatusSuspendedBlocked])+" Time: "+p.timeStatusInSeconds(enum.ProcessStatusSuspendedBlocked)+"s ---",
+		"--- SUSPENDED_READY: "+strconv.Itoa(p.ME[enum.ProcessStatusSuspendedReady])+" Time: "+p.timeStatusInSeconds(enum.ProcessStatusSuspendedReady)+"s ---",
+		"--- EXIT: "+strconv.Itoa(p.ME[enum.ProcessStatusExit])+" Time: "+p.timeStatusInSeconds(enum.ProcessStatusExit)+"s ---",
 	)
+}
+
+func (p *PCB) timeStatusInSeconds(status enum.ProcessStatus) string {
+	seconds := p.MT[status].Seconds()
+	return strconv.FormatFloat(seconds, 'f', 3, 64) // Formatea con 3 decimales
 }

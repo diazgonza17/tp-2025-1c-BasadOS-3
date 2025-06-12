@@ -103,7 +103,7 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) StartSuspendedReadyProcess() {
-	fifo.susReadyProcessQueue.WaitForItems() // It waits for items available in the queue
+	fifo.susReadyProcessQueue.WaitForItems()
 
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess != nil {
@@ -143,7 +143,7 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	}
 	memoryResponse, err := fifo.memoryRepository.InformProcessTermination(ctx, memoryRequest)
 	if err != nil {
-		// TODO: Logear error al informar a la memoria la terminacion del proceso con tal PID
+		shared.Logger().Error("Error informing process termination with memory", "PID: "+strconv.Itoa(memoryRequest.PID), err)
 		return
 	}
 
@@ -163,28 +163,13 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	processToTerminate.LogMetrics()
 
-	fifo.susReadyProcessQueue.WaitForItems()
-
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess == nil {
-		// TODO: Loggear no hay procesos en la cola de suspendedReady
 		return
 	}
-
-	fifo.susReadyProcessQueue.Dequeue(nextProcess)
-	fifo.susReadyProcessQueue.Mu.Unlock()
-
-	nextProcess.ChangeStatus(enum.ProcessStatusReady)
-	fifo.readyProcessQueue.Mu.Lock()
-	fifo.readyProcessQueue.Enqueue(nextProcess)
-	fifo.readyProcessQueue.Mu.Unlock()
-
-	fifo.shortTermSchedulerNews <- dto.SchedulerNew{
+	fifo.newsChannel <- dto.SchedulerNew{
 		PID:          nextProcess.PID,
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-		Receiver:     enum.SubModuleShortTermScheduler,
+		ActualStatus: enum.ProcessStatusSuspendedReady,
+		NewStatus:    enum.ProcessStatusReady,
 	}
-
-	fifo.readyProcessQueue.ItemReleased()
 }

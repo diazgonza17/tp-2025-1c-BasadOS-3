@@ -81,19 +81,20 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
+		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew.ToString()))
+
 		if schedulerNew.ShutDown {
 			scheduler.wg.Done()
 			break
 		}
 
-		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew.ToString()))
-
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusNew:
 			if !scheduler.thereIsSuspendedReadyProcess() {
 				longTermSchedulerStrategy.StartNewProcess()
+			} else {
+				longTermSchedulerStrategy.StartSuspendedReadyProcess()
 			}
-			fallthrough
 		case enum.ProcessStatusSuspendedReady:
 			longTermSchedulerStrategy.StartSuspendedReadyProcess()
 		case enum.ProcessStatusExec:
