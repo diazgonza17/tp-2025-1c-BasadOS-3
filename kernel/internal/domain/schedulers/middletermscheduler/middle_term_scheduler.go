@@ -15,21 +15,26 @@ type SchedulerMiddleTermStrategy interface {
 	ChangeToSuspendReadyProcess(PID int)
 }
 
-func NewMiddleTermScheduler(
-	newsChannel chan dto.SchedulerNew,
-	blockedProcessQueue,
-	susBlockedProcessQueue,
-	susReadyProcessQueue *queue.ProcessQueue,
-	longTermSchedulerNews chan dto.SchedulerNew,
-) *MiddleTermScheduler {
-	blockedProcessMonitor := monitors.NewMiddleTermMonitor(newsChannel, blockedProcessQueue)
+type InitialData struct {
+	// Process Queues
+	BlockedProcessQueue    *queue.ProcessQueue
+	SusBlockedProcessQueue *queue.ProcessQueue
+	SusReadyProcessQueue   *queue.ProcessQueue
+
+	// Channels News
+	NewsChannel           chan dto.SchedulerNew
+	LongTermSchedulerNews chan dto.SchedulerNew
+}
+
+func NewMiddleTermScheduler(data *InitialData) *MiddleTermScheduler {
+	blockedProcessMonitor := monitors.NewMiddleTermMonitor(data.NewsChannel, data.BlockedProcessQueue)
 	return &MiddleTermScheduler{
-		newsChannel:            newsChannel,
-		blockedProcessQueue:    blockedProcessQueue,
-		susBlockedProcessQueue: susBlockedProcessQueue,
-		susReadyProcessQueue:   susReadyProcessQueue,
+		newsChannel:            data.NewsChannel,
+		blockedProcessQueue:    data.BlockedProcessQueue,
+		susBlockedProcessQueue: data.SusBlockedProcessQueue,
+		susReadyProcessQueue:   data.SusReadyProcessQueue,
 		blockedProcessMonitor:  blockedProcessMonitor,
-		longTermSchedulerNews:  longTermSchedulerNews,
+		longTermSchedulerNews:  data.LongTermSchedulerNews,
 	}
 }
 
@@ -49,12 +54,11 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 	go scheduler.blockedProcessMonitor.CheckQueue()
 
 	for schedulerNew := range scheduler.newsChannel {
+		slog.Info(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew.ToString()))
 		if schedulerNew.ShutDown {
 			scheduler.blockedProcessMonitor.StopMonitor()
 			break
 		}
-
-		slog.Info(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew.ToString()))
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:

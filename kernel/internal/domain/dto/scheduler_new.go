@@ -17,5 +17,5 @@ type SchedulerNew struct {
 }
 
 func (schNew *SchedulerNew) ToString() string {
-	return fmt.Sprintf("PID: %s; ShutDown: %t; ActualStatus: %s; NewStatus: %s", strconv.Itoa(schNew.PID), schNew.ShutDown, schNew.ActualStatus, schNew.NewStatus)
+	return fmt.Sprintf("PID: %s; ShutDown: %t; ActualStatus: %s; NewStatus: %s ; Producer: %s", strconv.Itoa(schNew.PID), schNew.ShutDown, schNew.ActualStatus, schNew.NewStatus, schNew.Producer)
 }

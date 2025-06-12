@@ -4,6 +4,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"log/slog"
 )
 
 type SchedulerShortTermStrategy interface {
@@ -57,6 +58,7 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
+		slog.Info("ShortTermScheduler --> received message: ", schedulerNew.ToString())
 		if schedulerNew.ShutDown {
 			break
 		}

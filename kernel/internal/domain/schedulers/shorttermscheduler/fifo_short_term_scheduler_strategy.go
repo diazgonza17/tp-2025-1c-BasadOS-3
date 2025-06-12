@@ -87,6 +87,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	fifo.execProcessQueue.Mu.Lock()
 	fifo.execProcessQueue.Enqueue(nextProcess)
 	fifo.execProcessQueue.Mu.Unlock()
+
 	fifo.execProcessQueue.ItemReleased()
 }
 
@@ -105,7 +106,7 @@ func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
 	fifo.blockedProcessQueue.Mu.Lock()
 	fifo.blockedProcessQueue.Enqueue(processToBlock)
 	fifo.blockedProcessQueue.Mu.Unlock()
-	go fifo.blockedProcessQueue.ItemReleased()
+	fifo.blockedProcessQueue.ItemReleased()
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
 	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
@@ -145,5 +146,5 @@ func (fifo *FifoShortTermStrategy) UnblockProcess(PID int) {
 	go func() {
 		fifo.newsChannel <- shortTermNew
 	}()
-	go fifo.readyProcessQueue.ItemReleased()
+	fifo.readyProcessQueue.ItemReleased()
 }

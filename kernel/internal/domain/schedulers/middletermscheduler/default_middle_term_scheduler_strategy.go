@@ -88,21 +88,25 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(
 		return
 	}
 
-	if pcb.Status != enum.ProcessStatusSuspendedBlocked {
-		return
-	}
-
 	shared.Logger().Info("Suspending ready process due to IO finished",
 		"PID", pcb.PID,
 	)
 
+	strategy.susBlockedProcessQueue.Mu.Lock()
 	strategy.susBlockedProcessQueue.Dequeue(pcb)
+	strategy.susBlockedProcessQueue.Mu.Unlock()
+
 	pcb.ChangeStatus(enum.ProcessStatusSuspendedReady)
+	strategy.susReadyProcessQueue.Mu.Lock()
 	strategy.susReadyProcessQueue.Enqueue(pcb)
+	strategy.susReadyProcessQueue.Mu.Unlock()
+
+	strategy.susReadyProcessQueue.ItemReleased() // TODO: Este semaforo traba al long term scheduler
 
 	strategy.longTermSchedulerNews <- dto.SchedulerNew{
 		PID:          PID,
 		ActualStatus: pcb.Status,
+		NewStatus:    enum.ProcessStatusReady,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 }

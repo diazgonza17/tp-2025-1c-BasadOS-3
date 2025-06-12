@@ -239,9 +239,8 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 			TimeInMilliseconds: request.TimeInMilliseconds,
 		},
 	}
-	go func() {
-		handler.shortTermSchedulerNews <- shortTermNew
-	}()
+
+	handler.shortTermSchedulerNews <- shortTermNew
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -277,5 +276,5 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 }
 
 func (handler *KernelHandler) logSyscallOperation(PID int, syscall enum.Syscall) {
-	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String() + "\n")
+	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String())
 }

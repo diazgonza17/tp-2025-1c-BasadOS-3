@@ -74,13 +74,14 @@ func main() {
 	}
 	ltScheduler := longtermscheduler.NewLongTermScheduler(longTermData)
 
-	mdScheduler := middletermscheduler.NewMiddleTermScheduler(
-		middleTermsSchedulerNews,
-		blockedProcessQueue,
-		susBlockedProcessQueue,
-		susReadyProcessQueue,
-		longtermSchedulerNews,
-	)
+	middleTermData := &middletermscheduler.InitialData{
+		BlockedProcessQueue:    blockedProcessQueue,
+		SusBlockedProcessQueue: susBlockedProcessQueue,
+		SusReadyProcessQueue:   susReadyProcessQueue,
+		NewsChannel:            middleTermsSchedulerNews,
+		LongTermSchedulerNews:  longtermSchedulerNews,
+	}
+	mdScheduler := middletermscheduler.NewMiddleTermScheduler(middleTermData)
 
 	shortTermData := &shorttermscheduler.InitialData{
 		NewsChannel:             shortTermSchedulerNews,

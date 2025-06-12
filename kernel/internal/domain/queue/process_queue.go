@@ -28,7 +28,9 @@ func (pq *ProcessQueue) WaitForItems() {
 }
 
 func (pq *ProcessQueue) ItemReleased() {
-	pq.availableItemsChannel <- struct{}{}
+	go func() {
+		pq.availableItemsChannel <- struct{}{}
+	}()
 }
 
 func (pq *ProcessQueue) CloseChannel() {
@@ -38,7 +40,6 @@ func (pq *ProcessQueue) CloseChannel() {
 func (pq *ProcessQueue) FindByPID(pid int) *entity.PCB {
 	for i := range pq.items {
 		if pq.items[i].PID == pid {
-			//pq.Dequeue(pq.items[i])
 			return pq.items[i]
 		}
 	}
