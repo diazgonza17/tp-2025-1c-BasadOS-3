@@ -101,7 +101,7 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(
 	strategy.susReadyProcessQueue.Enqueue(pcb)
 	strategy.susReadyProcessQueue.Mu.Unlock()
 
-	strategy.susReadyProcessQueue.ItemReleased() // TODO: Este semaforo traba al long term scheduler
+	strategy.susReadyProcessQueue.ItemReleased()
 
 	strategy.longTermSchedulerNews <- dto.SchedulerNew{
 		PID:          PID,

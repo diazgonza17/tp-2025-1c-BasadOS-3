@@ -103,10 +103,9 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) StartSuspendedReadyProcess() {
-	fifo.susReadyProcessQueue.WaitForItems()
-
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess != nil {
+		fifo.susReadyProcessQueue.Mu.Lock()
 		fifo.susReadyProcessQueue.Dequeue(nextProcess)
 		fifo.susReadyProcessQueue.Mu.Unlock()
 
