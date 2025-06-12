@@ -259,18 +259,19 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(request.PID) + " finalizo IO y pasa a READY o SUSPENDED_READY")
 
-	handler.shortTermSchedulerNews <- dto.SchedulerNew{
+	shortTermNew := dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusBlocked,
 		NewStatus:    enum.ProcessStatusReady,
-		Receiver:     enum.SubModuleShortTermScheduler,
 	}
-
-	handler.middleTermSchedulerNews <- dto.SchedulerNew{
+	middleTermNew := dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusSuspendedBlocked,
-		Receiver:     enum.SubModuleMiddleTermScheduler,
+		NewStatus:    enum.ProcessStatusSuspendedReady,
 	}
+
+	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
+	go func() { handler.middleTermSchedulerNews <- middleTermNew }()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
