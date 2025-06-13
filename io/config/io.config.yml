@@ -1,4 +1,4 @@
-ip_kernel: "192.168.100.9"
+ip_kernel: "127.0.0.1"
 port_kernel: 8001
 port_io: 8003
 ip_io: "127.0.0.1"

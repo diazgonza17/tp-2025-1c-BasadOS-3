@@ -100,13 +100,14 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(
 	strategy.susReadyProcessQueue.Mu.Lock()
 	strategy.susReadyProcessQueue.Enqueue(pcb)
 	strategy.susReadyProcessQueue.Mu.Unlock()
-
 	strategy.susReadyProcessQueue.ItemReleased()
 
-	strategy.longTermSchedulerNews <- dto.SchedulerNew{
+	longTermNew := dto.SchedulerNew{
 		PID:          PID,
 		ActualStatus: pcb.Status,
 		NewStatus:    enum.ProcessStatusReady,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
+
+	go func() { strategy.longTermSchedulerNews <- longTermNew }()
 }

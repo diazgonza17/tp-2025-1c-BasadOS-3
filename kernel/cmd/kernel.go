@@ -48,19 +48,20 @@ func main() {
 	// Init service locator
 	servicelocator.InitServiceLocator()
 
-	// Setup de los canales de comunicacion
-	shortTermSchedulerNews := make(chan dto.SchedulerNew)
-	longtermSchedulerNews := make(chan dto.SchedulerNew)
-	middleTermsSchedulerNews := make(chan dto.SchedulerNew)
+	// Setup de los canales de comunicacion con un buffer de 10 mensajes
+	channelBufferSize := 10
+	shortTermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
+	longtermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
+	middleTermsSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
 
 	// Setup de las colas de procesos
-	newProcessQueue := queue.NewProcessQueue()
-	blockedProcessQueue := queue.NewProcessQueue()
-	readyProcessQueue := queue.NewProcessQueue()
-	susReadyProcessQueue := queue.NewProcessQueue()
-	susBlockedProcessQueue := queue.NewProcessQueue()
-	exitProcessQueue := queue.NewProcessQueue()
-	execProcessQueue := queue.NewProcessQueue()
+	newProcessQueue := queue.NewProcessQueue("QUEUE_NEW")
+	blockedProcessQueue := queue.NewProcessQueue("QUEUE_BLOCKED")
+	readyProcessQueue := queue.NewProcessQueue("QUEUE_READY")
+	susReadyProcessQueue := queue.NewProcessQueue("QUEUE_SUS_READY")
+	susBlockedProcessQueue := queue.NewProcessQueue("QUEUE_SUS_BLOCKED")
+	exitProcessQueue := queue.NewProcessQueue("QUEUE_EXIT")
+	execProcessQueue := queue.NewProcessQueue("QUEUE_EXEC")
 
 	// Setup de los schedulers
 	longTermData := &longtermscheduler.InitialData{
