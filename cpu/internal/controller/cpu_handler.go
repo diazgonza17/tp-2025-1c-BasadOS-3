@@ -79,7 +79,8 @@ func (handler *cpuHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Re
 }
 
 func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Request) {
-	ctx, _ := context.WithTimeout(r.Context(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
 
 	var readRequest contracts.DispatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&readRequest); err != nil {
@@ -90,7 +91,7 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 
 	slog.Info("Received dispatch", slog.Int("PID", readRequest.PID), slog.Int("PC", readRequest.PC))
 
-	handler.dispatchService.Execute(&readRequest)
+	go handler.dispatchService.Execute(&readRequest)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 

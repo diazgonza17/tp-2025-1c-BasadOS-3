@@ -1,6 +1,7 @@
 package servicelocator
 
 import (
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
@@ -51,10 +52,10 @@ type ServiceLocator struct {
 	queuesByIo           map[string]*queue.IoRequestQueue
 }
 
-// ReturnCpuInstance it returns a instance of cpuRepository
+// RetrieveCpuInstance it returns a instance of cpuRepository
 // which is not executing any pid.
 // If there are not one available, it returns null.
-func (sl *ServiceLocator) ReturnCpuInstance(pid int) repository.BaseCpuRepository {
+func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuRepository {
 	if len(sl.cpuRepositories) == 0 {
 		return nil
 	}
@@ -84,6 +85,7 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 		return repo
 	}
 
+	shared.Logger().Error("ServiceLocator: There is no io device registered with name: " + ioName)
 	return nil
 }
 

@@ -4,6 +4,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"log/slog"
 )
 
 type SchedulerShortTermStrategy interface {
@@ -11,26 +12,27 @@ type SchedulerShortTermStrategy interface {
 	PerformIoRequest(ioRequest *dto.IoRequest)
 	UnblockProcess(PID int)
 	SetupStrategy(
-		readyProcessQueue *queue.ProcessQueue,
-		blockedProcessQueue *queue.ProcessQueue,
-		runningProcessQueue *queue.ProcessQueue,
+		readyProcessQueue, blockedProcessQueue, execProcessQueue *queue.ProcessQueue,
 		blockedProcessByIoQueue map[string]*queue.ProcessQueue,
 	)
 }
 
-func NewShortTermScheduler(
-	newsChannel chan dto.SchedulerNew,
-	readyProcessQueue *queue.ProcessQueue,
-	blockedProcessQueue *queue.ProcessQueue,
-	execProcessQueue *queue.ProcessQueue,
-	exitBlockedProcessQueue *queue.ProcessQueue,
-) *ShortTermScheduler {
+type InitialData struct {
+	NewsChannel chan dto.SchedulerNew
+
+	ReadyProcessQueue       *queue.ProcessQueue
+	BlockedProcessQueue     *queue.ProcessQueue
+	ExecProcessQueue        *queue.ProcessQueue
+	ExitBlockedProcessQueue *queue.ProcessQueue
+}
+
+func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 	return &ShortTermScheduler{
-		newsChannel:             newsChannel,
-		readyProcessQueue:       readyProcessQueue,
-		blockedProcessQueue:     blockedProcessQueue,
-		execProcessQueue:        execProcessQueue,
-		exitBlockedProcessQueue: exitBlockedProcessQueue,
+		newsChannel:             data.NewsChannel,
+		readyProcessQueue:       data.ReadyProcessQueue,
+		blockedProcessQueue:     data.BlockedProcessQueue,
+		execProcessQueue:        data.ExecProcessQueue,
+		exitBlockedProcessQueue: data.ExitBlockedProcessQueue,
 	}
 }
 
@@ -56,16 +58,14 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		if schedulerNew.ShutDown {
-			break
-		}
+		slog.Info("ShortTermScheduler --> received message: ", schedulerNew.ToString())
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusReady: // Ready --> Exec
 			if schedulerNew.NewStatus == enum.ProcessStatusExec {
 				shortTermStrategy.PerformExecProcessOperation()
 			}
-		case enum.ProcessStatusBlocked: // Un proceso dejo de estar bloqueado
+		case enum.ProcessStatusBlocked: // Blocked --> Ready
 			if schedulerNew.NewStatus == enum.ProcessStatusReady {
 				shortTermStrategy.UnblockProcess(schedulerNew.PID)
 			}

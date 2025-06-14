@@ -55,25 +55,13 @@ func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
 	fifo.shortTermSchedulerNews = shortTermSchedulerNews
 }
 
-func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
-	nextProcess := fifo.susReadyProcessQueue.Peek()
-	if nextProcess != nil {
-		fifo.susReadyProcessQueue.Dequeue(nextProcess)
-		nextProcess.ChangeStatus(enum.ProcessStatusReady)
-		fifo.susReadyProcessQueue.Enqueue(nextProcess)
+func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
+	fifo.newProcessQueue.WaitForItems()
 
-		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
-		return // TODO: que pasa con el proceso que se quiso dar de alta si habia uno en la cola de suspendido ready? se pierde?
-	}
-
-	nextProcess = fifo.newProcessQueue.Peek()
+	nextProcess := fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
 		slog.Debug("No se encontraron procesos en la cola NEW")
+		fifo.newProcessQueue.Mu.Unlock()
 		return
 	}
 
@@ -92,22 +80,56 @@ func (fifo *FifoLongTermSchedulerStrategy) PerformScheduleOperation() {
 
 	if !memoryAvailability.IsAvailable {
 		slog.Error("PID: ", memoryRequest.PID, " not allowed by memory")
+		fifo.newProcessQueue.Mu.Unlock()
+
 		return
 	}
 
-	if result := fifo.newProcessQueue.Dequeue(nextProcess); result {
+	fifo.newProcessQueue.Dequeue(nextProcess)
+	fifo.newProcessQueue.Mu.Unlock()
+
+	nextProcess.ChangeStatus(enum.ProcessStatusReady)
+	fifo.readyProcessQueue.Mu.Lock()
+	fifo.readyProcessQueue.Enqueue(nextProcess)
+	fifo.readyProcessQueue.Mu.Unlock()
+
+	fifo.shortTermSchedulerNews <- dto.SchedulerNew{
+		PID:          nextProcess.PID,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
+	}
+	fifo.readyProcessQueue.ItemReleased()
+}
+
+func (fifo *FifoLongTermSchedulerStrategy) StartSuspendedReadyProcess() {
+	nextProcess := fifo.susReadyProcessQueue.Peek()
+	if nextProcess != nil {
+		fifo.susReadyProcessQueue.Mu.Lock()
+		fifo.susReadyProcessQueue.Dequeue(nextProcess)
+		fifo.susReadyProcessQueue.Mu.Unlock()
+
 		nextProcess.ChangeStatus(enum.ProcessStatusReady)
+		fifo.readyProcessQueue.Mu.Lock()
 		fifo.readyProcessQueue.Enqueue(nextProcess)
+		fifo.readyProcessQueue.Mu.Unlock()
+
 		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
 			ActualStatus: enum.ProcessStatusReady,
 			NewStatus:    enum.ProcessStatusExec,
 			Receiver:     enum.SubModuleShortTermScheduler,
 		}
+		fifo.readyProcessQueue.ItemReleased()
+		return
 	}
+	fifo.susReadyProcessQueue.Mu.Unlock()
+
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
+	fifo.execProcessQueue.WaitForItems()
+
 	processToTerminate := fifo.execProcessQueue.FindByPID(PID)
 	if processToTerminate == nil {
 		slog.Info("There is not a process with PID: " + strconv.Itoa(PID) + " in EXEC queue")
@@ -120,11 +142,12 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 	}
 	memoryResponse, err := fifo.memoryRepository.InformProcessTermination(ctx, memoryRequest)
 	if err != nil {
-		// TODO: Logear error al informar a la memoria la terminacion del proceso con tal PID
+		shared.Logger().Error("Error informing process termination with memory", "PID: "+strconv.Itoa(memoryRequest.PID), err)
 		return
 	}
 
 	_ = fifo.execProcessQueue.Dequeue(processToTerminate)
+	fifo.execProcessQueue.Mu.Unlock()
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
 
 	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
@@ -141,18 +164,11 @@ func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
 
 	nextProcess := fifo.susReadyProcessQueue.Peek()
 	if nextProcess == nil {
-		// TODO: Loggear no hay procesos en la cola de suspendedReady
 		return
 	}
-
-	fifo.susReadyProcessQueue.Dequeue(nextProcess)
-	nextProcess.ChangeStatus(enum.ProcessStatusReady)
-	fifo.readyProcessQueue.Enqueue(nextProcess)
-
-	fifo.shortTermSchedulerNews <- dto.SchedulerNew{
+	fifo.newsChannel <- dto.SchedulerNew{
 		PID:          nextProcess.PID,
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-		Receiver:     enum.SubModuleShortTermScheduler,
+		ActualStatus: enum.ProcessStatusSuspendedReady,
+		NewStatus:    enum.ProcessStatusReady,
 	}
 }

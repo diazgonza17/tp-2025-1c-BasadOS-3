@@ -8,7 +8,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
-	"time"
 )
 
 func DispatchServiceFactory() *DispatchService {
@@ -45,7 +44,6 @@ func (service *DispatchService) Execute(dispatchRequest *contracts.DispatchReque
 	}
 
 	for _, instruction := range instructions {
-		time.Sleep(3 * time.Second)
 		err = service.executor.ExecuteInstruction(ctx, pid, instruction)
 		if err != nil {
 			shared.Logger().Error("Error executing instruction",

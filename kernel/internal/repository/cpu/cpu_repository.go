@@ -7,6 +7,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"strconv"
+	"time"
 )
 
 func CpuRepositoryFactory(cpuID, ipCpu string, portCpu int) *CpuRepository {
@@ -31,7 +32,10 @@ func (repository *CpuRepository) GetID() string {
 	return repository.id
 }
 
-func (repository *CpuRepository) DispatchProcess(ctx context.Context, request *dto.DispatchProcessRequest) errorhandler.ApiError {
+func (repository *CpuRepository) DispatchProcess(request *dto.DispatchProcessRequest) errorhandler.ApiError {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
 	body, err := json.Marshal(request)
 	if err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize syscall request", className, err)

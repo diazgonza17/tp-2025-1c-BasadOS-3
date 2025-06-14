@@ -1,2 +1,3 @@
 NOOP
+INIT_PROC instructions_example_3 4
 EXIT
