@@ -6,9 +6,10 @@ import (
 	"strconv"
 )
 
+// SchedulerNew struct to manage news between schedulers
+// TODO: Describir campos struct
 type SchedulerNew struct {
 	PID          int
-	ShutDown     bool
 	ActualStatus enum.ProcessStatus
 	NewStatus    enum.ProcessStatus
 	Receiver     enum.SubmoduleName
@@ -17,5 +18,5 @@ type SchedulerNew struct {
 }
 
 func (schNew *SchedulerNew) ToString() string {
-	return fmt.Sprintf("PID: %s; ShutDown: %t; ActualStatus: %s; NewStatus: %s", strconv.Itoa(schNew.PID), schNew.ShutDown, schNew.ActualStatus, schNew.NewStatus)
+	return fmt.Sprintf("PID: %s; ActualStatus: %s; NewStatus: %s ; Producer: %s", strconv.Itoa(schNew.PID), schNew.ActualStatus, schNew.NewStatus, schNew.Producer)
 }
