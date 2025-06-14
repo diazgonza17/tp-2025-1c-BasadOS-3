@@ -22,6 +22,7 @@ type InitialData struct {
 	ShortTermSchedulerNews chan dto.SchedulerNew
 }
 type StrategyInitialData struct {
+	NewsChannel            chan dto.SchedulerNew
 	NewProcessQueue        *queue.ProcessQueue
 	ReadyProcessQueue      *queue.ProcessQueue
 	ShortTermSchedulerNews chan dto.SchedulerNew
