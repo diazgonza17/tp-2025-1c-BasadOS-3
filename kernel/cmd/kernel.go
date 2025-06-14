@@ -94,7 +94,11 @@ func main() {
 	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
 
 	// Inicio de los schedulers
-	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
+	var longTermStrategy enum.SchedulerAlgorithm
+	if err := longTermStrategy.Parse(shared.GetKernelConfig().LongTermSchedulerAlgorithm); err != nil {
+		slog.Error(err.Error())
+	}
+	go ltScheduler.StartScheduler(longTermStrategy)
 	go mdScheduler.StartScheduler()
 	go stScheduler.StartScheduler(enum.FifoAlgorithm)
 

@@ -2,15 +2,12 @@ package longtermscheduler
 
 import (
 	"context"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"log/slog"
-	"strconv"
 )
 
 func FifoLongTermSchedulerStrategyFactory(newsChannel chan dto.SchedulerNew) *FifoLongTermSchedulerStrategy {
@@ -28,31 +25,18 @@ func newFifoLongTermSchedulerStrategy(memoryRepository repository.BaseMemoryRepo
 }
 
 type FifoLongTermSchedulerStrategy struct {
-	newProcessQueue      *queue.ProcessQueue
-	readyProcessQueue    *queue.ProcessQueue
-	execProcessQueue     *queue.ProcessQueue
-	susReadyProcessQueue *queue.ProcessQueue
-	exitProcessQueue     *queue.ProcessQueue
+	newProcessQueue   *queue.ProcessQueue
+	readyProcessQueue *queue.ProcessQueue
 
 	memoryRepository       repository.BaseMemoryRepository
 	newsChannel            chan dto.SchedulerNew
 	shortTermSchedulerNews chan dto.SchedulerNew
 }
 
-func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(
-	newProcessQueue,
-	readyProcessQueue,
-	execProcessQueue,
-	susReadyProcessQueue,
-	exitProcessQueue *queue.ProcessQueue,
-	shortTermSchedulerNews chan dto.SchedulerNew,
-) {
-	fifo.newProcessQueue = newProcessQueue
-	fifo.readyProcessQueue = readyProcessQueue
-	fifo.execProcessQueue = execProcessQueue
-	fifo.susReadyProcessQueue = susReadyProcessQueue
-	fifo.exitProcessQueue = exitProcessQueue
-	fifo.shortTermSchedulerNews = shortTermSchedulerNews
+func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(strategyInitialData *StrategyInitialData) {
+	fifo.newProcessQueue = strategyInitialData.NewProcessQueue
+	fifo.readyProcessQueue = strategyInitialData.ReadyProcessQueue
+	fifo.shortTermSchedulerNews = strategyInitialData.ShortTermSchedulerNews
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
@@ -75,13 +59,13 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 	memoryAvailability, err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest)
 	if err != nil {
 		slog.Error("Error requesting new process availability with memory app", err)
+		fifo.newProcessQueue.Mu.Unlock()
 		return
 	}
 
 	if !memoryAvailability.IsAvailable {
 		slog.Error("PID: ", memoryRequest.PID, " not allowed by memory")
 		fifo.newProcessQueue.Mu.Unlock()
-
 		return
 	}
 
@@ -100,75 +84,4 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 		Receiver:     enum.SubModuleShortTermScheduler,
 	}
 	fifo.readyProcessQueue.ItemReleased()
-}
-
-func (fifo *FifoLongTermSchedulerStrategy) StartSuspendedReadyProcess() {
-	nextProcess := fifo.susReadyProcessQueue.Peek()
-	if nextProcess != nil {
-		fifo.susReadyProcessQueue.Mu.Lock()
-		fifo.susReadyProcessQueue.Dequeue(nextProcess)
-		fifo.susReadyProcessQueue.Mu.Unlock()
-
-		nextProcess.ChangeStatus(enum.ProcessStatusReady)
-		fifo.readyProcessQueue.Mu.Lock()
-		fifo.readyProcessQueue.Enqueue(nextProcess)
-		fifo.readyProcessQueue.Mu.Unlock()
-
-		fifo.shortTermSchedulerNews <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
-		fifo.readyProcessQueue.ItemReleased()
-		return
-	}
-	fifo.susReadyProcessQueue.Mu.Unlock()
-
-}
-
-func (fifo *FifoLongTermSchedulerStrategy) FinalizeProcess(PID int) {
-	fifo.execProcessQueue.WaitForItems()
-
-	processToTerminate := fifo.execProcessQueue.FindByPID(PID)
-	if processToTerminate == nil {
-		slog.Info("There is not a process with PID: " + strconv.Itoa(PID) + " in EXEC queue")
-		return
-	}
-
-	ctx := context.Background()
-	memoryRequest := &dto.MemoryProcessTerminationRequest{
-		PID: processToTerminate.PID,
-	}
-	memoryResponse, err := fifo.memoryRepository.InformProcessTermination(ctx, memoryRequest)
-	if err != nil {
-		shared.Logger().Error("Error informing process termination with memory", "PID: "+strconv.Itoa(memoryRequest.PID), err)
-		return
-	}
-
-	_ = fifo.execProcessQueue.Dequeue(processToTerminate)
-	fifo.execProcessQueue.Mu.Unlock()
-	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
-
-	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
-
-	if !memoryResponse.Success {
-		// TODO: Logear respuesta negativa de la memoria para terminar un proceso
-		fifo.exitProcessQueue.Enqueue(processToTerminate)
-		return
-	}
-
-	slog.Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
-	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
-	processToTerminate.LogMetrics()
-
-	nextProcess := fifo.susReadyProcessQueue.Peek()
-	if nextProcess == nil {
-		return
-	}
-	fifo.newsChannel <- dto.SchedulerNew{
-		PID:          nextProcess.PID,
-		ActualStatus: enum.ProcessStatusSuspendedReady,
-		NewStatus:    enum.ProcessStatusReady,
-	}
 }

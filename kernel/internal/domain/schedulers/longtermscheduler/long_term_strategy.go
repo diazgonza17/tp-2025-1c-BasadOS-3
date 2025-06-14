@@ -1,0 +1,28 @@
+package longtermscheduler
+
+import (
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+)
+
+type SchedulerLongTermStrategy interface {
+	StartNewProcess()
+	SetupStrategy(data *StrategyInitialData)
+}
+type InitialData struct {
+	// Process Queues
+	NewProcessQueue   *queue.ProcessQueue
+	ReadyProcessQueue *queue.ProcessQueue
+	ExecProcessQueue  *queue.ProcessQueue
+	ExitProcessQueue  *queue.ProcessQueue
+	SusReadyQueue     *queue.ProcessQueue
+
+	// Channels News
+	LongTermSchedulerNews  chan dto.SchedulerNew
+	ShortTermSchedulerNews chan dto.SchedulerNew
+}
+type StrategyInitialData struct {
+	NewProcessQueue        *queue.ProcessQueue
+	ReadyProcessQueue      *queue.ProcessQueue
+	ShortTermSchedulerNews chan dto.SchedulerNew
+}

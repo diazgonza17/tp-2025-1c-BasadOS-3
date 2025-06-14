@@ -3,7 +3,6 @@ package queue
 import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"log/slog"
-	"sort"
 	"strconv"
 	"sync"
 )
@@ -98,10 +97,17 @@ func (pq *ProcessQueue) RetrieveByIndex(index int) *entity.PCB {
 	return pq.items[index]
 }
 
-func (pq *ProcessQueue) SortBySize() {
-	pq.Mu.Lock()
-	defer pq.Mu.Unlock()
-	sort.Slice(pq.items, func(i, j int) bool {
-		return pq.items[i].Size < pq.items[j].Size
-	})
+func (pq *ProcessQueue) RetrieveSmallerPCB() *entity.PCB {
+	if len(pq.items) == 0 {
+		return nil
+	}
+
+	smaller := pq.Peek()
+	for i := range pq.items[1:] {
+		if pq.items[i].Size < smaller.Size {
+			smaller = pq.items[i]
+		}
+	}
+
+	return smaller
 }
