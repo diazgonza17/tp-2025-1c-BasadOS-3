@@ -44,14 +44,21 @@ func (service *DispatchService) Execute(dispatchRequest *contracts.DispatchReque
 		return
 	}
 
-	for _, instruction := range instructions {
+	for pc := dispatchRequest.PC; pc < len(instructions); {
 		time.Sleep(3 * time.Second)
+		instruction := instructions[pc]
 		err = service.executor.ExecuteInstruction(ctx, pid, instruction)
 		if err != nil {
 			shared.Logger().Error("Error executing instruction",
 				slog.String("operation", instruction.Operation),
 				slog.Any("error", err))
 			return
+		}
+
+		if updated := service.executor.GetUpdatedPC(); updated != nil {
+			pc = *updated
+		} else {
+			pc++
 		}
 	}
 

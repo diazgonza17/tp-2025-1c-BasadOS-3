@@ -15,6 +15,7 @@ import (
 type InstructionExecutor struct {
 	memoryRepository *repository.MemoryRepository
 	kernelRepository *repository.KernelRepository
+	updatedPC        *int
 }
 
 func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo *repository.KernelRepository) *InstructionExecutor {
@@ -22,6 +23,10 @@ func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo 
 		memoryRepository: memoryRepo,
 		kernelRepository: kernelRepo,
 	}
+}
+
+func (executor *InstructionExecutor) GetUpdatedPC() *int {
+	return executor.updatedPC
 }
 
 func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
@@ -49,9 +54,17 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid
 	}
 }
 
-// TODO implementar GOTO
 func (executor *InstructionExecutor) handleGoto(_ context.Context, instruction dto.InstructionConfig) error {
 	slog.Info("Executing goto", slog.String("operation", instruction.Operation))
+
+	targetStr := instruction.FirstOperand
+	targetPC, err := strconv.Atoi(targetStr)
+	if err != nil {
+		slog.Error("Invalid GOTO target", slog.String("target", targetStr))
+		return fmt.Errorf("invalid GOTO target: %v", err)
+	}
+
+	executor.updatedPC = &targetPC
 	return nil
 }
 
