@@ -15,12 +15,12 @@ import (
 type PCB struct {
 	PID                  int
 	PC                   int
-	ME                   map[enum.ProcessStatus]int
-	MT                   map[enum.ProcessStatus]time.Duration
-	Status               enum.ProcessStatus
-	IoName               string // TODO: Es necesario este campo?
 	Size                 int
 	InstructionsFileName string
+	Status               enum.ProcessStatus
+	ME                   map[enum.ProcessStatus]int
+	MT                   map[enum.ProcessStatus]time.Duration
+	LastExecutionDetails *LastExecutionDetails
 	UpdatedAt            *time.Time
 	CreatedAt            time.Time
 }
@@ -35,12 +35,16 @@ func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
 		enum.ProcessStatusNew: time.Second,
 	}
 	return &PCB{
-		PID:       pid,
-		PC:        pc,
-		ME:        me,
-		MT:        mt,
-		Status:    status,
-		Size:      size,
+		PID:    pid,
+		PC:     pc,
+		ME:     me,
+		MT:     mt,
+		Status: status,
+		Size:   size,
+		LastExecutionDetails: &LastExecutionDetails{
+			LastExecDuration: 0,
+			LastEstDuration:  0,
+		},
 		UpdatedAt: &now,
 		CreatedAt: now,
 	}
@@ -56,16 +60,20 @@ func (p *PCB) ChangeStatus(newStatus enum.ProcessStatus) {
 	if ok {
 		p.ME[newStatus]++
 	} else {
-		// 2. En caso de que no haya pasado por ese estado lo agrega
-		p.ME[newStatus] = 1
+		p.ME[newStatus] = 1 // 2. En caso de que no haya pasado por ese estado lo agrega
 	}
 
 	// Insertar logica para calcular las metricas
-	duration := now.Sub(*p.UpdatedAt).Nanoseconds()
+	dif := now.Sub(*p.UpdatedAt)
+	duration := dif.Nanoseconds()
 	if _, exists := p.MT[newStatus]; exists {
 		p.MT[newStatus] += time.Duration(duration)
 	} else {
 		p.MT[newStatus] = time.Duration(duration)
+	}
+
+	if p.Status == enum.ProcessStatusExec {
+		p.LastExecutionDetails.LastExecDuration = float64(dif.Milliseconds())
 	}
 
 	p.Status = newStatus
