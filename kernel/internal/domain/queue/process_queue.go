@@ -102,12 +102,12 @@ func (pq *ProcessQueue) RetrieveSmallerPCB() *entity.PCB {
 		return nil
 	}
 
-	smaller := pq.Peek()
-	for i := range pq.items[1:] {
-		if pq.items[i].Size < smaller.Size {
-			smaller = pq.items[i]
+	minIdx := 0
+	for i := 1; i < len(pq.items); i++ {
+		if pq.items[i].Size < pq.items[minIdx].Size {
+			minIdx = i
 		}
 	}
 
-	return smaller
+	return pq.items[minIdx]
 }
