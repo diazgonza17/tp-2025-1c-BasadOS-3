@@ -29,3 +29,16 @@ type SpfLongTermSchedulerStrategy struct {
 	newsChannel            chan dto.SchedulerNew
 	shortTermSchedulerNews chan dto.SchedulerNew
 }
+
+func (spf *SpfLongTermSchedulerStrategy) SetupStrategy(
+	newProcessQueue,
+	readyProcessQueue,
+	execProcessQueue,
+	susReadyProcessQueue,
+	exitProcessQueue *queue.ProcessQueue,
+	shortTermSchedulerNews chan dto.SchedulerNew,
+) {
+}
+
+func (spf *SpfLongTermSchedulerStrategy) PerformScheduleOperation() {}
+func (spf *SpfLongTermSchedulerStrategy) FinalizeProcess(_ int)     {}

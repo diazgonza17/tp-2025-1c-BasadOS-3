@@ -8,6 +8,7 @@ type SchedulerAlgorithm struct {
 
 var (
 	FifoAlgorithm               = SchedulerAlgorithm{Value: "FIFO"}
+	SpfAlgorithm                = SchedulerAlgorithm{Value: "SPF"}
 	SjfWithEvictionAlgorithm    = SchedulerAlgorithm{Value: "SJFWithEviction"}
 	SjfWithoutEvictionAlgorithm = SchedulerAlgorithm{Value: "SJFWithoutEviction"}
 )

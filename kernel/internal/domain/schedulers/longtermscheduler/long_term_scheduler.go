@@ -84,6 +84,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 func (scheduler *LongTermScheduler) retrieveSchedulerStrategy(strategyType enum.SchedulerAlgorithm) SchedulerLongTermStrategy {
 	strategyMap := map[enum.SchedulerAlgorithm]SchedulerLongTermStrategy{
 		enum.FifoAlgorithm: FifoLongTermSchedulerStrategyFactory(scheduler.newsChannel),
+		enum.SpfAlgorithm:  SpfLongTermSchedulerFactory(scheduler.newsChannel),
 	}
 
 	if strategy, ok := strategyMap[strategyType]; ok {
