@@ -10,14 +10,13 @@ import (
 	"log/slog"
 )
 
-func SpfLongTermSchedulerFactory(newsChannel chan dto.SchedulerNew) *SpfLongTermSchedulerStrategy {
-	return newSpfLongTermSchedulerStrategy(newsChannel, repo.MemoryRepositoryFactory())
+func SpfLongTermSchedulerFactory() *SpfLongTermSchedulerStrategy {
+	return newSpfLongTermSchedulerStrategy(repo.MemoryRepositoryFactory())
 }
 
-func newSpfLongTermSchedulerStrategy(newsChannel chan dto.SchedulerNew, memoryRepository repository.BaseMemoryRepository) *SpfLongTermSchedulerStrategy {
+func newSpfLongTermSchedulerStrategy(memoryRepository repository.BaseMemoryRepository) *SpfLongTermSchedulerStrategy {
 	return &SpfLongTermSchedulerStrategy{
 		memoryRepository: memoryRepository,
-		newsChannel:      newsChannel,
 	}
 }
 
@@ -30,10 +29,11 @@ type SpfLongTermSchedulerStrategy struct {
 	shortTermSchedulerNews chan dto.SchedulerNew
 }
 
-func (spf *SpfLongTermSchedulerStrategy) SetupStrategy(strategyInitialData *StrategyInitialData) {
-	spf.newProcessQueue = strategyInitialData.NewProcessQueue
-	spf.readyProcessQueue = strategyInitialData.ReadyProcessQueue
-	spf.shortTermSchedulerNews = strategyInitialData.ShortTermSchedulerNews
+func (spf *SpfLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialData) {
+	spf.newsChannel = data.NewsChannel
+	spf.newProcessQueue = data.NewProcessQueue
+	spf.readyProcessQueue = data.ReadyProcessQueue
+	spf.shortTermSchedulerNews = data.ShortTermSchedulerNews
 }
 
 func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {

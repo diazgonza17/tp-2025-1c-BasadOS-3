@@ -10,17 +10,13 @@ import (
 	"log/slog"
 )
 
-func FifoLongTermSchedulerStrategyFactory(newsChannel chan dto.SchedulerNew) *FifoLongTermSchedulerStrategy {
-	return newFifoLongTermSchedulerStrategy(
-		repo.MemoryRepositoryFactory(),
-		newsChannel,
-	)
+func FifoLongTermSchedulerStrategyFactory() *FifoLongTermSchedulerStrategy {
+	return newFifoLongTermSchedulerStrategy(repo.MemoryRepositoryFactory())
 }
 
-func newFifoLongTermSchedulerStrategy(memoryRepository repository.BaseMemoryRepository, newsChannel chan dto.SchedulerNew) *FifoLongTermSchedulerStrategy {
+func newFifoLongTermSchedulerStrategy(memoryRepository repository.BaseMemoryRepository) *FifoLongTermSchedulerStrategy {
 	return &FifoLongTermSchedulerStrategy{
 		memoryRepository: memoryRepository,
-		newsChannel:      newsChannel,
 	}
 }
 
@@ -33,10 +29,11 @@ type FifoLongTermSchedulerStrategy struct {
 	shortTermSchedulerNews chan dto.SchedulerNew
 }
 
-func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(strategyInitialData *StrategyInitialData) {
-	fifo.newProcessQueue = strategyInitialData.NewProcessQueue
-	fifo.readyProcessQueue = strategyInitialData.ReadyProcessQueue
-	fifo.shortTermSchedulerNews = strategyInitialData.ShortTermSchedulerNews
+func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialData) {
+	fifo.newsChannel = data.NewsChannel
+	fifo.newProcessQueue = data.NewProcessQueue
+	fifo.readyProcessQueue = data.ReadyProcessQueue
+	fifo.shortTermSchedulerNews = data.ShortTermSchedulerNews
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
