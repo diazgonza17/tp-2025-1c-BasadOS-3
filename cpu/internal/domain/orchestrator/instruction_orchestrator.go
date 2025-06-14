@@ -1,4 +1,4 @@
-package service
+package orchestrator
 
 import (
 	"context"
@@ -11,43 +11,46 @@ import (
 	"time"
 )
 
-func DispatchServiceFactory() *DispatchService {
+func FactoryOrchestrator() *Orchestrator {
 	memoryRepo := repository.MemoryRepositoryFactory()
 	kernelRepo := repository.KernelRepositoryFactory()
 	fetcherInstruction := fetcher.NewInstructionFetcher(memoryRepo)
 	executorInstruction := executor.NewInstructionExecutor(memoryRepo, kernelRepo)
-	return newDispatchService(fetcherInstruction, executorInstruction)
+	return newOrchestrator(fetcherInstruction, executorInstruction)
 }
 
-func newDispatchService(fetcher *fetcher.InstructionFetcher, executor *executor.InstructionExecutor) *DispatchService {
-	return &DispatchService{
+func newOrchestrator(fetcher *fetcher.InstructionFetcher, executor *executor.InstructionExecutor) *Orchestrator {
+	return &Orchestrator{
 		fetcher:  fetcher,
 		executor: executor,
 	}
 }
 
-type DispatchService struct {
+type Orchestrator struct {
 	fetcher  *fetcher.InstructionFetcher
 	executor *executor.InstructionExecutor
 }
 
-func (service *DispatchService) Execute(dispatchRequest *contracts.DispatchRequest) {
+func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest) {
 	ctx := context.Background()
 
 	pid := dispatchRequest.PID
-	firstInstruction := dispatchRequest.PC
+	pc := dispatchRequest.PC
 	instructionFileName := dispatchRequest.InstructionFileName
 
-	instructions, err := service.fetcher.FetchAllInstructions(ctx, pid, firstInstruction, instructionFileName)
-	if err != nil {
-		slog.Error("Error fetching instructions", slog.Any("error", err))
-		return
-	}
-
-	for pc := dispatchRequest.PC; pc < len(instructions); {
+	for {
 		time.Sleep(3 * time.Second)
-		instruction := instructions[pc]
-		err = service.executor.ExecuteInstruction(ctx, pid, instruction)
+
+		instruction, err := service.fetcher.FetchNextInstruction(ctx, pid, pc, instructionFileName)
+		if err != nil {
+			shared.Logger().Error("Error fetching instruction",
+				slog.Int("pid", pid),
+				slog.Int("pc", pc),
+				slog.Any("error", err))
+			return
+		}
+
+		err = service.executor.ExecuteInstruction(ctx, pid, *instruction)
 		if err != nil {
 			shared.Logger().Error("Error executing instruction",
 				slog.String("operation", instruction.Operation),
@@ -61,5 +64,4 @@ func (service *DispatchService) Execute(dispatchRequest *contracts.DispatchReque
 			pc++
 		}
 	}
-
 }
