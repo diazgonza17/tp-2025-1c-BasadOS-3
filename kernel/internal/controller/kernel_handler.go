@@ -164,12 +164,16 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	handler.newProcessQueue.Enqueue(newProcess)
 	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")
 
-	handler.longTermSchedulerNews <- dto.SchedulerNew{
+	longTermNew := dto.SchedulerNew{
 		PID:          newPID,
 		ActualStatus: enum.ProcessStatusNew,
 		NewStatus:    enum.ProcessStatusReady,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
+
+	go func() {
+		handler.longTermSchedulerNews <- longTermNew
+	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -240,7 +244,7 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		},
 	}
 
-	handler.shortTermSchedulerNews <- shortTermNew
+	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
