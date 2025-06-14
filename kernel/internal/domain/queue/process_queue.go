@@ -8,20 +8,23 @@ import (
 )
 
 type ProcessQueue struct {
+	availableItemsChannel chan struct{}
+	queueName             string
 	items                 []*entity.PCB
 	Mu                    sync.Mutex
-	availableItemsChannel chan struct{}
 }
 
-func NewProcessQueue() *ProcessQueue {
+func NewProcessQueue(queueName string) *ProcessQueue {
 	return &ProcessQueue{
+		availableItemsChannel: make(chan struct{}, 10),
 		items:                 []*entity.PCB{},
-		availableItemsChannel: make(chan struct{}),
+		queueName:             queueName,
 	}
 }
 
 func (pq *ProcessQueue) WaitForItems() {
 	for range pq.availableItemsChannel {
+		slog.Debug("item taken from queue: " + pq.queueName)
 		pq.Mu.Lock()
 		return
 	}
@@ -29,6 +32,7 @@ func (pq *ProcessQueue) WaitForItems() {
 
 func (pq *ProcessQueue) ItemReleased() {
 	go func() {
+		slog.Debug("item released from queue: " + pq.queueName)
 		pq.availableItemsChannel <- struct{}{}
 	}()
 }

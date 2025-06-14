@@ -7,7 +7,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"log/slog"
-	"sync"
 	"time"
 )
 
@@ -52,8 +51,6 @@ func NewLongTermScheduler(data *InitialData) *LongTermScheduler {
 }
 
 type LongTermScheduler struct {
-	wg *sync.WaitGroup
-
 	// Process Queues
 	newProcessQueue   *queue.ProcessQueue
 	readyProcessQueue *queue.ProcessQueue
@@ -83,21 +80,16 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 	for schedulerNew := range scheduler.newsChannel {
 		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew.ToString()))
 
-		if schedulerNew.ShutDown {
-			scheduler.wg.Done()
-			break
-		}
-
 		switch schedulerNew.ActualStatus {
-		case enum.ProcessStatusNew:
+		case enum.ProcessStatusNew: // NEW --> READY
 			if !scheduler.thereIsSuspendedReadyProcess() {
 				longTermSchedulerStrategy.StartNewProcess()
 			} else {
 				longTermSchedulerStrategy.StartSuspendedReadyProcess()
 			}
-		case enum.ProcessStatusSuspendedReady:
+		case enum.ProcessStatusSuspendedReady: // SUS_READY --> READY
 			longTermSchedulerStrategy.StartSuspendedReadyProcess()
-		case enum.ProcessStatusExec:
+		case enum.ProcessStatusExec: // EXEC --> EXIT
 			if schedulerNew.NewStatus == enum.ProcessStatusExit {
 				longTermSchedulerStrategy.FinalizeProcess(schedulerNew.PID)
 			}

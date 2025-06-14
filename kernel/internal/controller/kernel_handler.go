@@ -161,7 +161,11 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 
 	newPID := helpers.GeneratePIDByTimeAndBasePID(request.PID)
 	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
+
+	handler.newProcessQueue.Mu.Lock()
 	handler.newProcessQueue.Enqueue(newProcess)
+	handler.newProcessQueue.Mu.Unlock()
+
 	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")
 
 	longTermNew := dto.SchedulerNew{
@@ -171,9 +175,8 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 
-	go func() {
-		handler.longTermSchedulerNews <- longTermNew
-	}()
+	go func() { handler.longTermSchedulerNews <- longTermNew }()
+	handler.newProcessQueue.ItemReleased()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }

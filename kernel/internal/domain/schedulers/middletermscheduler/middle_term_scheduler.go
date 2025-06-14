@@ -55,16 +55,16 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 
 	for schedulerNew := range scheduler.newsChannel {
 		slog.Info(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew.ToString()))
-		if schedulerNew.ShutDown {
-			scheduler.blockedProcessMonitor.StopMonitor()
-			break
-		}
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:
-			defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID)
+			if schedulerNew.NewStatus == enum.ProcessStatusSuspendedBlocked {
+				defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID)
+			}
 		case enum.ProcessStatusSuspendedBlocked:
-			defaultMiddleTermSchedulerStrategy.ChangeToSuspendReadyProcess(schedulerNew.PID)
+			if schedulerNew.NewStatus == enum.ProcessStatusSuspendedReady {
+				defaultMiddleTermSchedulerStrategy.ChangeToSuspendReadyProcess(schedulerNew.PID)
+			}
 		}
 	}
 }

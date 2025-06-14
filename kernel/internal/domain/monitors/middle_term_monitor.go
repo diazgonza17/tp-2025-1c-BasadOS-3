@@ -41,7 +41,6 @@ func (monitor *MiddleTermMonitor) CheckQueue() {
 			slog.Info(fmt.Sprintf("Process over threshold --> index: %d, pid: %d", i, pcb.PID))
 			monitor.newsChannel <- dto.SchedulerNew{
 				PID:          pcb.PID,
-				ShutDown:     false,
 				ActualStatus: enum.ProcessStatusBlocked,
 				NewStatus:    enum.ProcessStatusSuspendedBlocked,
 				Receiver:     enum.SubModuleMiddleTermScheduler,
