@@ -1,8 +1,6 @@
 package shorttermscheduler
 
 import (
-	"context"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -11,16 +9,12 @@ import (
 	"strconv"
 )
 
-func FifoShortTermStrategyFactory(newsChannel chan dto.SchedulerNew) *FifoShortTermStrategy {
-	return newFifoShortTermStrategy(
-		newsChannel,
-	)
+func FifoShortTermStrategyFactory() *FifoShortTermStrategy {
+	return newFifoShortTermStrategy()
 }
 
-func newFifoShortTermStrategy(newsChannel chan dto.SchedulerNew) *FifoShortTermStrategy {
-	return &FifoShortTermStrategy{
-		newsChannel: newsChannel,
-	}
+func newFifoShortTermStrategy() *FifoShortTermStrategy {
+	return &FifoShortTermStrategy{}
 }
 
 type FifoShortTermStrategy struct {
@@ -33,16 +27,12 @@ type FifoShortTermStrategy struct {
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
 }
 
-func (fifo *FifoShortTermStrategy) SetupStrategy(
-	readyProcessQueue *queue.ProcessQueue,
-	blockedProcessQueue *queue.ProcessQueue,
-	execProcessQueue *queue.ProcessQueue,
-	blockedProcessByIoQueue map[string]*queue.ProcessQueue,
-) {
-	fifo.readyProcessQueue = readyProcessQueue
-	fifo.blockedProcessQueue = blockedProcessQueue
-	fifo.execProcessQueue = execProcessQueue
-	fifo.blockedProcessByIoQueue = blockedProcessByIoQueue
+func (fifo *FifoShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
+	fifo.newsChannel = data.NewsChannel
+	fifo.readyProcessQueue = data.ReadyProcessQueue
+	fifo.blockedProcessQueue = data.BlockedProcessQueue
+	fifo.execProcessQueue = data.ExecProcessQueue
+	fifo.blockedProcessByIoQueue = data.BlockedProcessByIoQueue
 }
 
 // PerformExecProcessOperation It retrieve the next process in ready
@@ -89,62 +79,4 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	fifo.execProcessQueue.Mu.Unlock()
 
 	fifo.execProcessQueue.ItemReleased()
-}
-
-func (fifo *FifoShortTermStrategy) PerformIoRequest(ioRequest *dto.IoRequest) {
-	fifo.execProcessQueue.WaitForItems()
-
-	processToBlock := fifo.execProcessQueue.FindByPID(ioRequest.PID)
-	if processToBlock == nil {
-		fifo.execProcessQueue.Mu.Unlock()
-		return
-	}
-	fifo.execProcessQueue.Dequeue(processToBlock)
-	fifo.execProcessQueue.Mu.Unlock()
-
-	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
-	fifo.blockedProcessQueue.Mu.Lock()
-	fifo.blockedProcessQueue.Enqueue(processToBlock)
-	fifo.blockedProcessQueue.Mu.Unlock()
-	fifo.blockedProcessQueue.ItemReleased()
-
-	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
-	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
-
-	ctx := context.Background()
-	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
-	if ioRepository == nil {
-		return
-	}
-	if err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds); err != nil {
-		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
-	}
-}
-
-func (fifo *FifoShortTermStrategy) UnblockProcess(PID int) {
-	fifo.blockedProcessQueue.WaitForItems()
-
-	processToReady := fifo.blockedProcessQueue.FindByPID(PID)
-	if processToReady == nil {
-		fifo.blockedProcessQueue.Mu.Unlock()
-		return
-	}
-	fifo.blockedProcessQueue.Dequeue(processToReady)
-	fifo.blockedProcessQueue.Mu.Unlock()
-
-	processToReady.ChangeStatus(enum.ProcessStatusReady)
-	fifo.readyProcessQueue.Mu.Lock()
-	fifo.readyProcessQueue.Enqueue(processToReady)
-	fifo.readyProcessQueue.Mu.Unlock()
-
-	shortTermNew := dto.SchedulerNew{
-		PID:          processToReady.PID,
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-		Receiver:     enum.SubModuleShortTermScheduler,
-	}
-	go func() {
-		fifo.newsChannel <- shortTermNew
-	}()
-	fifo.readyProcessQueue.ItemReleased()
 }
