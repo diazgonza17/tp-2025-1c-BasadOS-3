@@ -3,60 +3,42 @@ package longtermscheduler
 import (
 	"context"
 	"fmt"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
+	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"log/slog"
+	"strconv"
 	"time"
 )
 
-type InitialData struct {
-	// Process Queues
-	NewProcessQueue   *queue.ProcessQueue
-	ReadyProcessQueue *queue.ProcessQueue
-	ExecProcessQueue  *queue.ProcessQueue
-	ExitProcessQueue  *queue.ProcessQueue
-	SusReadyQueue     *queue.ProcessQueue
-
-	// Channels News
-	LongTermSchedulerNews  chan dto.SchedulerNew
-	ShortTermSchedulerNews chan dto.SchedulerNew
-}
-
-type SchedulerLongTermStrategy interface {
-	StartNewProcess()
-	StartSuspendedReadyProcess()
-	FinalizeProcess(PID int)
-	SetupStrategy(
-		newProcessQueue,
-		readyProcessQueue,
-		execProcessQueue,
-		susReadyProcessQueue,
-		exitProcessQueue *queue.ProcessQueue,
-		shortTermSchedulerNews chan dto.SchedulerNew,
-	)
-}
-
 func NewLongTermScheduler(data *InitialData) *LongTermScheduler {
 	return &LongTermScheduler{
-		newProcessQueue:   data.NewProcessQueue,
-		readyProcessQueue: data.ReadyProcessQueue,
-		execProcessQueue:  data.ExecProcessQueue,
-		exitProcessQueue:  data.ExitProcessQueue,
-		susReadyQueue:     data.SusReadyQueue,
+		newProcessQueue:      data.NewProcessQueue,
+		readyProcessQueue:    data.ReadyProcessQueue,
+		execProcessQueue:     data.ExecProcessQueue,
+		exitProcessQueue:     data.ExitProcessQueue,
+		susReadyProcessQueue: data.SusReadyQueue,
 
 		newsChannel:            data.LongTermSchedulerNews,
 		shortTermSchedulerNews: data.ShortTermSchedulerNews,
+
+		memoryRepository: repo.MemoryRepositoryFactory(),
 	}
 }
 
 type LongTermScheduler struct {
+	memoryRepository repository.BaseMemoryRepository
+
 	// Process Queues
-	newProcessQueue   *queue.ProcessQueue
-	readyProcessQueue *queue.ProcessQueue
-	execProcessQueue  *queue.ProcessQueue
-	exitProcessQueue  *queue.ProcessQueue
-	susReadyQueue     *queue.ProcessQueue
+	newProcessQueue      *queue.ProcessQueue
+	readyProcessQueue    *queue.ProcessQueue
+	execProcessQueue     *queue.ProcessQueue
+	exitProcessQueue     *queue.ProcessQueue
+	susReadyProcessQueue *queue.ProcessQueue
 
 	// Scheduler channel News
 	newsChannel            chan dto.SchedulerNew
@@ -66,15 +48,13 @@ type LongTermScheduler struct {
 func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
 	// Define la estrategia a utilizar
 	longTermSchedulerStrategy := scheduler.retrieveSchedulerStrategy(strategyType)
-
-	longTermSchedulerStrategy.SetupStrategy(
-		scheduler.newProcessQueue,
-		scheduler.readyProcessQueue,
-		scheduler.execProcessQueue,
-		scheduler.susReadyQueue,
-		scheduler.exitProcessQueue,
-		scheduler.shortTermSchedulerNews,
-	)
+	strategyInitialData := &StrategyInitialData{
+		NewsChannel:            scheduler.newsChannel,
+		NewProcessQueue:        scheduler.newProcessQueue,
+		ReadyProcessQueue:      scheduler.readyProcessQueue,
+		ShortTermSchedulerNews: scheduler.shortTermSchedulerNews,
+	}
+	longTermSchedulerStrategy.SetupStrategy(strategyInitialData)
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
@@ -85,13 +65,13 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 			if !scheduler.thereIsSuspendedReadyProcess() {
 				longTermSchedulerStrategy.StartNewProcess()
 			} else {
-				longTermSchedulerStrategy.StartSuspendedReadyProcess()
+				scheduler.StartSuspendedReadyProcess()
 			}
 		case enum.ProcessStatusSuspendedReady: // SUS_READY --> READY
-			longTermSchedulerStrategy.StartSuspendedReadyProcess()
+			scheduler.StartSuspendedReadyProcess()
 		case enum.ProcessStatusExec: // EXEC --> EXIT
 			if schedulerNew.NewStatus == enum.ProcessStatusExit {
-				longTermSchedulerStrategy.FinalizeProcess(schedulerNew.PID)
+				scheduler.FinalizeProcess(schedulerNew.PID)
 			}
 		}
 	}
@@ -100,7 +80,8 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 
 func (scheduler *LongTermScheduler) retrieveSchedulerStrategy(strategyType enum.SchedulerAlgorithm) SchedulerLongTermStrategy {
 	strategyMap := map[enum.SchedulerAlgorithm]SchedulerLongTermStrategy{
-		enum.FifoAlgorithm: FifoLongTermSchedulerStrategyFactory(scheduler.newsChannel),
+		enum.FifoAlgorithm: FifoLongTermSchedulerStrategyFactory(),
+		enum.SpfAlgorithm:  SpfLongTermSchedulerFactory(),
 	}
 
 	if strategy, ok := strategyMap[strategyType]; ok {
@@ -114,8 +95,8 @@ func (scheduler *LongTermScheduler) thereIsSuspendedReadyProcess() bool {
 
 	resultChannel := make(chan bool, 1)
 	go func() {
-		defer scheduler.susReadyQueue.Mu.Unlock()
-		scheduler.susReadyQueue.WaitForItems()
+		defer scheduler.susReadyProcessQueue.Mu.Unlock()
+		scheduler.susReadyProcessQueue.WaitForItems()
 		resultChannel <- true
 	}()
 
@@ -127,4 +108,74 @@ func (scheduler *LongTermScheduler) thereIsSuspendedReadyProcess() bool {
 		cancel()
 		return true
 	}
+}
+
+func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
+	scheduler.execProcessQueue.WaitForItems()
+
+	processToTerminate := scheduler.execProcessQueue.FindByPID(PID)
+	if processToTerminate == nil {
+		slog.Info("There is not a process with PID: " + strconv.Itoa(PID) + " in EXEC queue")
+		return
+	}
+
+	ctx := context.Background()
+	memoryRequest := &dto.MemoryProcessTerminationRequest{
+		PID: processToTerminate.PID,
+	}
+	memoryResponse, err := scheduler.memoryRepository.InformProcessTermination(ctx, memoryRequest)
+	if err != nil {
+		shared.Logger().Error("Error informing process termination with memory", "PID: "+strconv.Itoa(memoryRequest.PID), err)
+		return
+	}
+
+	scheduler.execProcessQueue.Dequeue(processToTerminate)
+	scheduler.execProcessQueue.Mu.Unlock()
+	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
+
+	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
+
+	if !memoryResponse.Success {
+		shared.Logger().Error("longTermScheduler error", "memory app has return a negative reponse while finishin pid: "+strconv.Itoa(processToTerminate.PID))
+		scheduler.exitProcessQueue.Enqueue(processToTerminate)
+		return
+	}
+
+	slog.Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
+	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
+	processToTerminate.LogMetrics()
+
+	nextProcess := scheduler.susReadyProcessQueue.Peek()
+	if nextProcess == nil {
+		return
+	}
+	scheduler.newsChannel <- dto.SchedulerNew{
+		PID:          nextProcess.PID,
+		ActualStatus: enum.ProcessStatusSuspendedReady,
+		NewStatus:    enum.ProcessStatusReady,
+	}
+}
+
+func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
+	nextProcess := scheduler.susReadyProcessQueue.Peek()
+	if nextProcess != nil {
+		scheduler.susReadyProcessQueue.Mu.Lock()
+		scheduler.susReadyProcessQueue.Dequeue(nextProcess)
+		scheduler.susReadyProcessQueue.Mu.Unlock()
+
+		nextProcess.ChangeStatus(enum.ProcessStatusReady)
+		scheduler.readyProcessQueue.Mu.Lock()
+		scheduler.readyProcessQueue.Enqueue(nextProcess)
+		scheduler.readyProcessQueue.Mu.Unlock()
+
+		scheduler.shortTermSchedulerNews <- dto.SchedulerNew{
+			PID:          nextProcess.PID,
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+			Receiver:     enum.SubModuleShortTermScheduler,
+		}
+		scheduler.readyProcessQueue.ItemReleased()
+		return
+	}
+	scheduler.susReadyProcessQueue.Mu.Unlock()
 }

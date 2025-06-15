@@ -96,3 +96,18 @@ func (pq *ProcessQueue) RetrieveByIndex(index int) *entity.PCB {
 	}
 	return pq.items[index]
 }
+
+func (pq *ProcessQueue) RetrieveSmallerPCB() *entity.PCB {
+	if len(pq.items) == 0 {
+		return nil
+	}
+
+	minIdx := 0
+	for i := 1; i < len(pq.items); i++ {
+		if pq.items[i].Size < pq.items[minIdx].Size {
+			minIdx = i
+		}
+	}
+
+	return pq.items[minIdx]
+}

@@ -8,8 +8,9 @@ type SchedulerAlgorithm struct {
 
 var (
 	FifoAlgorithm               = SchedulerAlgorithm{Value: "FIFO"}
-	SjfWithEvictionAlgorithm    = SchedulerAlgorithm{Value: "SJFWithEviction"}
-	SjfWithoutEvictionAlgorithm = SchedulerAlgorithm{Value: "SJFWithoutEviction"}
+	SpfAlgorithm                = SchedulerAlgorithm{Value: "PMCP"}
+	SjfWithEvictionAlgorithm    = SchedulerAlgorithm{Value: "SJF_DESALOJO"}
+	SjfWithoutEvictionAlgorithm = SchedulerAlgorithm{Value: "SJF_SIN_DESALOJO"}
 )
 
 func (algorithm *SchedulerAlgorithm) String() string {
@@ -29,7 +30,7 @@ func (algorithm *SchedulerAlgorithm) Parse(data string) error {
 
 func (algorithm *SchedulerAlgorithm) IsValid() error {
 	switch *algorithm {
-	case FifoAlgorithm, SjfWithEvictionAlgorithm, SjfWithoutEvictionAlgorithm:
+	case FifoAlgorithm, SpfAlgorithm, SjfWithEvictionAlgorithm, SjfWithoutEvictionAlgorithm:
 		return nil
 	default:
 		return fmt.Errorf("invalid scheduler algorithm: %s", *algorithm)
