@@ -46,19 +46,18 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		fifo.readyProcessQueue.Mu.Unlock()
 		return
 	}
-	fifo.readyProcessQueue.Dequeue(nextProcess)
-	fifo.readyProcessQueue.Mu.Unlock()
 
 	serviceLocator := servicelocator.GetServiceLocator()
 	cpuRepository := serviceLocator.RetrieveCpuInstance(nextProcess.PID)
 	if cpuRepository == nil {
-		slog.Debug("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
+		slog.Info("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
 		fifo.newsChannel <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
 			ActualStatus: nextProcess.Status,
 			NewStatus:    enum.ProcessStatusExec,
 			Receiver:     enum.SubModuleShortTermScheduler,
 		}
+		fifo.readyProcessQueue.Mu.Unlock()
 		return
 	}
 
@@ -67,11 +66,14 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		PC:                   nextProcess.PC,
 		InstructionsFileName: nextProcess.InstructionsFileName,
 	}
-
 	if err := cpuRepository.DispatchProcess(dispatchProcessRequest); err != nil {
 		slog.Error("Error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
+		fifo.readyProcessQueue.Mu.Unlock()
 		return
 	}
+
+	fifo.readyProcessQueue.Dequeue(nextProcess)
+	fifo.readyProcessQueue.Mu.Unlock()
 
 	nextProcess.ChangeStatus(enum.ProcessStatusExec)
 	fifo.execProcessQueue.Mu.Lock()
