@@ -73,6 +73,19 @@ func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuReposit
 	return sl.cpuRepositories[indexToReturn]
 }
 
+func (sl *ServiceLocator) RetrieveUsedCpuByPid(pid int) repository.BaseCpuRepository {
+	var indexToReturn int
+	for i, cpuRepository := range sl.cpuRepositories {
+		pidInExecution, ok := sl.pidByCpuInExecution[cpuRepository.GetID()]
+		if ok && pidInExecution == pid {
+			indexToReturn = i
+			break
+		}
+	}
+
+	return sl.cpuRepositories[indexToReturn]
+}
+
 // ReturnIoInstance it returns a instance of ioRepository
 // which is not being used. If there are not
 // one available, it returns the first one in the slice

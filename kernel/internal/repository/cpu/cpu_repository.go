@@ -46,7 +46,7 @@ func (repository *CpuRepository) DispatchProcess(request *dto.DispatchProcessReq
 	return nil
 }
 
-func (repository *CpuRepository) SentInterrupt(request *dto.InterruptRequest) (*dto.InterruptResponse, errorhandler.ApiError) {
+func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) (*dto.InterruptResponse, errorhandler.ApiError) {
 	ctx, cancel := context.WithTimeout(context.Background(), defaultSecondsTimeout)
 	defer cancel()
 

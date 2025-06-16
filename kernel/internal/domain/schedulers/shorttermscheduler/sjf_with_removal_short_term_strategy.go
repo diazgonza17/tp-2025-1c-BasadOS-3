@@ -1,10 +1,13 @@
 package shorttermscheduler
 
 import (
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"log/slog"
 	"strconv"
 )
@@ -51,10 +54,86 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
 
 	// 1. Tomar el primero de la cola de ready
+	bestEstimationProcess := sjf.readyProcessQueue.Peek()
+	sjf.readyProcessQueue.Mu.Unlock()
+	if bestEstimationProcess == nil {
+		return
+	}
+
 	// 2. Tomar uno de los procesos en ejecucion
+	processInExecution := sjf.execProcessQueue.Peek()
+	if processInExecution == nil {
+		// TODO
+		// 2.5 muevo ese proceso a ejecucion y lo despacho
+		return
+	}
+
 	// 3. Comparar su ultima estimacion
-	// 3.5 En caso que se no se supere la estimacion del proceso en ejecucion --> se sigue
+	if bestEstimationProcess.LastExecutionDetails.LastEstDuration >= processInExecution.LastExecutionDetails.LastEstDuration {
+		return
+	}
+
 	// 4. Se desaloja el proceso en ejecucion --> llamado al repo de cpu
-	// 5. Cuando el cpu conteste exitosamente, despacho el proceso nuevo.
-	// 6. El proceso viejo lo cambio a ready y lo encolo en la ready
+	interruptRequest := &dto.InterruptRequest{
+		PID:              processInExecution.PID,
+		InterruptMessage: "best estimated process has come",
+	}
+
+	serviceLocator := servicelocator.GetServiceLocator()
+	usedCpuInstance := serviceLocator.RetrieveUsedCpuByPid(processInExecution.PID)
+
+	interruptResponse, err := usedCpuInstance.SendInterrupt(interruptRequest)
+	if err != nil {
+		shared.Logger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
+		sjf.readyProcessQueue.Mu.Unlock()
+		sjf.newsChannel <- dto.SchedulerNew{
+			PID:          bestEstimationProcess.PID,
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+			Receiver:     enum.SubModuleShortTermScheduler,
+		}
+		return
+	}
+
+	// 4.5. Actualizo el pc que me informa la cpu
+	processInExecution.PC = interruptResponse.PC
+
+	// 5. El proceso viejo lo cambio a ready y lo encolo en la ready
+	sjf.execProcessQueue.Mu.Lock()
+	sjf.execProcessQueue.Dequeue(processInExecution)
+	sjf.execProcessQueue.Mu.Unlock()
+
+	processInExecution.ChangeStatus(enum.ProcessStatusReady)
+	sjf.readyProcessQueue.Enqueue(processInExecution)
+	sjf.readyProcessQueue.ItemReleased()
+	sjf.readyProcessQueue.Mu.Unlock()
+
+	// 6. Cuando el cpu conteste exitosamente, despacho el proceso nuevo.
+	dispatchRequest := &dto.DispatchProcessRequest{
+		PID:                  bestEstimationProcess.PID,
+		PC:                   bestEstimationProcess.PC,
+		InstructionsFileName: bestEstimationProcess.InstructionsFileName,
+	}
+	err = usedCpuInstance.DispatchProcess(dispatchRequest)
+	if err != nil {
+		shared.Logger().Error(fmt.Sprintf("error dispatching a process with pid %s after remove another from cpu", strconv.Itoa(bestEstimationProcess.PID)))
+		sjf.newsChannel <- dto.SchedulerNew{
+			PID:          bestEstimationProcess.PID,
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+			Receiver:     enum.SubModuleShortTermScheduler,
+		}
+		return
+	}
+
+	sjf.readyProcessQueue.Mu.Lock()
+	sjf.readyProcessQueue.Dequeue(bestEstimationProcess)
+	sjf.readyProcessQueue.Mu.Unlock()
+
+	bestEstimationProcess.ChangeStatus(enum.ProcessStatusExec)
+
+	sjf.execProcessQueue.Mu.Lock()
+	sjf.execProcessQueue.Enqueue(bestEstimationProcess)
+	sjf.execProcessQueue.Mu.Unlock()
+	sjf.execProcessQueue.ItemReleased()
 }

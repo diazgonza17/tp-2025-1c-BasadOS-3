@@ -140,20 +140,51 @@ func main() {
 	fmt.Println("¨\nPress enter to start...")
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 
-	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
+	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusReady, processSize)
 	mainProcess.InstructionsFileName = processInstructionsFile
 
+	mainProcess.LastExecutionDetails.LastEstDuration = 1
+	mainProcess.LastExecutionDetails.LastExecDuration = 100
+
+	mainProcess2 := entity.NewPCB(helpers.GeneratePIDByTime()+1, 0, enum.ProcessStatusReady, processSize)
+	mainProcess.InstructionsFileName = processInstructionsFile
+	mainProcess2.LastExecutionDetails.LastEstDuration = 3
+	mainProcess2.LastExecutionDetails.LastExecDuration = 1000
+
+	mainProcess3 := entity.NewPCB(helpers.GeneratePIDByTime()+2, 0, enum.ProcessStatusReady, processSize)
+	mainProcess3.InstructionsFileName = processInstructionsFile
+	mainProcess3.LastExecutionDetails.LastEstDuration = 0
+	mainProcess3.LastExecutionDetails.LastExecDuration = 10
+
 	newProcessQueue.Mu.Lock()
-	newProcessQueue.Enqueue(mainProcess)
+	readyProcessQueue.Enqueue(mainProcess)
+	readyProcessQueue.Enqueue(mainProcess2)
+	readyProcessQueue.Enqueue(mainProcess3)
 	newProcessQueue.Mu.Unlock()
 
-	longtermSchedulerNews <- dto.SchedulerNew{
+	shortTermSchedulerNews <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
-		ActualStatus: enum.ProcessStatusNew,
-		NewStatus:    enum.ProcessStatusReady,
-		Receiver:     enum.SubModuleLongTermScheduler,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
 	}
-	newProcessQueue.ItemReleased()
+	readyProcessQueue.ItemReleased()
+
+	shortTermSchedulerNews <- dto.SchedulerNew{
+		PID:          mainProcess2.PID,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
+	}
+	readyProcessQueue.ItemReleased()
+
+	shortTermSchedulerNews <- dto.SchedulerNew{
+		PID:          mainProcess3.PID,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
+	}
+	readyProcessQueue.ItemReleased()
 
 	wgApi.Wait()
 
