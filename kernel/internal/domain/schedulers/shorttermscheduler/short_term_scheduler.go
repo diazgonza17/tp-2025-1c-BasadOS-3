@@ -70,6 +70,7 @@ func (scheduler *ShortTermScheduler) retrieveSchedulerStrategy(strategyType enum
 	strategyMap := map[enum.SchedulerAlgorithm]SchedulerShortTermStrategy{
 		enum.FifoAlgorithm:              FifoShortTermStrategyFactory(),
 		enum.SjfWithoutRemovalAlgorithm: SjfWithoutRemovalShortTermStrategyFactory(),
+		enum.SjfWithRemovalAlgorithm:    SjfWithRemovalShortTermStrategyFactory(),
 	}
 
 	if strategy, ok := strategyMap[strategyType]; ok {

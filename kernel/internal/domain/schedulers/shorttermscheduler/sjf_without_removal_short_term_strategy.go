@@ -3,8 +3,8 @@ package shorttermscheduler
 import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"log/slog"
@@ -17,17 +17,18 @@ func SjfWithoutRemovalShortTermStrategyFactory() *SjfWithoutRemovalShortTermStra
 		slog.Error("Invalid alpha value in config: " + shared.GetKernelConfig().Alpha)
 		return nil
 	}
-	return newSjfWithoutRemovalShortTermStrategy(alfa)
+	estimationHelper := helpers.NewEstimationHelper(alfa)
+	return newSjfWithoutRemovalShortTermStrategy(estimationHelper)
 }
 
-func newSjfWithoutRemovalShortTermStrategy(estAlfa float64) *SjfWithoutRemovalShortTermStrategy {
+func newSjfWithoutRemovalShortTermStrategy(estimationHelper *helpers.EstimationHelper) *SjfWithoutRemovalShortTermStrategy {
 	return &SjfWithoutRemovalShortTermStrategy{
-		estimationAlfa: estAlfa,
+		estimationHelper: estimationHelper,
 	}
 }
 
 type SjfWithoutRemovalShortTermStrategy struct {
-	estimationAlfa float64
+	estimationHelper *helpers.EstimationHelper
 
 	newsChannel chan dto.SchedulerNew
 
@@ -46,40 +47,9 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) SetupStrategy(data *StrategyIniti
 	sjf.blockedProcessByIoQueue = data.BlockedProcessByIoQueue
 }
 
-func (sjf *SjfWithoutRemovalShortTermStrategy) buildPcbEstimation(pcb *entity.PCB) float64 {
-
-	lastEstimation := pcb.LastExecutionDetails.LastEstDuration
-	lastExecution := pcb.LastExecutionDetails.LastExecDuration
-
-	actualEstimation := (lastEstimation * (1 - sjf.estimationAlfa)) + (lastExecution * sjf.estimationAlfa)
-	pcb.LastExecutionDetails.LastEstDuration = actualEstimation
-
-	return actualEstimation
-}
-
-func (sjf *SjfWithoutRemovalShortTermStrategy) sortReadyQueue() {
-	n := sjf.readyProcessQueue.Len()
-	for i := 0; i < n-1; i++ {
-		for j := 0; j < n-i-1; j++ {
-			est1 := sjf.buildPcbEstimation(sjf.readyProcessQueue.RetrieveByIndex(j))
-			est2 := sjf.buildPcbEstimation(sjf.readyProcessQueue.RetrieveByIndex(j + 1))
-			if est1 > est2 {
-				majorPcb := sjf.readyProcessQueue.RetrieveByIndex(j)
-				minorPcb := sjf.readyProcessQueue.RetrieveByIndex(j + 1)
-
-				sjf.readyProcessQueue.Dequeue(majorPcb)
-				sjf.readyProcessQueue.Dequeue(minorPcb)
-
-				sjf.readyProcessQueue.InsertByIndex(minorPcb, j)
-				sjf.readyProcessQueue.InsertByIndex(majorPcb, j+1)
-			}
-		}
-	}
-}
-
 func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 	sjf.readyProcessQueue.WaitForItems()
-	sjf.sortReadyQueue()
+	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
 
 	nextProcess := sjf.readyProcessQueue.Peek()
 	if nextProcess == nil {
