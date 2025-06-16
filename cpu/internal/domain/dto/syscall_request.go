@@ -2,6 +2,7 @@ package dto
 
 type SyscallRequest struct {
 	PID     int    `json:"pid"`
+	PC      int    `json:"pc"`
 	Message string `json:"message"`
 	*IoSyscallRequest
 	*InitProcessRequest

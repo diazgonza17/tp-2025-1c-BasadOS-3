@@ -29,7 +29,7 @@ func (executor *InstructionExecutor) GetUpdatedPC() *int {
 	return executor.updatedPC
 }
 
-func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
+func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid, pc int, instruction *dto.InstructionConfig) error {
 	slog.Debug("Executing instruction: ", instruction.Operation)
 	switch strings.ToLower(instruction.Operation) {
 	case "noop":
@@ -41,11 +41,11 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid
 	case "goto":
 		return executor.handleGoto(ctx, instruction)
 	case "exit":
-		return executor.handleExitSyscall(ctx, pid)
+		return executor.handleExitSyscall(ctx, pid, pc)
 	case "io":
-		return executor.handleIoSyscall(ctx, pid, instruction)
+		return executor.handleIoSyscall(ctx, pid, pc, instruction)
 	case "init_proc":
-		return executor.handleInitProcSyscall(ctx, pid, instruction)
+		return executor.handleInitProcSyscall(ctx, pid, pc, instruction)
 	case "dump_memory":
 		return executor.handleDumpMemorySyscall(ctx, pid)
 	default:
@@ -54,7 +54,7 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid
 	}
 }
 
-func (executor *InstructionExecutor) handleGoto(_ context.Context, instruction dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleGoto(_ context.Context, instruction *dto.InstructionConfig) error {
 	slog.Info("Executing goto", slog.String("operation", instruction.Operation))
 
 	targetStr := instruction.FirstOperand
@@ -68,7 +68,7 @@ func (executor *InstructionExecutor) handleGoto(_ context.Context, instruction d
 	return nil
 }
 
-func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction *dto.InstructionConfig) error {
 	address := instruction.FirstOperand
 	req := &contracts.ReadMemoryRequest{
 		Address: address,
@@ -77,7 +77,7 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction
 	return err
 }
 
-func (executor *InstructionExecutor) handleWrite(ctx context.Context, instruction dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleWrite(ctx context.Context, instruction *dto.InstructionConfig) error {
 	address := instruction.FirstOperand
 	value := instruction.SecondOperand
 	req := &contracts.WriteMemoryRequest{
@@ -87,19 +87,21 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, instructio
 	return executor.memoryRepository.WriteMemory(ctx, req)
 }
 
-func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, pid int) error {
+func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, pid, pc int) error {
 	request := &dto.SyscallRequest{
 		PID:     pid,
+		PC:      pc,
 		Message: "EXIT",
 	}
 	return executor.kernelRepository.SendExitSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid, pc int, instruction *dto.InstructionConfig) error {
 	timeInMillis, _ := strconv.ParseInt(instruction.SecondOperand, 10, 64)
 
 	request := &dto.SyscallRequest{
 		PID:     pid,
+		PC:      pc,
 		Message: "IO",
 		IoSyscallRequest: &dto.IoSyscallRequest{
 			IoDeviceName: instruction.FirstOperand,
@@ -109,10 +111,11 @@ func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid in
 	return executor.kernelRepository.SendIoSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, pid int, instruction dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, pid, pc int, instruction *dto.InstructionConfig) error {
 	processSize, _ := strconv.Atoi(instruction.SecondOperand)
 	request := &dto.SyscallRequest{
 		PID:     pid,
+		PC:      pc,
 		Message: "INIT PROC",
 		InitProcessRequest: &dto.InitProcessRequest{
 			FileName: instruction.FirstOperand,

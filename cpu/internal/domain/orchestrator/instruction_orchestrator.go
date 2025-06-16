@@ -50,7 +50,7 @@ func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest)
 			return
 		}
 
-		err = service.executor.ExecuteInstruction(ctx, pid, *instruction)
+		err = service.executor.ExecuteInstruction(ctx, pid, pc, instruction)
 		if err != nil {
 			shared.Logger().Error("Error executing instruction",
 				slog.String("operation", instruction.Operation),
