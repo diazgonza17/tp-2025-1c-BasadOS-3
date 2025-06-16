@@ -95,6 +95,9 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
+	// 4.2 Remplazo el pid que usa el cpu del que fue interrumpido
+	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
+
 	// 4.5. Actualizo el pc que me informa la cpu
 	processInExecution.PC = interruptResponse.PC
 

@@ -33,6 +33,7 @@ type HandlerInitialData struct {
 	ExecProcessQueue        *queue.ProcessQueue
 	BlockedProcessQueue     *queue.ProcessQueue
 	ReadyProcessQueue       *queue.ProcessQueue
+	SusReadyProcessQueue    *queue.ProcessQueue
 	ShortTermSchedulerNews  chan dto.SchedulerNew
 	MiddleTermSchedulerNews chan dto.SchedulerNew
 	LongTermSchedulerNews   chan dto.SchedulerNew
@@ -60,6 +61,7 @@ type KernelHandler struct {
 	execProcessQueue          *queue.ProcessQueue
 	blockedProcessQueue       *queue.ProcessQueue
 	readyProcessQueue         *queue.ProcessQueue
+	susReadyProcessQueue      *queue.ProcessQueue
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
@@ -71,6 +73,7 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.execProcessQueue = data.ExecProcessQueue
 	handler.blockedProcessQueue = data.BlockedProcessQueue
 	handler.readyProcessQueue = data.ReadyProcessQueue
+	handler.susReadyProcessQueue = data.SusReadyProcessQueue
 	handler.shortTermSchedulerNews = data.ShortTermSchedulerNews
 	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
 	handler.longTermSchedulerNews = data.LongTermSchedulerNews
@@ -276,7 +279,16 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		NewStatus:    enum.ProcessStatusSuspendedReady,
 	}
 
+	processInReady := handler.readyProcessQueue.FindByPID(request.PID)
+	if processInReady != nil {
+		processInReady.PC = request.PC
+	}
 	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
+
+	processInSuspendedReady := handler.susReadyProcessQueue.FindByPID(request.PID)
+	if processInSuspendedReady != nil {
+		processInSuspendedReady.PC = request.PC
+	}
 	go func() { handler.middleTermSchedulerNews <- middleTermNew }()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)

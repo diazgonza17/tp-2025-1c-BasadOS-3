@@ -86,6 +86,16 @@ func (sl *ServiceLocator) RetrieveUsedCpuByPid(pid int) repository.BaseCpuReposi
 	return sl.cpuRepositories[indexToReturn]
 }
 
+func (sl *ServiceLocator) ReplaceCpuInstance(interruptedPid, newPid int) {
+	for _, cpuRepository := range sl.cpuRepositories {
+		pidInExecution, ok := sl.pidByCpuInExecution[cpuRepository.GetID()]
+		if ok && pidInExecution == interruptedPid {
+			sl.pidByCpuInExecution[cpuRepository.GetID()] = newPid
+			break
+		}
+	}
+}
+
 // ReturnIoInstance it returns a instance of ioRepository
 // which is not being used. If there are not
 // one available, it returns the first one in the slice
