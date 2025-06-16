@@ -98,9 +98,15 @@ func main() {
 	if err := longTermStrategy.Parse(shared.GetKernelConfig().LongTermSchedulerAlgorithm); err != nil {
 		slog.Error(err.Error())
 	}
+
+	var shortTermStrategy enum.SchedulerAlgorithm
+	if err := shortTermStrategy.Parse(shared.GetKernelConfig().ShortTermSchedulerAlgorithm); err != nil {
+		slog.Error(err.Error())
+	}
+
 	go ltScheduler.StartScheduler(longTermStrategy)
 	go mdScheduler.StartScheduler()
-	go stScheduler.StartScheduler(enum.FifoAlgorithm)
+	go stScheduler.StartScheduler(shortTermStrategy)
 
 	// Setup handler
 	initialHandlerData := &controller.HandlerInitialData{
@@ -144,6 +150,7 @@ func main() {
 	longtermSchedulerNews <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
 		ActualStatus: enum.ProcessStatusNew,
+		NewStatus:    enum.ProcessStatusReady,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 	newProcessQueue.ItemReleased()

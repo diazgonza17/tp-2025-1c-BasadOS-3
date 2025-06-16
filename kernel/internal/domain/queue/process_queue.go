@@ -69,6 +69,16 @@ func (pq *ProcessQueue) Dequeue(pcb *entity.PCB) bool {
 	return false
 }
 
+func (pq *ProcessQueue) InsertByIndex(pcb *entity.PCB, index int) {
+	if index < 0 || index > len(pq.items) {
+		return
+	}
+
+	pq.items = append(pq.items, nil)
+	copy(pq.items[index+1:], pq.items[index:])
+	pq.items[index] = pcb
+}
+
 func (pq *ProcessQueue) Peek() *entity.PCB {
 	if len(pq.items) == 0 {
 		return nil

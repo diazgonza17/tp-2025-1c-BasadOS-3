@@ -1,30 +1,15 @@
 package shorttermscheduler
 
 import (
+	"context"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"log/slog"
+	"strconv"
 )
-
-type SchedulerShortTermStrategy interface {
-	PerformExecProcessOperation()
-	PerformIoRequest(ioRequest *dto.IoRequest)
-	UnblockProcess(PID int)
-	SetupStrategy(
-		readyProcessQueue, blockedProcessQueue, execProcessQueue *queue.ProcessQueue,
-		blockedProcessByIoQueue map[string]*queue.ProcessQueue,
-	)
-}
-
-type InitialData struct {
-	NewsChannel chan dto.SchedulerNew
-
-	ReadyProcessQueue       *queue.ProcessQueue
-	BlockedProcessQueue     *queue.ProcessQueue
-	ExecProcessQueue        *queue.ProcessQueue
-	ExitBlockedProcessQueue *queue.ProcessQueue
-}
 
 func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 	return &ShortTermScheduler{
@@ -49,12 +34,15 @@ type ShortTermScheduler struct {
 
 func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
 	shortTermStrategy := scheduler.retrieveSchedulerStrategy(strategyType)
-	shortTermStrategy.SetupStrategy(
-		scheduler.readyProcessQueue,
-		scheduler.blockedProcessQueue,
-		scheduler.execProcessQueue,
-		scheduler.blockedProcessByIoQueue,
-	)
+	shortTermStrategyData := &StrategyInitialData{
+		NewsChannel:             scheduler.newsChannel,
+		ReadyProcessQueue:       scheduler.readyProcessQueue,
+		BlockedProcessQueue:     scheduler.blockedProcessQueue,
+		ExecProcessQueue:        scheduler.execProcessQueue,
+		BlockedProcessByIoQueue: scheduler.blockedProcessByIoQueue,
+	}
+
+	shortTermStrategy.SetupStrategy(shortTermStrategyData)
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
@@ -67,11 +55,11 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			}
 		case enum.ProcessStatusBlocked: // Blocked --> Ready
 			if schedulerNew.NewStatus == enum.ProcessStatusReady {
-				shortTermStrategy.UnblockProcess(schedulerNew.PID)
+				scheduler.UnblockProcess(schedulerNew.PID)
 			}
 		case enum.ProcessStatusExec:
 			if schedulerNew.IoRequest != nil {
-				shortTermStrategy.PerformIoRequest(schedulerNew.IoRequest)
+				scheduler.PerformIoRequest(schedulerNew.IoRequest)
 			}
 		}
 	}
@@ -80,11 +68,70 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 func (scheduler *ShortTermScheduler) retrieveSchedulerStrategy(strategyType enum.SchedulerAlgorithm) SchedulerShortTermStrategy {
 	strategyMap := map[enum.SchedulerAlgorithm]SchedulerShortTermStrategy{
-		enum.FifoAlgorithm: FifoShortTermStrategyFactory(scheduler.newsChannel),
+		enum.FifoAlgorithm:              FifoShortTermStrategyFactory(),
+		enum.SjfWithoutRemovalAlgorithm: SjfWithoutRemovalShortTermStrategyFactory(),
 	}
 
 	if strategy, ok := strategyMap[strategyType]; ok {
 		return strategy
 	}
 	return nil
+}
+
+func (scheduler *ShortTermScheduler) PerformIoRequest(ioRequest *dto.IoRequest) {
+	scheduler.execProcessQueue.WaitForItems()
+
+	processToBlock := scheduler.execProcessQueue.FindByPID(ioRequest.PID)
+	if processToBlock == nil {
+		scheduler.execProcessQueue.Mu.Unlock()
+		return
+	}
+	scheduler.execProcessQueue.Dequeue(processToBlock)
+	scheduler.execProcessQueue.Mu.Unlock()
+
+	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
+	scheduler.blockedProcessQueue.Mu.Lock()
+	scheduler.blockedProcessQueue.Enqueue(processToBlock)
+	scheduler.blockedProcessQueue.Mu.Unlock()
+	scheduler.blockedProcessQueue.ItemReleased()
+
+	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
+	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
+
+	ctx := context.Background()
+	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
+	if ioRepository == nil {
+		return
+	}
+	if err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds); err != nil {
+		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
+	}
+}
+
+func (scheduler *ShortTermScheduler) UnblockProcess(PID int) {
+	scheduler.blockedProcessQueue.WaitForItems()
+
+	processToReady := scheduler.blockedProcessQueue.FindByPID(PID)
+	if processToReady == nil {
+		scheduler.blockedProcessQueue.Mu.Unlock()
+		return
+	}
+	scheduler.blockedProcessQueue.Dequeue(processToReady)
+	scheduler.blockedProcessQueue.Mu.Unlock()
+
+	processToReady.ChangeStatus(enum.ProcessStatusReady)
+	scheduler.readyProcessQueue.Mu.Lock()
+	scheduler.readyProcessQueue.Enqueue(processToReady)
+	scheduler.readyProcessQueue.Mu.Unlock()
+
+	shortTermNew := dto.SchedulerNew{
+		PID:          processToReady.PID,
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+		Receiver:     enum.SubModuleShortTermScheduler,
+	}
+	go func() {
+		scheduler.newsChannel <- shortTermNew
+	}()
+	scheduler.readyProcessQueue.ItemReleased()
 }
