@@ -84,6 +84,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
 	router.Mux.Post(basePath+"/register/io", handler.registerIoOperation)
 	router.Mux.Post(basePath+"/register/cpu", handler.registerCpuOperation)
+	router.Mux.Post(basePath+"/receive-execution-new", handler.receiveExecutionNewOperation)
 	router.Mux.Post(basePath+"/io/finish", handler.informIoFinalizationOperation)
 	router.Mux.Post(basePath+"/syscall/init-proc", handler.initProcSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
@@ -146,6 +147,28 @@ func (handler *KernelHandler) registerCpuOperation(w http.ResponseWriter, r *htt
 	}
 
 	handler.registerDependencyService.RegisterCpu(request.Name, request.Ip, request.Port)
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *KernelHandler) receiveExecutionNewOperation(w http.ResponseWriter, r *http.Request) {
+	var request dto.ProcessExecutionNew
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	go func() {
+		handler.execProcessQueue.Mu.Lock()
+		if process := handler.execProcessQueue.FindByPID(request.PID); process != nil {
+			process.PC = request.PC
+		}
+		handler.execProcessQueue.Mu.Unlock()
+	}()
+
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
