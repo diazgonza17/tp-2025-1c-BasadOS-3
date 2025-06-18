@@ -3,12 +3,13 @@ package service
 import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/manager"
 	"time"
 )
 
 type UserMemoryService struct {
-	memory         *domain.Memory
+	memory         *entity.RealMemory
 	pageTableByPID map[int]*domain.PageTable
 	opManager      *manager.OperationManager
 	delayMs        int

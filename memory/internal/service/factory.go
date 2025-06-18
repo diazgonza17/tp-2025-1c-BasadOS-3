@@ -1,17 +1,18 @@
 package service
 
 import (
-	"github.com/sisoputnfrba/tp-golang/memory/config"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/manager"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/swap"
 )
 
-func UserMemoryServiceFactory(cfg config.Config) *UserMemoryService {
-	mem := domain.NewMemory(config.MemorySize, config.PageSize)
+func UserMemoryServiceFactory(cfg dto.MemoryConfig) *UserMemoryService {
+	mem := entity.NewMemory(cfg.MemorySize, cfg.PageSize)
 	op := manager.NewOperationManager()
 
-	swapMgr, err := swap.NewSwapManager(config.SwapfilePath, config.PageSize, config.SwapDelay)
+	swapMgr, err := swap.NewSwapManager(cfg.SwapfilePath, cfg.PageSize, cfg.SwapDelay)
 	if err != nil {
 		panic("No se pudo iniciar SwapManager")
 	}
@@ -23,8 +24,8 @@ func UserMemoryServiceFactory(cfg config.Config) *UserMemoryService {
 		allocatedFramesByPID: make(map[int][]int),
 		opManager:            op,
 		swap:                 swapMgr,
-		delayMs:              config.MemoryDelay,
-		levels:               config.NumberOfLevels,
-		entriesPerLevel:      config.EntriesPerPage,
+		delayMs:              cfg.MemoryDelay,
+		levels:               cfg.NumberOfLevels,
+		entriesPerLevel:      cfg.EntriesPerPage,
 	}
 }

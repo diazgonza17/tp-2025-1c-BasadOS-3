@@ -1,11 +1,11 @@
-package domain
+package entity
 
 import (
 	"errors"
 	"sync"
 )
 
-type Memory struct {
+type RealMemory struct {
 	data        []byte
 	pageSize    int
 	totalFrames int
@@ -13,9 +13,9 @@ type Memory struct {
 	mutex       sync.Mutex
 }
 
-func NewMemory(memorySize int, pageSize int) *Memory {
+func NewMemory(memorySize int, pageSize int) *RealMemory {
 	totalFrames := memorySize / pageSize
-	return &Memory{
+	return &RealMemory{
 		data:        make([]byte, memorySize),
 		pageSize:    pageSize,
 		totalFrames: totalFrames,
@@ -23,7 +23,7 @@ func NewMemory(memorySize int, pageSize int) *Memory {
 	}
 }
 
-func (m *Memory) AllocateFrames(count int) ([]int, error) {
+func (m *RealMemory) AllocateFrames(count int) ([]int, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
@@ -46,7 +46,7 @@ func (m *Memory) AllocateFrames(count int) ([]int, error) {
 	return allocated, nil
 }
 
-func (m *Memory) FreeFrames(frames []int) {
+func (m *RealMemory) FreeFrames(frames []int) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 	for _, f := range frames {
@@ -54,7 +54,7 @@ func (m *Memory) FreeFrames(frames []int) {
 	}
 }
 
-func (m *Memory) Write(frame int, offset int, value byte) error {
+func (m *RealMemory) Write(frame int, offset int, value byte) error {
 	if offset >= m.pageSize || frame >= m.totalFrames {
 		return errors.New("out of bounds")
 	}
@@ -62,14 +62,14 @@ func (m *Memory) Write(frame int, offset int, value byte) error {
 	return nil
 }
 
-func (m *Memory) Read(frame int, offset int) (byte, error) {
+func (m *RealMemory) Read(frame int, offset int) (byte, error) {
 	if offset >= m.pageSize || frame >= m.totalFrames {
 		return 0, errors.New("out of bounds")
 	}
 	return m.data[frame*m.pageSize+offset], nil
 }
 
-func (m *Memory) WritePage(frame int, page []byte) error {
+func (m *RealMemory) WritePage(frame int, page []byte) error {
 	if len(page) != m.pageSize {
 		return errors.New("invalid page size")
 	}
@@ -77,7 +77,7 @@ func (m *Memory) WritePage(frame int, page []byte) error {
 	return nil
 }
 
-func (m *Memory) ReadPage(frame int) []byte {
+func (m *RealMemory) ReadPage(frame int) []byte {
 	start := frame * m.pageSize
 	end := start + m.pageSize
 	return m.data[start:end]
