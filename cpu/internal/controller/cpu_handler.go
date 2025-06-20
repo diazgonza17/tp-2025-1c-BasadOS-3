@@ -6,7 +6,8 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/service"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/orchestrator"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"log/slog"
 	"net/http"
 	"time"
@@ -18,20 +19,20 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 )
 
-func CpuHandlerFactory() baserest.Handler {
+func CpuHandlerFactory(interruptQueue *queue.InterruptQueue) baserest.Handler {
 	return newCpuHandler(
-		service.DispatchServiceFactory(),
+		orchestrator.FactoryOrchestrator(interruptQueue),
 	)
 }
 
-func newCpuHandler(dispatchService *service.DispatchService) *cpuHandler {
+func newCpuHandler(orchestrator *orchestrator.Orchestrator) *cpuHandler {
 	return &cpuHandler{
-		dispatchService: dispatchService,
+		orchestrator: orchestrator,
 	}
 }
 
 type cpuHandler struct {
-	dispatchService *service.DispatchService
+	orchestrator *orchestrator.Orchestrator
 }
 
 func (handler *cpuHandler) RegisterRoutes(router *router.Router) {
@@ -91,7 +92,7 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 
 	slog.Info("Received dispatch", slog.Int("PID", readRequest.PID), slog.Int("PC", readRequest.PC))
 
-	go handler.dispatchService.Execute(&readRequest)
+	go handler.orchestrator.Execute(&readRequest)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
