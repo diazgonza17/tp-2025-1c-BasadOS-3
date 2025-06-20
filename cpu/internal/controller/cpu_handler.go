@@ -97,5 +97,5 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 }
 
 func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, _ *http.Request) {
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent) // TODO: Falta agregar a la queue la interrupcion recibida
 }
