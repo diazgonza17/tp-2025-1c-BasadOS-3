@@ -10,7 +10,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
-	"time"
 )
 
 func FactoryOrchestrator(interruptQueue *queue.InterruptQueue) *Orchestrator {
@@ -35,7 +34,7 @@ type Orchestrator struct {
 	interruptQueue      *queue.InterruptQueue
 }
 
-func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest) {
+func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest) {
 	ctx := context.Background()
 
 	pid := dispatchRequest.PID
@@ -43,9 +42,7 @@ func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest)
 	instructionFileName := dispatchRequest.InstructionFileName
 
 	for {
-		time.Sleep(3 * time.Second)
-
-		instruction, err := service.fetcher.FetchNextInstruction(ctx, pid, pc, instructionFileName)
+		instruction, err := orchestrator.fetcher.FetchNextInstruction(ctx, pid, pc, instructionFileName)
 		if err != nil {
 			shared.Logger().Error("Error fetching instruction",
 				slog.Int("pid", pid),
@@ -54,7 +51,7 @@ func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest)
 			return
 		}
 
-		err = service.instructionExecutor.ExecuteInstruction(ctx, pid, pc, instruction)
+		err = orchestrator.instructionExecutor.ExecuteInstruction(ctx, pid, pc, instruction)
 		if err != nil {
 			shared.Logger().Error("Error executing instruction",
 				slog.String("operation", instruction.Operation),
@@ -62,18 +59,18 @@ func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest)
 			return
 		}
 
-		if updated := service.instructionExecutor.GetUpdatedPC(); updated != nil {
+		if updated := orchestrator.instructionExecutor.GetUpdatedPC(); updated != nil {
 			pc = *updated
 		} else {
 			pc++
 		}
 
-		if interrupt := service.interruptQueue.Peek(); interrupt != nil {
+		if interrupt := orchestrator.interruptQueue.Peek(); interrupt != nil {
 			shared.Logger().Info(
 				fmt.Sprintf("## Llega interrupción al puerto Interrupt - Motivo: %s", interrupt.Reason),
 			)
 
-			if err := service.instructionExecutor.ConfirmInterrupt(ctx, pid, pc, interrupt.Reason); err != nil {
+			if err := orchestrator.instructionExecutor.ConfirmInterrupt(ctx, pid, pc, interrupt.Reason); err != nil {
 				shared.Logger().Error("Error confirming interrupt", slog.Any("error", err))
 			}
 
