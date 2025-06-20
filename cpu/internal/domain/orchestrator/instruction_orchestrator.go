@@ -54,7 +54,7 @@ func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest)
 			return
 		}
 
-		err = service.executor.ExecuteInstruction(ctx, pid, pc, instruction)
+		err = service.instructionExecutor.ExecuteInstruction(ctx, pid, pc, instruction)
 		if err != nil {
 			shared.Logger().Error("Error executing instruction",
 				slog.String("operation", instruction.Operation),
@@ -62,7 +62,7 @@ func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest)
 			return
 		}
 
-		if updated := service.executor.GetUpdatedPC(); updated != nil {
+		if updated := service.instructionExecutor.GetUpdatedPC(); updated != nil {
 			pc = *updated
 		} else {
 			pc++

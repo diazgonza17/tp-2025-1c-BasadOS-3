@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
 	"strconv"
 	"strings"
-
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
+	"time"
 )
 
 type InstructionExecutor struct {
