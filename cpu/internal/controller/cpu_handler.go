@@ -92,7 +92,7 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 
 	slog.Info("Received dispatch", slog.Int("PID", readRequest.PID), slog.Int("PC", readRequest.PC))
 
-	handler.orchestrator.Execute(&readRequest)
+	go handler.orchestrator.Execute(&readRequest)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 

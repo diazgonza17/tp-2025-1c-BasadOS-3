@@ -12,6 +12,7 @@ var (
 	SubModuleLongTermScheduler   = SubmoduleName{"LongTermScheduler"}
 	SubModuleMiddleTermScheduler = SubmoduleName{"MiddleTermScheduler"}
 	SubModuleShortTermScheduler  = SubmoduleName{"ShortTermScheduler"}
+	SubModuleMiddleTermMonitor   = SubmoduleName{"MiddleTermMonitor"}
 )
 
 func (sm *SubmoduleName) String() string {
