@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
 	"time"
 
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain"
@@ -10,7 +11,7 @@ import (
 )
 
 type UserMemoryService struct {
-	memory               *domain.RealMemory
+	memory               *entity.RealMemory
 	pageTableByPID       map[int]*domain.PageTable
 	instructionsByPID    map[int][]domain.Instruction
 	allocatedFramesByPID map[int][]int

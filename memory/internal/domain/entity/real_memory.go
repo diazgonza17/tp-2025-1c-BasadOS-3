@@ -83,6 +83,6 @@ func (m *RealMemory) ReadPage(frame int) []byte {
 	return m.data[start:end]
 }
 
-func (m *Memory) PageSize() int {
+func (m *RealMemory) PageSize() int {
 	return m.pageSize
 }
