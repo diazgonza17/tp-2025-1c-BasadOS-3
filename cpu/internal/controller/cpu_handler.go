@@ -7,6 +7,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/orchestrator"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"log/slog"
 	"net/http"
 	"time"
@@ -18,9 +19,9 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 )
 
-func CpuHandlerFactory() baserest.Handler {
+func CpuHandlerFactory(interruptQueue *queue.InterruptQueue) baserest.Handler {
 	return newCpuHandler(
-		orchestrator.FactoryOrchestrator(),
+		orchestrator.FactoryOrchestrator(interruptQueue),
 	)
 }
 

@@ -2,33 +2,37 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/executor"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
 	"time"
 )
 
-func FactoryOrchestrator() *Orchestrator {
+func FactoryOrchestrator(interruptQueue *queue.InterruptQueue) *Orchestrator {
 	memoryRepo := repository.MemoryRepositoryFactory()
 	kernelRepo := repository.KernelRepositoryFactory()
 	fetcherInstruction := fetcher.NewInstructionFetcher(memoryRepo)
 	executorInstruction := executor.NewInstructionExecutor(memoryRepo, kernelRepo)
-	return newOrchestrator(fetcherInstruction, executorInstruction)
+	return newOrchestrator(fetcherInstruction, executorInstruction, interruptQueue)
 }
 
-func newOrchestrator(fetcher *fetcher.InstructionFetcher, executor *executor.InstructionExecutor) *Orchestrator {
+func newOrchestrator(fetcher *fetcher.InstructionFetcher, executor *executor.InstructionExecutor, interruptQueue *queue.InterruptQueue) *Orchestrator {
 	return &Orchestrator{
-		fetcher:  fetcher,
-		executor: executor,
+		fetcher:             fetcher,
+		instructionExecutor: executor,
+		interruptQueue:      interruptQueue,
 	}
 }
 
 type Orchestrator struct {
-	fetcher  *fetcher.InstructionFetcher
-	executor *executor.InstructionExecutor
+	fetcher             *fetcher.InstructionFetcher
+	instructionExecutor *executor.InstructionExecutor
+	interruptQueue      *queue.InterruptQueue
 }
 
 func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest) {
@@ -62,6 +66,18 @@ func (service *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest)
 			pc = *updated
 		} else {
 			pc++
+		}
+
+		if interrupt := service.interruptQueue.Peek(); interrupt != nil {
+			shared.Logger().Info(
+				fmt.Sprintf("## Llega interrupción al puerto Interrupt - Motivo: %s", interrupt.Reason),
+			)
+
+			if err := service.instructionExecutor.ConfirmInterrupt(ctx, pid, pc, interrupt.Reason); err != nil {
+				shared.Logger().Error("Error confirming interrupt", slog.Any("error", err))
+			}
+
+			return
 		}
 	}
 }
