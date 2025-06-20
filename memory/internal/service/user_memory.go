@@ -2,17 +2,23 @@ package service
 
 import (
 	"fmt"
-	"github.com/sisoputnfrba/tp-golang/memory/internal/domain"
-	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
-	"github.com/sisoputnfrba/tp-golang/memory/internal/manager"
 	"time"
+
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/manager"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/swap"
 )
 
 type UserMemoryService struct {
-	memory         *entity.RealMemory
-	pageTableByPID map[int]*domain.PageTable
-	opManager      *manager.OperationManager
-	delayMs        int
+	memory               *domain.RealMemory
+	pageTableByPID       map[int]*domain.PageTable
+	instructionsByPID    map[int][]domain.Instruction
+	allocatedFramesByPID map[int][]int
+	opManager            *manager.OperationManager
+	swap                 *swap.SwapManager
+	delayMs              int
+	levels               int
+	entriesPerLevel      int
 }
 
 func (s *UserMemoryService) WriteByte(pid int, virtualAddr int, value byte) error {
