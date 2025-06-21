@@ -14,10 +14,6 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 )
 
-type MemoryInstructionsResponse struct {
-	RawInstructions []string `json:"instructions"`
-}
-
 func MemoryRepositoryFactory() *MemoryRepository {
 	memoryDomain := "http://" + shared.GetCpuConfig().IpMemory + ":" + strconv.Itoa(shared.GetCpuConfig().PortMemory) + "/memory"
 	client := gohttpclient.New(memoryDomain)
@@ -63,7 +59,7 @@ func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid 
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
 
-	var rawInstructions MemoryInstructionsResponse
+	var rawInstructions dto.MemoryInstructionsResponse
 	if err = json.Unmarshal(response.Body(), &rawInstructions); err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize rawInstructions", memoryRepositoryClass, err)
 	}
@@ -91,18 +87,20 @@ func (repository *MemoryRepository) GetInstructionByPC(ctx context.Context, pid,
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, "pid/instruction-line", gohttpclient.WithBody(body))
+	response, err := repository.httpClient.Post(ctx, "/pid/instruction-line", gohttpclient.WithBody(body))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
 
-	var rawInstruction string
+	var rawInstruction dto.MemoryRawInstructionResponse
 	if err = json.Unmarshal(response.Body(), &rawInstruction); err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize instruction", memoryRepositoryClass, err)
 	}
 
 	var instruction dto.InstructionConfig
-	repository.mapInstruction(rawInstruction, &instruction)
+	instruction.PID = pid
+
+	repository.mapInstruction(rawInstruction.RawInstruction, &instruction)
 
 	return &instruction, nil
 }

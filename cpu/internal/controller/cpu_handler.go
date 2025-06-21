@@ -1,38 +1,37 @@
 package controller
 
 import (
-	"context"
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/orchestrator"
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
-	"log/slog"
-	"net/http"
-	"time"
-
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/entity"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/orchestrator"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
+	"log/slog"
+	"net/http"
 )
 
 func CpuHandlerFactory(interruptQueue *queue.InterruptQueue) baserest.Handler {
-	return newCpuHandler(
-		orchestrator.FactoryOrchestrator(interruptQueue),
-	)
+	orchestratorEntity := orchestrator.FactoryOrchestrator(interruptQueue)
+	return newCpuHandler(orchestratorEntity, interruptQueue)
 }
 
-func newCpuHandler(orchestrator *orchestrator.Orchestrator) *cpuHandler {
+func newCpuHandler(orchestrator *orchestrator.Orchestrator, interruptorQueue *queue.InterruptQueue) *cpuHandler {
 	return &cpuHandler{
-		orchestrator: orchestrator,
+		orchestrator:   orchestrator,
+		interruptQueue: interruptorQueue,
 	}
 }
 
 type cpuHandler struct {
-	orchestrator *orchestrator.Orchestrator
+	orchestrator   *orchestrator.Orchestrator
+	interruptQueue *queue.InterruptQueue
 }
 
 func (handler *cpuHandler) RegisterRoutes(router *router.Router) {
@@ -80,8 +79,7 @@ func (handler *cpuHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Re
 }
 
 func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
+	ctx := r.Context()
 
 	var readRequest contracts.DispatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&readRequest); err != nil {
@@ -96,6 +94,22 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, _ *http.Request) {
+func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var interruptRequest contracts.InterruptRequest
+	if err := json.NewDecoder(r.Body).Decode(&interruptRequest); err != nil {
+		apiErr := errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err)
+		_ = encoder.EncodeJSON(w, apiErr, apiErr.Status())
+		return
+	}
+
+	interrupt := entity.Interruption{
+		PID:    interruptRequest.PID,
+		Reason: interruptRequest.Reason,
+	}
+	go handler.interruptQueue.Enqueue(&interrupt)
+
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+
 }

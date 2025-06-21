@@ -1,18 +1,18 @@
 package contracts
 
+import "github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
+
 type DispatchRequest struct {
-	PID                 int    `json:"pid"`
-	PC                  int    `json:"pc"`
+	*dto.ExecutionBasicData
 	InstructionFileName string `json:"instructions_file_name"`
 }
 
 type DispatchResponse struct {
-	PID    int    `json:"pid"`
-	PC     int    `json:"pc"`
+	*dto.ExecutionBasicData
 	Reason string `json:"reason"`
 }
 
 type InterruptRequest struct {
-	PID int `json:"pid"`
-	PC  int `json:"pc"`
+	*dto.ExecutionBasicData
+	Reason string `json:"reason"`
 }

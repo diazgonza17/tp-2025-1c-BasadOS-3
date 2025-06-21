@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/executor"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
@@ -37,21 +38,23 @@ type Orchestrator struct {
 func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchRequest) {
 	ctx := context.Background()
 
-	pid := dispatchRequest.PID
-	pc := dispatchRequest.PC
+	basicExecData := &dto.ExecutionBasicData{
+		PID: dispatchRequest.PID,
+		PC:  dispatchRequest.PC,
+	}
 	instructionFileName := dispatchRequest.InstructionFileName
 
 	for {
-		instruction, err := orchestrator.fetcher.FetchNextInstruction(ctx, pid, pc, instructionFileName)
+		instruction, err := orchestrator.fetcher.FetchNextInstruction(ctx, basicExecData, instructionFileName)
 		if err != nil {
 			shared.Logger().Error("Error fetching instruction",
-				slog.Int("pid", pid),
-				slog.Int("pc", pc),
+				slog.Int("PID", basicExecData.PID),
+				slog.Int("PC", basicExecData.PC),
 				slog.Any("error", err))
 			return
 		}
 
-		err = orchestrator.instructionExecutor.ExecuteInstruction(ctx, pid, pc, instruction)
+		err = orchestrator.instructionExecutor.ExecuteInstruction(ctx, basicExecData, instruction)
 		if err != nil {
 			shared.Logger().Error("Error executing instruction",
 				slog.String("operation", instruction.Operation),
@@ -59,18 +62,16 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 			return
 		}
 
-		if updated := orchestrator.instructionExecutor.GetUpdatedPC(); updated != nil {
-			pc = *updated
-		} else {
-			pc++
+		if basicExecData.PC == -1 {
+			break
 		}
 
 		if interrupt := orchestrator.interruptQueue.Peek(); interrupt != nil {
 			shared.Logger().Info(
-				fmt.Sprintf("## Llega interrupción al puerto Interrupt - Motivo: %s", interrupt.Reason),
+				fmt.Sprintf("## Interruption received by orchestrator. Reason: %s", interrupt.Reason),
 			)
 
-			if err := orchestrator.instructionExecutor.ConfirmInterrupt(ctx, pid, pc, interrupt.Reason); err != nil {
+			if err = orchestrator.instructionExecutor.ConfirmInterrupt(ctx, basicExecData, interrupt.Reason); err != nil {
 				shared.Logger().Error("Error confirming interrupt", slog.Any("error", err))
 			}
 

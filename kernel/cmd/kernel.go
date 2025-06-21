@@ -115,6 +115,7 @@ func main() {
 		ExecProcessQueue:        execProcessQueue,
 		BlockedProcessQueue:     blockedProcessQueue,
 		ReadyProcessQueue:       readyProcessQueue,
+		SusReadyProcessQueue:    susReadyProcessQueue,
 		ShortTermSchedulerNews:  shortTermSchedulerNews,
 		MiddleTermSchedulerNews: middleTermsSchedulerNews,
 		LongTermSchedulerNews:   longtermSchedulerNews,
@@ -151,7 +152,7 @@ func main() {
 		PID:          mainProcess.PID,
 		ActualStatus: enum.ProcessStatusNew,
 		NewStatus:    enum.ProcessStatusReady,
-		Receiver:     enum.SubModuleLongTermScheduler,
+		Receiver:     enum.SubModuleShortTermScheduler,
 	}
 	newProcessQueue.ItemReleased()
 

@@ -7,11 +7,16 @@ import (
 
 type InterruptQueue struct {
 	items []*entity.Interruption
-	mu    sync.Mutex
+	mu    *sync.Mutex
 }
 
 func NewInterruptQueue() *InterruptQueue {
-	return &InterruptQueue{}
+	items := make([]*entity.Interruption, 0)
+	mu := &sync.Mutex{}
+	return &InterruptQueue{
+		items: items,
+		mu:    mu,
+	}
 }
 
 func (q *InterruptQueue) Enqueue(item *entity.Interruption) {

@@ -33,6 +33,7 @@ type HandlerInitialData struct {
 	ExecProcessQueue        *queue.ProcessQueue
 	BlockedProcessQueue     *queue.ProcessQueue
 	ReadyProcessQueue       *queue.ProcessQueue
+	SusReadyProcessQueue    *queue.ProcessQueue
 	ShortTermSchedulerNews  chan dto.SchedulerNew
 	MiddleTermSchedulerNews chan dto.SchedulerNew
 	LongTermSchedulerNews   chan dto.SchedulerNew
@@ -60,6 +61,7 @@ type KernelHandler struct {
 	execProcessQueue          *queue.ProcessQueue
 	blockedProcessQueue       *queue.ProcessQueue
 	readyProcessQueue         *queue.ProcessQueue
+	susReadyProcessQueue      *queue.ProcessQueue
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
@@ -71,6 +73,7 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.execProcessQueue = data.ExecProcessQueue
 	handler.blockedProcessQueue = data.BlockedProcessQueue
 	handler.readyProcessQueue = data.ReadyProcessQueue
+	handler.susReadyProcessQueue = data.SusReadyProcessQueue
 	handler.shortTermSchedulerNews = data.ShortTermSchedulerNews
 	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
 	handler.longTermSchedulerNews = data.LongTermSchedulerNews
@@ -81,6 +84,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
 	router.Mux.Post(basePath+"/register/io", handler.registerIoOperation)
 	router.Mux.Post(basePath+"/register/cpu", handler.registerCpuOperation)
+	router.Mux.Post(basePath+"/receive-execution-new", handler.receiveInterruptionConfirmation)
 	router.Mux.Post(basePath+"/io/finish", handler.informIoFinalizationOperation)
 	router.Mux.Post(basePath+"/syscall/init-proc", handler.initProcSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
@@ -146,6 +150,28 @@ func (handler *KernelHandler) registerCpuOperation(w http.ResponseWriter, r *htt
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
+func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWriter, r *http.Request) {
+	var request dto.ProcessExecutionNew
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	go func() {
+		handler.execProcessQueue.Mu.Lock()
+		if process := handler.execProcessQueue.FindByPID(request.PID); process != nil {
+			process.PC = request.PC
+		}
+		handler.execProcessQueue.Mu.Unlock()
+	}()
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
 func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r *http.Request) {
 	var request syscallsContracts.InitProcSyscallRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -201,6 +227,11 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 
+	processInExec := handler.execProcessQueue.FindByPID(request.PID)
+	if processInExec != nil {
+		processInExec.PC = request.PC
+	}
+
 	go func() {
 		handler.longTermSchedulerNews <- longTermSchedulerNew
 	}()
@@ -247,6 +278,11 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		},
 	}
 
+	processInExec := handler.execProcessQueue.FindByPID(request.PID)
+	if processInExec != nil {
+		processInExec.PC = request.PC
+	}
+
 	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -276,7 +312,16 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 		NewStatus:    enum.ProcessStatusSuspendedReady,
 	}
 
+	processInReady := handler.readyProcessQueue.FindByPID(request.PID)
+	if processInReady != nil {
+		processInReady.PC = request.PC
+	}
 	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
+
+	processInSuspendedReady := handler.susReadyProcessQueue.FindByPID(request.PID)
+	if processInSuspendedReady != nil {
+		processInSuspendedReady.PC = request.PC
+	}
 	go func() { handler.middleTermSchedulerNews <- middleTermNew }()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)

@@ -7,7 +7,6 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"strconv"
-	"time"
 )
 
 func CpuRepositoryFactory(cpuID, ipCpu string, portCpu int) *CpuRepository {
@@ -33,20 +32,37 @@ func (repository *CpuRepository) GetID() string {
 }
 
 func (repository *CpuRepository) DispatchProcess(request *dto.DispatchProcessRequest) errorhandler.ApiError {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), defaultSecondsTimeout)
 	defer cancel()
 
 	body, err := json.Marshal(request)
 	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize syscall request", className, err)
+		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, cpuRepositorySerializePayloadError, className, err)
 	}
 
-	if _, err = repository.httpClient.Post(ctx, "/dispatch", gohttpclient.WithBody(body)); err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send process to cpu", className, err)
+	if _, err = repository.httpClient.Post(ctx, cpuDispatchUrl, gohttpclient.WithBody(body)); err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, dispatchProcessErrorDetail, className, err)
 	}
 	return nil
 }
 
-func (repository *CpuRepository) SentInterrupt(_ context.Context, _ *dto.InterruptRequest) errorhandler.ApiError {
-	return nil
+func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) (*dto.InterruptResponse, errorhandler.ApiError) {
+	ctx, cancel := context.WithTimeout(context.Background(), defaultSecondsTimeout)
+	defer cancel()
+
+	body, bodyErr := json.Marshal(request)
+	if bodyErr != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, cpuRepositorySerializePayloadError, className, bodyErr)
+	}
+
+	response, err := repository.httpClient.Post(ctx, cpuInterruptUrl, gohttpclient.WithBody(body))
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, dispatchProcessErrorDetail, className, err)
+	}
+
+	var responseEntity dto.InterruptResponse
+	if err = json.Unmarshal(response.Body(), &responseEntity); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, cpuRepositoryDesSerializeResponseError, className, err)
+	}
+	return &responseEntity, nil
 }
