@@ -1,2 +1,4 @@
 NOOP
-INIT_PROC instructions_example_2 10
+NOOP
+NOOP
+NOOP
