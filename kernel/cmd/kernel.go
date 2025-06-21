@@ -50,6 +50,7 @@ func main() {
 
 	// Setup de los canales de comunicacion con un buffer de 10 mensajes
 	channelBufferSize := 10
+	interruptConfirmationChannel := make(chan int, channelBufferSize)
 	shortTermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
 	longtermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
 	middleTermsSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
@@ -85,11 +86,12 @@ func main() {
 	mdScheduler := middletermscheduler.NewMiddleTermScheduler(middleTermData)
 
 	shortTermData := &shorttermscheduler.InitialData{
-		NewsChannel:             shortTermSchedulerNews,
-		ReadyProcessQueue:       readyProcessQueue,
-		BlockedProcessQueue:     blockedProcessQueue,
-		ExecProcessQueue:        execProcessQueue,
-		ExitBlockedProcessQueue: exitProcessQueue,
+		NewsChannel:               shortTermSchedulerNews,
+		ReadyProcessQueue:         readyProcessQueue,
+		BlockedProcessQueue:       blockedProcessQueue,
+		ExecProcessQueue:          execProcessQueue,
+		ExitBlockedProcessQueue:   exitProcessQueue,
+		InterruptConfirmationChan: interruptConfirmationChannel,
 	}
 	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
 
@@ -110,15 +112,16 @@ func main() {
 
 	// Setup handler
 	initialHandlerData := &controller.HandlerInitialData{
-		NewProcessQueue:         newProcessQueue,
-		ExitProcessQueue:        exitProcessQueue,
-		ExecProcessQueue:        execProcessQueue,
-		BlockedProcessQueue:     blockedProcessQueue,
-		ReadyProcessQueue:       readyProcessQueue,
-		SusReadyProcessQueue:    susReadyProcessQueue,
-		ShortTermSchedulerNews:  shortTermSchedulerNews,
-		MiddleTermSchedulerNews: middleTermsSchedulerNews,
-		LongTermSchedulerNews:   longtermSchedulerNews,
+		NewProcessQueue:           newProcessQueue,
+		ExitProcessQueue:          exitProcessQueue,
+		ExecProcessQueue:          execProcessQueue,
+		BlockedProcessQueue:       blockedProcessQueue,
+		ReadyProcessQueue:         readyProcessQueue,
+		SusReadyProcessQueue:      susReadyProcessQueue,
+		ShortTermSchedulerNews:    shortTermSchedulerNews,
+		MiddleTermSchedulerNews:   middleTermsSchedulerNews,
+		LongTermSchedulerNews:     longtermSchedulerNews,
+		InterruptConfirmationChan: interruptConfirmationChannel,
 	}
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
 	kernelHandler := controller.KernelHandlerFactory()
@@ -159,6 +162,7 @@ func main() {
 	wgApi.Wait()
 
 	closeAllChannels(
+		interruptConfirmationChannel,
 		longtermSchedulerNews,
 		middleTermsSchedulerNews,
 		shortTermSchedulerNews,
@@ -180,9 +184,11 @@ func runWebApp(r *router.Router) error {
 }
 
 func closeAllChannels(
+	interruptConfirmation chan int,
 	longtermSchedulerNews, middleTermsSchedulerNews, shortTermSchedulerNews chan dto.SchedulerNew,
 	queues ...*queue.ProcessQueue,
 ) {
+	close(interruptConfirmation)
 	close(longtermSchedulerNews)
 	close(middleTermsSchedulerNews)
 	close(shortTermSchedulerNews)

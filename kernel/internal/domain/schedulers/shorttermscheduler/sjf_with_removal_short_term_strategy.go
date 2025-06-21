@@ -32,7 +32,8 @@ func newSjfWithRemovalShortTermStrategy(estimationHelper *helpers.EstimationHelp
 type SjfWithRemovalShortTermStrategy struct {
 	estimationHelper *helpers.EstimationHelper
 
-	newsChannel chan dto.SchedulerNew
+	newsChannel                  chan dto.SchedulerNew
+	interruptConfirmationChannel chan int
 
 	readyProcessQueue   *queue.ProcessQueue
 	blockedProcessQueue *queue.ProcessQueue
@@ -47,6 +48,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialD
 	sjf.blockedProcessQueue = data.BlockedProcessQueue
 	sjf.execProcessQueue = data.ExecProcessQueue
 	sjf.blockedProcessByIoQueue = data.BlockedProcessByIoQueue
+	sjf.interruptConfirmationChannel = data.InterruptConfirmationChan
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
@@ -95,6 +97,9 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
+	// 4.1 Espera la confirmacion de cpu de que desalojo correctamente
+	sjf.WaitForInterruptConfirmation()
+
 	// 4.2 Remplazo el pid que usa el cpu del que fue interrumpido
 	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
 
@@ -139,4 +144,12 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	sjf.execProcessQueue.Enqueue(bestEstimationProcess)
 	sjf.execProcessQueue.Mu.Unlock()
 	sjf.execProcessQueue.ItemReleased()
+}
+
+func (sjf *SjfWithRemovalShortTermStrategy) WaitForInterruptConfirmation() {
+	select {
+	case pidConfirmation := <-sjf.interruptConfirmationChannel:
+		shared.Logger().Info(fmt.Sprintf("Confirmacion de PID %d interruptido recibida", pidConfirmation))
+		return
+	}
 }

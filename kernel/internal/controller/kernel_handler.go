@@ -28,15 +28,16 @@ type BaseRegisterDependencyService interface {
 }
 
 type HandlerInitialData struct {
-	NewProcessQueue         *queue.ProcessQueue
-	ExitProcessQueue        *queue.ProcessQueue
-	ExecProcessQueue        *queue.ProcessQueue
-	BlockedProcessQueue     *queue.ProcessQueue
-	ReadyProcessQueue       *queue.ProcessQueue
-	SusReadyProcessQueue    *queue.ProcessQueue
-	ShortTermSchedulerNews  chan dto.SchedulerNew
-	MiddleTermSchedulerNews chan dto.SchedulerNew
-	LongTermSchedulerNews   chan dto.SchedulerNew
+	NewProcessQueue           *queue.ProcessQueue
+	ExitProcessQueue          *queue.ProcessQueue
+	ExecProcessQueue          *queue.ProcessQueue
+	BlockedProcessQueue       *queue.ProcessQueue
+	ReadyProcessQueue         *queue.ProcessQueue
+	SusReadyProcessQueue      *queue.ProcessQueue
+	ShortTermSchedulerNews    chan dto.SchedulerNew
+	MiddleTermSchedulerNews   chan dto.SchedulerNew
+	LongTermSchedulerNews     chan dto.SchedulerNew
+	InterruptConfirmationChan chan int
 }
 
 func KernelHandlerFactory() *KernelHandler {
@@ -65,6 +66,7 @@ type KernelHandler struct {
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
+	InterruptConfirmationChan chan int
 }
 
 func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
@@ -77,6 +79,7 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.shortTermSchedulerNews = data.ShortTermSchedulerNews
 	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
 	handler.longTermSchedulerNews = data.LongTermSchedulerNews
+	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -167,6 +170,8 @@ func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWri
 			process.PC = request.PC
 		}
 		handler.execProcessQueue.Mu.Unlock()
+
+		handler.InterruptConfirmationChan <- request.PID
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
