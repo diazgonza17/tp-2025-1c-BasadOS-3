@@ -84,7 +84,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
 	router.Mux.Post(basePath+"/register/io", handler.registerIoOperation)
 	router.Mux.Post(basePath+"/register/cpu", handler.registerCpuOperation)
-	router.Mux.Post(basePath+"/receive-execution-new", handler.receiveExecutionNewOperation)
+	router.Mux.Post(basePath+"/receive-execution-new", handler.receiveInterruptionConfirmation)
 	router.Mux.Post(basePath+"/io/finish", handler.informIoFinalizationOperation)
 	router.Mux.Post(basePath+"/syscall/init-proc", handler.initProcSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
@@ -150,7 +150,7 @@ func (handler *KernelHandler) registerCpuOperation(w http.ResponseWriter, r *htt
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-func (handler *KernelHandler) receiveExecutionNewOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWriter, r *http.Request) {
 	var request dto.ProcessExecutionNew
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		_ = encoder.EncodeJSON(
@@ -227,6 +227,11 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 
+	processInExec := handler.execProcessQueue.FindByPID(request.PID)
+	if processInExec != nil {
+		processInExec.PC = request.PC
+	}
+
 	go func() {
 		handler.longTermSchedulerNews <- longTermSchedulerNew
 	}()
@@ -271,6 +276,11 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 			DeviceName:         request.DeviceName,
 			TimeInMilliseconds: request.TimeInMilliseconds,
 		},
+	}
+
+	processInExec := handler.execProcessQueue.FindByPID(request.PID)
+	if processInExec != nil {
+		processInExec.PC = request.PC
 	}
 
 	go func() { handler.shortTermSchedulerNews <- shortTermNew }()

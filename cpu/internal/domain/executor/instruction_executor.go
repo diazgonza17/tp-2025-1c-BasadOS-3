@@ -124,7 +124,7 @@ func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, exec
 
 	request := &dto.SyscallRequest{
 		PID:     execData.PID,
-		PC:      execData.PC,
+		PC:      execData.PC + 1,
 		Message: "EXIT",
 	}
 	execData.PC = -1
@@ -146,13 +146,14 @@ func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, execDa
 
 	request := &dto.SyscallRequest{
 		PID:     execData.PID,
-		PC:      execData.PC,
+		PC:      execData.PC + 1,
 		Message: "IO",
 		IoSyscallRequest: &dto.IoSyscallRequest{
 			IoDeviceName: instruction.FirstOperand,
 			TimeInMillis: timeInMillis,
 		},
 	}
+	execData.PC = -1
 	return executor.kernelRepository.SendIoSyscall(ctx, request)
 }
 
@@ -171,13 +172,14 @@ func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, 
 
 	request := &dto.SyscallRequest{
 		PID:     execData.PID,
-		PC:      execData.PC,
+		PC:      execData.PC + 1,
 		Message: "INIT PROC",
 		InitProcessRequest: &dto.InitProcessRequest{
 			FileName: instruction.FirstOperand,
 			Size:     processSize,
 		},
 	}
+	execData.PC = -1
 	return executor.kernelRepository.SendInitProcSyscall(ctx, request)
 }
 
@@ -185,9 +187,10 @@ func (executor *InstructionExecutor) handleDumpMemorySyscall(ctx context.Context
 	slog.Info("DUMP_MEMORY syscall", slog.Int("pid", execData.PID))
 
 	request := &dto.SyscallRequest{
-		PID:     execData.PID,
+		PID:     execData.PID + 1,
 		Message: "DUMP MEMORY",
 	}
+	execData.PC = -1
 	return executor.kernelRepository.SendDumpMemorySyscall(ctx, request)
 }
 
@@ -200,7 +203,7 @@ func (executor *InstructionExecutor) handleNoop() error {
 func (executor *InstructionExecutor) ConfirmInterrupt(ctx context.Context, execData *dto.ExecutionBasicData, reason string) error {
 	request := &dto.InterruptConfirmationRequest{
 		PID:    execData.PID,
-		PC:     execData.PC,
+		PC:     execData.PC + 1,
 		Reason: reason,
 	}
 

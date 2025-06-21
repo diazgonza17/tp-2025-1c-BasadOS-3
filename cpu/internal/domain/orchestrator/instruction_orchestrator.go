@@ -63,7 +63,7 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 		}
 
 		if basicExecData.PC == -1 {
-			return
+			break
 		}
 
 		if interrupt := orchestrator.interruptQueue.Peek(); interrupt != nil {

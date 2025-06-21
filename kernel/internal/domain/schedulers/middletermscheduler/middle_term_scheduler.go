@@ -58,11 +58,11 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:
-			if schedulerNew.NewStatus == enum.ProcessStatusSuspendedBlocked {
+			if schedulerNew.NewStatus == enum.ProcessStatusSuspendedBlocked { // Blocked --> SUS_BLOCKED
 				defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID)
 			}
 		case enum.ProcessStatusSuspendedBlocked:
-			if schedulerNew.NewStatus == enum.ProcessStatusSuspendedReady {
+			if schedulerNew.NewStatus == enum.ProcessStatusSuspendedReady { // SUS_BLOCKED --> SUS_READY
 				defaultMiddleTermSchedulerStrategy.ChangeToSuspendReadyProcess(schedulerNew.PID)
 			}
 		}

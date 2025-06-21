@@ -1,23 +1,20 @@
 package controller
 
 import (
-	"context"
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
+	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/orchestrator"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
 	"net/http"
-	"time"
-
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
-	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 )
 
 func CpuHandlerFactory(interruptQueue *queue.InterruptQueue) baserest.Handler {
@@ -82,8 +79,7 @@ func (handler *cpuHandler) pingMemoryOperation(w http.ResponseWriter, r *http.Re
 }
 
 func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
+	ctx := r.Context()
 
 	var readRequest contracts.DispatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&readRequest); err != nil {
