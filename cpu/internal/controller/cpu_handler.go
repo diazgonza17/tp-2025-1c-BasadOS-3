@@ -6,6 +6,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/orchestrator"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"log/slog"
@@ -32,7 +33,8 @@ func newCpuHandler(orchestrator *orchestrator.Orchestrator) *cpuHandler {
 }
 
 type cpuHandler struct {
-	orchestrator *orchestrator.Orchestrator
+	orchestrator   *orchestrator.Orchestrator
+	interruptQueue *queue.InterruptQueue
 }
 
 func (handler *cpuHandler) RegisterRoutes(router *router.Router) {
@@ -96,6 +98,19 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, _ *http.Request) {
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent) // TODO: Falta agregar a la queue la interrupcion recibida
+func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var interrupt entity.Interruption
+
+	if err := json.NewDecoder(r.Body).Decode(&interrupt); err != nil {
+		apiErr := errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err)
+		_ = encoder.EncodeJSON(w, apiErr, apiErr.Status())
+		return
+	}
+
+	handler.interruptQueue.Enqueue(&interrupt)
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+
 }
