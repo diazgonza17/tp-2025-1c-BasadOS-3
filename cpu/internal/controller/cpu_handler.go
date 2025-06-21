@@ -21,14 +21,14 @@ import (
 )
 
 func CpuHandlerFactory(interruptQueue *queue.InterruptQueue) baserest.Handler {
-	return newCpuHandler(
-		orchestrator.FactoryOrchestrator(interruptQueue),
-	)
+	orchestratorEntity := orchestrator.FactoryOrchestrator(interruptQueue)
+	return newCpuHandler(orchestratorEntity, interruptQueue)
 }
 
-func newCpuHandler(orchestrator *orchestrator.Orchestrator) *cpuHandler {
+func newCpuHandler(orchestrator *orchestrator.Orchestrator, interruptorQueue *queue.InterruptQueue) *cpuHandler {
 	return &cpuHandler{
-		orchestrator: orchestrator,
+		orchestrator:   orchestrator,
+		interruptQueue: interruptorQueue,
 	}
 }
 
@@ -101,15 +101,18 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	var interrupt entity.Interruption
-
-	if err := json.NewDecoder(r.Body).Decode(&interrupt); err != nil {
+	var interruptRequest contracts.InterruptRequest
+	if err := json.NewDecoder(r.Body).Decode(&interruptRequest); err != nil {
 		apiErr := errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err)
 		_ = encoder.EncodeJSON(w, apiErr, apiErr.Status())
 		return
 	}
 
-	handler.interruptQueue.Enqueue(&interrupt)
+	interrupt := entity.Interruption{
+		PID:    interruptRequest.PID,
+		Reason: interruptRequest.Reason,
+	}
+	go handler.interruptQueue.Enqueue(&interrupt)
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 

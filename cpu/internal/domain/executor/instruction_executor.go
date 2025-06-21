@@ -15,7 +15,7 @@ import (
 type InstructionExecutor struct {
 	memoryRepository *repository.MemoryRepository
 	kernelRepository *repository.KernelRepository
-	updatedPC        *int
+	updatedPC        int
 }
 
 func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo *repository.KernelRepository) *InstructionExecutor {
@@ -25,45 +25,57 @@ func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo 
 	}
 }
 
-func (executor *InstructionExecutor) GetUpdatedPC() *int {
+func (executor *InstructionExecutor) GetUpdatedPC() int {
 	return executor.updatedPC
 }
 
-func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, pid, pc int, instruction *dto.InstructionConfig) error {
-	slog.Debug("Executing instruction", slog.String("operation", instruction.Operation), slog.Int("pid", pid), slog.Int("pc", pc))
+func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
+	var instructionErr error
+	var gotoHasBeenHandled bool
+	defer func() {
+		if !gotoHasBeenHandled && execData.PC != -1 {
+			execData.PC++
+		}
+	}()
+
+	slog.Debug("Executing instruction", slog.String("operation", instruction.Operation), slog.Int("pid", execData.PID), slog.Int("pc", execData.PC))
 
 	switch strings.ToLower(instruction.Operation) {
 	case "noop":
-		return executor.handleNoop(ctx)
-
+		instructionErr = executor.handleNoop()
+		break
 	case "read":
-		return executor.handleRead(ctx, instruction, pid)
-
+		instructionErr = executor.handleRead(ctx, execData, instruction)
+		break
 	case "write":
-		return executor.handleWrite(ctx, instruction, pid)
-
+		instructionErr = executor.handleWrite(ctx, execData, instruction)
+		break
 	case "goto":
-		return executor.handleGoto(ctx, instruction)
-
+		instructionErr = executor.handleGoto(execData, instruction)
+		gotoHasBeenHandled = true
+		break
 	case "exit":
-		return executor.handleExitSyscall(ctx, pid, pc)
-
+		instructionErr = executor.handleExitSyscall(ctx, execData)
+		break
 	case "io":
-		return executor.handleIoSyscall(ctx, pid, pc, instruction)
-
+		instructionErr = executor.handleIoSyscall(ctx, execData, instruction)
+		break
 	case "init_proc":
-		return executor.handleInitProcSyscall(ctx, pid, pc, instruction)
-
+		instructionErr = executor.handleInitProcSyscall(ctx, execData, instruction)
+		break
 	case "dump_memory":
-		return executor.handleDumpMemorySyscall(ctx, pid)
-
+		instructionErr = executor.handleDumpMemorySyscall(ctx, execData)
+		break
 	default:
-		slog.Error("Unknown instruction", slog.String("operation", instruction.Operation))
-		return fmt.Errorf("unknown instruction: %s", instruction.Operation)
+		instructionErr = fmt.Errorf("unknown instruction: %s", instruction.Operation)
+		slog.Error(instructionErr.Error())
+		break
 	}
+
+	return instructionErr
 }
 
-func (executor *InstructionExecutor) handleGoto(_ context.Context, instruction *dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleGoto(execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
 	if instruction.FirstOperand == "" {
 		return fmt.Errorf("missing target for GOTO")
 	}
@@ -75,16 +87,16 @@ func (executor *InstructionExecutor) handleGoto(_ context.Context, instruction *
 	}
 
 	slog.Info("Executing GOTO", slog.Int("new_pc", targetPC))
-	executor.updatedPC = &targetPC
+	execData.PC = targetPC
 	return nil
 }
 
-func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction *dto.InstructionConfig, pid int) error {
+func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
 	if instruction.FirstOperand == "" {
 		return fmt.Errorf("missing address for READ")
 	}
 
-	slog.Info("READ request", slog.Int("pid", pid), slog.String("address", instruction.FirstOperand))
+	slog.Info("READ request", slog.Int("pid", execData.PID), slog.String("address", instruction.FirstOperand))
 
 	req := &contracts.ReadMemoryRequest{
 		Address: instruction.FirstOperand,
@@ -93,12 +105,12 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, instruction
 	return err
 }
 
-func (executor *InstructionExecutor) handleWrite(ctx context.Context, instruction *dto.InstructionConfig, pid int) error {
+func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
 	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
 		return fmt.Errorf("missing address or value for WRITE")
 	}
 
-	slog.Info("WRITE request", slog.Int("pid", pid), slog.String("address", instruction.FirstOperand), slog.String("value", instruction.SecondOperand))
+	slog.Info("WRITE request", slog.Int("pid", execData.PID), slog.String("address", instruction.FirstOperand), slog.String("value", instruction.SecondOperand))
 
 	req := &contracts.WriteMemoryRequest{
 		Address: instruction.FirstOperand,
@@ -107,18 +119,19 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, instructio
 	return executor.memoryRepository.WriteMemory(ctx, req)
 }
 
-func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, pid int, pc int) error {
-	slog.Info("EXIT syscall", slog.Int("pid", pid), slog.Int("pc", pc))
+func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, execData *dto.ExecutionBasicData) error {
+	slog.Info("EXIT syscall", slog.Int("pid", execData.PID), slog.Int("pc", execData.PC))
 
 	request := &dto.SyscallRequest{
-		PID:     pid,
-		PC:      pc,
+		PID:     execData.PID,
+		PC:      execData.PC,
 		Message: "EXIT",
 	}
+	execData.PC = -1
 	return executor.kernelRepository.SendExitSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid int, pc int, instruction *dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
 	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
 		return fmt.Errorf("missing device name or duration for IO")
 	}
@@ -129,11 +142,11 @@ func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid in
 		return fmt.Errorf("invalid IO time: %v", err)
 	}
 
-	slog.Info("IO syscall", slog.Int("pid", pid), slog.String("device", instruction.FirstOperand), slog.Int64("duration", timeInMillis))
+	slog.Info("IO syscall", slog.Int("pid", execData.PID), slog.String("device", instruction.FirstOperand), slog.Int64("duration", timeInMillis))
 
 	request := &dto.SyscallRequest{
-		PID:     pid,
-		PC:      pc,
+		PID:     execData.PID,
+		PC:      execData.PC,
 		Message: "IO",
 		IoSyscallRequest: &dto.IoSyscallRequest{
 			IoDeviceName: instruction.FirstOperand,
@@ -143,7 +156,7 @@ func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, pid in
 	return executor.kernelRepository.SendIoSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, pid int, pc int, instruction *dto.InstructionConfig) error {
+func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
 	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
 		return fmt.Errorf("missing filename or size for INIT_PROC")
 	}
@@ -154,11 +167,11 @@ func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, 
 		return fmt.Errorf("invalid INIT_PROC size: %v", err)
 	}
 
-	slog.Info("INIT_PROC syscall", slog.Int("pid", pid), slog.String("file", instruction.FirstOperand), slog.Int("size", processSize))
+	slog.Info("INIT_PROC syscall", slog.Int("pid", execData.PID), slog.String("file", instruction.FirstOperand), slog.Int("size", processSize))
 
 	request := &dto.SyscallRequest{
-		PID:     pid,
-		PC:      pc,
+		PID:     execData.PID,
+		PC:      execData.PC,
 		Message: "INIT PROC",
 		InitProcessRequest: &dto.InitProcessRequest{
 			FileName: instruction.FirstOperand,
@@ -168,26 +181,26 @@ func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, 
 	return executor.kernelRepository.SendInitProcSyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleDumpMemorySyscall(ctx context.Context, pid int) error {
-	slog.Info("DUMP_MEMORY syscall", slog.Int("pid", pid))
+func (executor *InstructionExecutor) handleDumpMemorySyscall(ctx context.Context, execData *dto.ExecutionBasicData) error {
+	slog.Info("DUMP_MEMORY syscall", slog.Int("pid", execData.PID))
 
 	request := &dto.SyscallRequest{
-		PID:     pid,
+		PID:     execData.PID,
 		Message: "DUMP MEMORY",
 	}
 	return executor.kernelRepository.SendDumpMemorySyscall(ctx, request)
 }
 
-func (executor *InstructionExecutor) handleNoop(_ context.Context) error {
+func (executor *InstructionExecutor) handleNoop() error {
 	slog.Info("Executing NOOP")
 	time.Sleep(1 * time.Second)
 	return nil
 }
 
-func (executor *InstructionExecutor) ConfirmInterrupt(ctx context.Context, pid int, pc int, reason string) error {
+func (executor *InstructionExecutor) ConfirmInterrupt(ctx context.Context, execData *dto.ExecutionBasicData, reason string) error {
 	request := &dto.InterruptConfirmationRequest{
-		PID:    pid,
-		PC:     pc,
+		PID:    execData.PID,
+		PC:     execData.PC,
 		Reason: reason,
 	}
 
