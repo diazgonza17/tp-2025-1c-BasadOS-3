@@ -1,3 +1,4 @@
 NOOP
+INIT_PROC instructions_example_2 10
 IO impresora 10000
 EXIT

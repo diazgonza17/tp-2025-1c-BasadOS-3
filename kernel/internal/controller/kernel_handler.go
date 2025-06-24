@@ -188,10 +188,11 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 		return
 	}
 
-	handler.logSyscallOperation(request.PID, enum.InitProcSyscall)
+	handler.logSyscallOperation(request.ParentPID, enum.InitProcSyscall)
 
-	newPID := helpers.GeneratePIDByTimeAndBasePID(request.PID)
-	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
+	newPID := helpers.GeneratePIDByTimeAndBasePID(request.ParentPC)
+	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.NewProcessSize)
+	newProcess.InstructionsFileName = request.NewProcessFileName
 
 	handler.newProcessQueue.Mu.Lock()
 	handler.newProcessQueue.Enqueue(newProcess)

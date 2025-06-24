@@ -179,7 +179,6 @@ func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, 
 			Size:     processSize,
 		},
 	}
-	execData.PC = -1
 	return executor.kernelRepository.SendInitProcSyscall(ctx, request)
 }
 
