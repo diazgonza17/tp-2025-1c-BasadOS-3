@@ -51,13 +51,8 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	cpuRepository := serviceLocator.RetrieveCpuInstance(nextProcess.PID)
 	if cpuRepository == nil {
 		slog.Info("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
-		fifo.newsChannel <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
-			ActualStatus: nextProcess.Status,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
 		fifo.readyProcessQueue.Mu.Unlock()
+		fifo.readyProcessQueue.ItemReleased()
 		return
 	}
 

@@ -10,6 +10,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts"
 	syscallsContracts "github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts/syscalls"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts/testing"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
@@ -93,6 +94,10 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/exit", handler.exitSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/dump-memory", handler.dumpMemorySyscallOperation)
+
+	// Testing methods
+	router.Mux.Post(basePath+"/testing/inyect-new-process", handler.inyectNewProcess)
+	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
 }
 
 // pingOperation godoc
@@ -335,4 +340,59 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 
 func (handler *KernelHandler) logSyscallOperation(PID int, syscall enum.Syscall) {
 	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String())
+}
+
+// Testing methods
+func (handler *KernelHandler) inyectReadyProcess(w http.ResponseWriter, r *http.Request) {
+	var request testing.InyectReadyProcess
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	newReadyPcb := entity.NewPCB(request.PID, request.PC, enum.ProcessStatusReady, request.Size)
+	newReadyPcb.InstructionsFileName = request.InstructionsFileName
+
+	go func() {
+		handler.readyProcessQueue.Mu.Lock()
+		handler.readyProcessQueue.Enqueue(newReadyPcb)
+		handler.readyProcessQueue.Mu.Unlock()
+		handler.readyProcessQueue.ItemReleased()
+	}()
+	handler.shortTermSchedulerNews <- dto.SchedulerNew{
+		PID:          newReadyPcb.PID,
+		ActualStatus: newReadyPcb.Status,
+		NewStatus:    enum.ProcessStatusExec,
+	}
+}
+
+func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Request) {
+	var request testing.InyectNewProcess
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	newPcb := entity.NewPCB(request.PID, request.PC, enum.ProcessStatusNew, request.Size)
+	newPcb.InstructionsFileName = request.InstructionsFileName
+
+	go func() {
+		handler.newProcessQueue.Mu.Lock()
+		handler.newProcessQueue.Enqueue(newPcb)
+		handler.newProcessQueue.Mu.Unlock()
+		handler.newProcessQueue.ItemReleased()
+	}()
+	handler.longTermSchedulerNews <- dto.SchedulerNew{
+		PID:          newPcb.PID,
+		ActualStatus: newPcb.Status,
+		NewStatus:    enum.ProcessStatusExec,
+	}
 }

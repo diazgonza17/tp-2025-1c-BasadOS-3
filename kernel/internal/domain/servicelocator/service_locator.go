@@ -60,7 +60,7 @@ func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuReposit
 		return nil
 	}
 
-	var indexToReturn int
+	indexToReturn := -1
 	for i, cpuRepository := range sl.cpuRepositories {
 		if _, ok := sl.pidByCpuInExecution[cpuRepository.GetID()]; !ok {
 			indexToReturn = i
@@ -68,8 +68,11 @@ func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuReposit
 		}
 	}
 
-	sl.pidByCpuInExecution[sl.cpuRepositories[indexToReturn].GetID()] = pid
+	if indexToReturn < 0 {
+		return nil
+	}
 
+	sl.pidByCpuInExecution[sl.cpuRepositories[indexToReturn].GetID()] = pid
 	return sl.cpuRepositories[indexToReturn]
 }
 

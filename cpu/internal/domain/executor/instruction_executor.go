@@ -66,6 +66,10 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, exe
 	case "dump_memory":
 		instructionErr = executor.handleDumpMemorySyscall(ctx, execData)
 		break
+	case "":
+		instructionErr = fmt.Errorf("empty instruction")
+		slog.Error(instructionErr.Error())
+		break
 	default:
 		instructionErr = fmt.Errorf("unknown instruction: %s", instruction.Operation)
 		slog.Error(instructionErr.Error())
