@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	"log/slog"
 	"strconv"
 )
@@ -65,8 +67,28 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	// 2. Tomar uno de los procesos en ejecucion
 	processInExecution := sjf.execProcessQueue.Peek()
 	if processInExecution == nil {
-		// TODO
-		// 2.5 muevo ese proceso a ejecucion y lo despacho
+		// 2.5 Lo despacho y lo muevo ese proceso a ejecucion
+		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
+		if cpuInstance == nil {
+			shared.Logger().Info("there is no cpu available to dispatch process with PID: ", bestEstimationProcess.PID)
+			return
+		}
+
+		if err := sjf.dispatchProcessToCpu(cpuInstance, bestEstimationProcess); err != nil {
+			return
+		}
+
+		sjf.readyProcessQueue.Mu.Lock()
+		sjf.readyProcessQueue.Dequeue(bestEstimationProcess)
+		sjf.readyProcessQueue.Mu.Unlock()
+
+		bestEstimationProcess.ChangeStatus(enum.ProcessStatusExec)
+
+		sjf.execProcessQueue.Mu.Lock()
+		sjf.execProcessQueue.Enqueue(bestEstimationProcess)
+		sjf.execProcessQueue.Mu.Unlock()
+		sjf.execProcessQueue.ItemReleased()
+
 		return
 	}
 
@@ -117,13 +139,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	sjf.readyProcessQueue.Mu.Unlock()
 
 	// 6. Cuando el cpu conteste exitosamente, despacho el proceso nuevo.
-	dispatchRequest := &dto.DispatchProcessRequest{
-		PID:                  bestEstimationProcess.PID,
-		PC:                   bestEstimationProcess.PC,
-		InstructionsFileName: bestEstimationProcess.InstructionsFileName,
-	}
-	err = usedCpuInstance.DispatchProcess(dispatchRequest)
-	if err != nil {
+	if dispatchErr := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); dispatchErr != nil {
 		shared.Logger().Error(fmt.Sprintf("error dispatching a process with pid %s after remove another from cpu", strconv.Itoa(bestEstimationProcess.PID)))
 		sjf.newsChannel <- dto.SchedulerNew{
 			PID:          bestEstimationProcess.PID,
@@ -152,4 +168,18 @@ func (sjf *SjfWithRemovalShortTermStrategy) WaitForInterruptConfirmation() {
 		shared.Logger().Info(fmt.Sprintf("Confirmacion de PID %d interruptido recibida", pidConfirmation))
 		return
 	}
+}
+
+func (sjf *SjfWithRemovalShortTermStrategy) dispatchProcessToCpu(cpuInstance repository.BaseCpuRepository, pcb *entity.PCB) error {
+	dispatchRequest := &dto.DispatchProcessRequest{
+		PID:                  pcb.PID,
+		PC:                   pcb.PC,
+		InstructionsFileName: pcb.InstructionsFileName,
+	}
+
+	if err := cpuInstance.DispatchProcess(dispatchRequest); err != nil {
+		shared.Logger().Error("failed to dispatch process with PID: ", pcb.PID)
+		return err
+	}
+	return nil
 }
