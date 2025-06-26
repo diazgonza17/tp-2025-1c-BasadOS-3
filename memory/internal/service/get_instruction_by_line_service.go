@@ -27,7 +27,7 @@ func (service *GetInstructionByLineService) Execute(ctx context.Context, req *co
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsServiceClassName, err)
 	}
-	if len(instructions) < req.Line {
+	if len(instructions)-1 < req.Line {
 		return nil, errorhandler.NewBadRequestApiError(ctx, "invalid line", getInstructionsByLineServiceClassName, fmt.Errorf("line %d not found in file %s", req.Line, req.InstructionsFileName))
 	}
 	instructionLineResponse.Instruction = instructions[req.Line]
