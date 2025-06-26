@@ -34,9 +34,6 @@ func (service *ReserveMemorySpaceService) Execute(
 	framesNeeded := service.calculateFramesNeeded(request.PcbSize)
 	freeMemorySpace := shared.GetRealMemory().GetAvailableSpace()
 
-	shared.Logger().Info("Reserve memory request for PID %d: size %d bytes, frames needed: %d",
-		request.PID, request.PcbSize, framesNeeded)
-
 	// Verificar si hay espacio suficiente
 	if (framesNeeded * frameSize) > freeMemorySpace {
 		shared.Logger().Error(
@@ -73,10 +70,7 @@ func (service *ReserveMemorySpaceService) calculateFramesNeeded(pcbSize int) int
 }
 
 // reserveMemory realiza la reserva efectiva de memoria
-func (service *ReserveMemorySpaceService) reserveMemory(
-	request *contracts.MemorySpaceAvailabilityRequest,
-	framesNeeded int,
-) error {
+func (service *ReserveMemorySpaceService) reserveMemory(request *contracts.MemorySpaceAvailabilityRequest, framesNeeded int) error {
 	realMemory := shared.GetRealMemory()
 	config := shared.GetMemoryConfig()
 
@@ -91,8 +85,6 @@ func (service *ReserveMemorySpaceService) reserveMemory(
 		return fmt.Errorf("failed to reserve frames: %w", err)
 	}
 
-	shared.Logger().Debug("Allocated frames %v for PID %d", allocatedFrames, request.PID)
-
 	// 3. Crear la entidad PCB en memoria
 	pcb := entity.NewPcbInMemory(request.PID, request.PcbSize, config.NumberOfLevels, config.EntriesPerPage)
 
@@ -100,15 +92,15 @@ func (service *ReserveMemorySpaceService) reserveMemory(
 	pcb.SetAllocatedFrames(allocatedFrames)
 
 	// 5. Crear mapeo inicial de la tabla de páginas
-	pcb.PageTable.CreateInitialMapping(request.PcbSize, allocatedFrames, config.PageSize)
+	//pcb.PageTable.CreateInitialMapping(request.PcbSize, allocatedFrames, config.PageSize) // TODO: Por el momento no queremos que construya las tablas de paginas
 
 	// 6. Cargar instrucciones si están disponibles
 	if request.InstructionsFileName != "" {
 		err = service.loadProcessInstructions(pcb, request.InstructionsFileName)
 		if err != nil {
 			// Si no se pueden cargar las instrucciones, liberar memoria reservada
-			realMemory.FreeFrames(request.PID)
-			return fmt.Errorf("failed to load instructions for PID %d: %w", request.PID, err)
+			//realMemory.FreeFrames(request.PID) // TODO: Por el momento no queremos que rompa si no puede cargar las instrucciones
+			shared.Logger().Info(fmt.Sprintf("failed to load instructions for PID %d: %s", request.PID, err.Error()))
 		}
 	}
 
