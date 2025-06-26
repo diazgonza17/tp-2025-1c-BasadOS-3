@@ -88,21 +88,26 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(
 		return
 	}
 
-	if pcb.Status != enum.ProcessStatusSuspendedBlocked {
-		return
-	}
-
 	shared.Logger().Info("Suspending ready process due to IO finished",
 		"PID", pcb.PID,
 	)
 
+	strategy.susBlockedProcessQueue.Mu.Lock()
 	strategy.susBlockedProcessQueue.Dequeue(pcb)
-	pcb.ChangeStatus(enum.ProcessStatusSuspendedReady)
-	strategy.susReadyProcessQueue.Enqueue(pcb)
+	strategy.susBlockedProcessQueue.Mu.Unlock()
 
-	strategy.longTermSchedulerNews <- dto.SchedulerNew{
+	pcb.ChangeStatus(enum.ProcessStatusSuspendedReady)
+	strategy.susReadyProcessQueue.Mu.Lock()
+	strategy.susReadyProcessQueue.Enqueue(pcb)
+	strategy.susReadyProcessQueue.Mu.Unlock()
+	strategy.susReadyProcessQueue.ItemReleased()
+
+	longTermNew := dto.SchedulerNew{
 		PID:          PID,
 		ActualStatus: pcb.Status,
+		NewStatus:    enum.ProcessStatusReady,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
+
+	go func() { strategy.longTermSchedulerNews <- longTermNew }()
 }

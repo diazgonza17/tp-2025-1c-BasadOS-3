@@ -48,35 +48,82 @@ func main() {
 	// Init service locator
 	servicelocator.InitServiceLocator()
 
-	// Setup de los canales de comunicacion
-	//schedulersNewsChannel := make(chan dto.SchedulerNew)
-	shortTermSchedulerNews := make(chan dto.SchedulerNew)
-	longtermSchedulerNews := make(chan dto.SchedulerNew)
-	middleTermsSchedulerNews := make(chan dto.SchedulerNew)
+	// Setup de los canales de comunicacion con un buffer de 10 mensajes
+	channelBufferSize := 10
+	shortTermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
+	longtermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
+	middleTermsSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
 
 	// Setup de las colas de procesos
-	newProcessQueue := queue.NewProcessQueue()
-	blockedProcessQueue := queue.NewProcessQueue()
-	readyProcessQueue := queue.NewProcessQueue()
-	susReadyProcessQueue := queue.NewProcessQueue()
-	susBlockedProcessQueue := queue.NewProcessQueue()
-	exitProcessQueue := queue.NewProcessQueue()
-	execProcessQueue := queue.NewProcessQueue()
+	newProcessQueue := queue.NewProcessQueue("QUEUE_NEW")
+	blockedProcessQueue := queue.NewProcessQueue("QUEUE_BLOCKED")
+	readyProcessQueue := queue.NewProcessQueue("QUEUE_READY")
+	susReadyProcessQueue := queue.NewProcessQueue("QUEUE_SUS_READY")
+	susBlockedProcessQueue := queue.NewProcessQueue("QUEUE_SUS_BLOCKED")
+	exitProcessQueue := queue.NewProcessQueue("QUEUE_EXIT")
+	execProcessQueue := queue.NewProcessQueue("QUEUE_EXEC")
+
+	// Setup de los schedulers
+	longTermData := &longtermscheduler.InitialData{
+		NewProcessQueue:        newProcessQueue,
+		ReadyProcessQueue:      readyProcessQueue,
+		ExecProcessQueue:       execProcessQueue,
+		ExitProcessQueue:       exitProcessQueue,
+		SusReadyQueue:          susReadyProcessQueue,
+		LongTermSchedulerNews:  longtermSchedulerNews,
+		ShortTermSchedulerNews: shortTermSchedulerNews,
+	}
+	ltScheduler := longtermscheduler.NewLongTermScheduler(longTermData)
+
+	middleTermData := &middletermscheduler.InitialData{
+		BlockedProcessQueue:    blockedProcessQueue,
+		SusBlockedProcessQueue: susBlockedProcessQueue,
+		SusReadyProcessQueue:   susReadyProcessQueue,
+		NewsChannel:            middleTermsSchedulerNews,
+		LongTermSchedulerNews:  longtermSchedulerNews,
+	}
+	mdScheduler := middletermscheduler.NewMiddleTermScheduler(middleTermData)
+
+	shortTermData := &shorttermscheduler.InitialData{
+		NewsChannel:             shortTermSchedulerNews,
+		ReadyProcessQueue:       readyProcessQueue,
+		BlockedProcessQueue:     blockedProcessQueue,
+		ExecProcessQueue:        execProcessQueue,
+		ExitBlockedProcessQueue: exitProcessQueue,
+	}
+	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
+
+	// Inicio de los schedulers
+	var longTermStrategy enum.SchedulerAlgorithm
+	if err := longTermStrategy.Parse(shared.GetKernelConfig().LongTermSchedulerAlgorithm); err != nil {
+		slog.Error(err.Error())
+	}
+
+	var shortTermStrategy enum.SchedulerAlgorithm
+	if err := shortTermStrategy.Parse(shared.GetKernelConfig().ShortTermSchedulerAlgorithm); err != nil {
+		slog.Error(err.Error())
+	}
+
+	go ltScheduler.StartScheduler(longTermStrategy)
+	go mdScheduler.StartScheduler()
+	go stScheduler.StartScheduler(shortTermStrategy)
 
 	// Setup handler
+	initialHandlerData := &controller.HandlerInitialData{
+		NewProcessQueue:         newProcessQueue,
+		ExitProcessQueue:        exitProcessQueue,
+		ExecProcessQueue:        execProcessQueue,
+		BlockedProcessQueue:     blockedProcessQueue,
+		ReadyProcessQueue:       readyProcessQueue,
+		SusReadyProcessQueue:    susReadyProcessQueue,
+		ShortTermSchedulerNews:  shortTermSchedulerNews,
+		MiddleTermSchedulerNews: middleTermsSchedulerNews,
+		LongTermSchedulerNews:   longtermSchedulerNews,
+	}
 	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
-	kernelHandler.SetupHandler(
-		newProcessQueue,
-		exitProcessQueue,
-		execProcessQueue,
-		blockedProcessQueue,
-		readyProcessQueue,
-		shortTermSchedulerNews,
-		middleTermsSchedulerNews,
-		longtermSchedulerNews,
-	)
+	kernelHandler.SetupHandler(initialHandlerData)
 
 	var wgApi sync.WaitGroup
 	wgApi.Add(1)
@@ -89,50 +136,40 @@ func main() {
 		}
 	}()
 
-	// Setup de los schedulers
-	ltScheduler := longtermscheduler.NewLongTermScheduler(
-		longtermSchedulerNews,
-		newProcessQueue,
-		readyProcessQueue,
-		execProcessQueue,
-		exitProcessQueue,
-		susReadyProcessQueue,
-		shortTermSchedulerNews,
-	)
-
-	mdScheduler := middletermscheduler.NewMiddleTermScheduler(
-		middleTermsSchedulerNews,
-		blockedProcessQueue,
-		susBlockedProcessQueue,
-		susReadyProcessQueue,
-		longtermSchedulerNews,
-	)
-
-	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermSchedulerNews, readyProcessQueue, blockedProcessQueue, execProcessQueue, exitProcessQueue)
-
 	// Inicio de los planificadores (al presionar "Enter")
 	time.Sleep(300 * time.Millisecond) // Pequeño sleep para que levante correctamente la api
 	fmt.Println("¨\nPress enter to start...")
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 
-	go ltScheduler.StartScheduler(enum.FifoAlgorithm)
-	go mdScheduler.StartScheduler()
-	go stScheduler.StartScheduler(enum.FifoAlgorithm)
-
 	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
 	mainProcess.InstructionsFileName = processInstructionsFile
+
+	newProcessQueue.Mu.Lock()
 	newProcessQueue.Enqueue(mainProcess)
+	newProcessQueue.Mu.Unlock()
 
 	longtermSchedulerNews <- dto.SchedulerNew{
 		PID:          mainProcess.PID,
 		ActualStatus: enum.ProcessStatusNew,
-		Receiver:     enum.SubModuleLongTermScheduler,
+		NewStatus:    enum.ProcessStatusReady,
+		Receiver:     enum.SubModuleShortTermScheduler,
 	}
+	newProcessQueue.ItemReleased()
 
 	wgApi.Wait()
-	close(longtermSchedulerNews)
-	close(middleTermsSchedulerNews)
-	close(shortTermSchedulerNews)
+
+	closeAllChannels(
+		longtermSchedulerNews,
+		middleTermsSchedulerNews,
+		shortTermSchedulerNews,
+		newProcessQueue,
+		susReadyProcessQueue,
+		execProcessQueue,
+		exitProcessQueue,
+		readyProcessQueue,
+		susBlockedProcessQueue,
+		blockedProcessQueue,
+	)
 }
 
 func runWebApp(r *router.Router) error {
@@ -140,4 +177,17 @@ func runWebApp(r *router.Router) error {
 		return err
 	}
 	return nil
+}
+
+func closeAllChannels(
+	longtermSchedulerNews, middleTermsSchedulerNews, shortTermSchedulerNews chan dto.SchedulerNew,
+	queues ...*queue.ProcessQueue,
+) {
+	close(longtermSchedulerNews)
+	close(middleTermsSchedulerNews)
+	close(shortTermSchedulerNews)
+
+	for i := range queues {
+		queues[i].CloseChannel()
+	}
 }

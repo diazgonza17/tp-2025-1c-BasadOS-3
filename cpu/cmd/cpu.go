@@ -8,6 +8,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
 	"os"
@@ -33,11 +34,13 @@ func main() {
 
 	shared.GetCpuConfig().CpuName = cpuName
 
+	// Setup de la cola de interrupciones
+	interruptQueue := queue.NewInterruptQueue()
+
 	// Setup handler
 	cpuPort := strconv.Itoa(shared.GetCpuConfig().PortCpu)
 	cpuRouter := router.NewRouter(cpuPort)
-
-	cpuHandler := controller.CpuHandlerFactory()
+	cpuHandler := controller.CpuHandlerFactory(interruptQueue)
 	cpuHandler.RegisterRoutes(cpuRouter)
 
 	if err := registerCpuWithKernel(); err != nil {
