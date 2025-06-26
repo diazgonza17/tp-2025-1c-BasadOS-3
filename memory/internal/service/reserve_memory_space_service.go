@@ -30,6 +30,7 @@ func (service *ReserveMemorySpaceService) Execute(
 	responseEntity := &contracts.MemorySpaceAvailabilityResponse{}
 
 	// Calcular frames necesarios
+	frameSize := shared.GetMemoryConfig().PageSize
 	framesNeeded := service.calculateFramesNeeded(request.PcbSize)
 	freeMemorySpace := shared.GetRealMemory().GetAvailableSpace()
 
@@ -37,9 +38,14 @@ func (service *ReserveMemorySpaceService) Execute(
 		request.PID, request.PcbSize, framesNeeded)
 
 	// Verificar si hay espacio suficiente
-	if (framesNeeded * shared.GetMemoryConfig().PageSize) > freeMemorySpace {
-		shared.Logger().Error("Not enough space for PID %d: need %d bytes, available %d bytes",
-			request.PID, framesNeeded*shared.GetMemoryConfig().PageSize, freeMemorySpace)
+	if (framesNeeded * frameSize) > freeMemorySpace {
+		shared.Logger().Error(
+			fmt.Sprintf("Not enough space for PID %d: need %d bytes, available %d bytes",
+				request.PID,
+				framesNeeded*shared.GetMemoryConfig().PageSize,
+				freeMemorySpace,
+			),
+		)
 		responseEntity.IsAvailable = false
 		return responseEntity, nil
 	}
@@ -47,16 +53,15 @@ func (service *ReserveMemorySpaceService) Execute(
 	// Simular delay de acceso a memoria
 	service.applyMemoryDelay()
 
-	// Reservar efectivamente la memoria
-	err := service.reserveMemory(ctx, request, framesNeeded)
-	if err != nil {
+	// Reserva el espacio en la memoria
+	if err := service.reserveMemory(request, framesNeeded); err != nil {
 		shared.Logger().Error("Error reserving memory for PID %d: %v", request.PID, err)
 		responseEntity.IsAvailable = false
 		return responseEntity, err
 	}
 
 	responseEntity.IsAvailable = true
-	shared.Logger().Info("Memory successfully reserved for PID %d", request.PID)
+	shared.Logger().Info(fmt.Sprintf("Memory successfully reserved for PID %d", request.PID))
 
 	return responseEntity, nil
 }
@@ -69,7 +74,6 @@ func (service *ReserveMemorySpaceService) calculateFramesNeeded(pcbSize int) int
 
 // reserveMemory realiza la reserva efectiva de memoria
 func (service *ReserveMemorySpaceService) reserveMemory(
-	ctx context.Context,
 	request *contracts.MemorySpaceAvailabilityRequest,
 	framesNeeded int,
 ) error {
@@ -89,23 +93,14 @@ func (service *ReserveMemorySpaceService) reserveMemory(
 
 	shared.Logger().Debug("Allocated frames %v for PID %d", allocatedFrames, request.PID)
 
-	// 3. Crear PCB en memoria
-	pcb := entity.NewPcbInMemory(
-		request.PID,
-		request.PcbSize,
-		config.NumberOfLevels,
-		config.EntriesPerPage,
-	)
+	// 3. Crear la entidad PCB en memoria
+	pcb := entity.NewPcbInMemory(request.PID, request.PcbSize, config.NumberOfLevels, config.EntriesPerPage)
 
 	// 4. Asignar frames al PCB
 	pcb.SetAllocatedFrames(allocatedFrames)
 
-	// 5. Crear mapeo inicial en la tabla de páginas
-	pcb.PageTable.CreateInitialMapping(
-		request.PcbSize,
-		allocatedFrames,
-		config.PageSize,
-	)
+	// 5. Crear mapeo inicial de la tabla de páginas
+	pcb.PageTable.CreateInitialMapping(request.PcbSize, allocatedFrames, config.PageSize)
 
 	// 6. Cargar instrucciones si están disponibles
 	if request.InstructionsFileName != "" {
