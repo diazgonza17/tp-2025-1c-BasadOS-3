@@ -13,7 +13,6 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 )
 
 type BaseReserveMemorySpaceService interface {
@@ -38,16 +37,21 @@ type BaseFreeMemorySpaceService interface {
 
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
-		mapper.MapperFactory(),
+		service.ReserveMemorySpaceServiceFactory(),
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
 		service.GetInstructionByLineServiceFactory(),
 	)
 }
 
-func newMemoryHandler(automapper mapper.Mapper, getMemorySpaceService BaseGetMemorySpaceService, getInstructionsService BaseGetInstructionsService, getInstructionByLineService BaseGetInstructionByLineService) *memoryHandler {
+func newMemoryHandler(
+	reserveMemorySpaceService BaseReserveMemorySpaceService,
+	getMemorySpaceService BaseGetMemorySpaceService,
+	getInstructionsService BaseGetInstructionsService,
+	getInstructionByLineService BaseGetInstructionByLineService,
+) *memoryHandler {
 	return &memoryHandler{
-		autoMapper:                  automapper,
+		reserveMemorySpaceService:   reserveMemorySpaceService,
 		getMemorySpaceService:       getMemorySpaceService,
 		getInstructionsService:      getInstructionsService,
 		getInstructionByLineService: getInstructionByLineService,
@@ -55,7 +59,6 @@ func newMemoryHandler(automapper mapper.Mapper, getMemorySpaceService BaseGetMem
 }
 
 type memoryHandler struct {
-	autoMapper                  mapper.Mapper
 	reserveMemorySpaceService   BaseReserveMemorySpaceService
 	getMemorySpaceService       BaseGetMemorySpaceService
 	getInstructionsService      BaseGetInstructionsService

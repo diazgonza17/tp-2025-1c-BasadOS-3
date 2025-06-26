@@ -21,6 +21,9 @@ func main() {
 	shared.InitLogger("memory_logs.log")
 	defer shared.Logger().CloseFile()
 
+	// Init real memory
+	shared.InitRealMemory()
+
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetMemoryConfig().PortMemory))
 	memoriaHandler := controller.MemoryHandlerFactory()
