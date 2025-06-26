@@ -1,26 +1,25 @@
-package domain
-
-import "github.com/pkg/errors"
-
-type PageTableEntry struct {
-	Present    bool
-	FrameIndex int // Apunta al marco en memoria
-}
+package entity
 
 type PageTable struct {
 	Levels          int
 	EntriesPerLevel int
-	Root            map[int]interface{}
+	Root            map[int]any
+}
+
+type PageTableEntry struct {
+	Used       bool
+	FrameIndex int // Apunta al marco en memoria (-1) si no esta en memoria fisica
 }
 
 func NewPageTable(levels int, entriesPerLevel int) *PageTable {
 	return &PageTable{
 		Levels:          levels,
 		EntriesPerLevel: entriesPerLevel,
-		Root:            make(map[int]interface{}),
+		Root:            make(map[int]any),
 	}
 }
 
+/*
 func (pt *PageTable) ResolveAddress(addr int, metricsUpdater func()) (int, error) {
 	current := pt.Root
 	for level := 0; level < pt.Levels-1; level++ {
@@ -52,7 +51,9 @@ func (pt *PageTable) ResolveAddress(addr int, metricsUpdater func()) (int, error
 
 	return page.FrameIndex, nil
 }
+*/
 
+/*
 func getLevelIndex(addr int, level int, entries int, totalLevels int) int {
 	bitsPerLevel := 0
 	for entries > 1 {
@@ -63,7 +64,9 @@ func getLevelIndex(addr int, level int, entries int, totalLevels int) int {
 	mask := (1 << bitsPerLevel) - 1
 	return (addr >> shift) & mask
 }
+*/
 
+/*
 func (pt *PageTable) Map(addr int, frame int) {
 	current := pt.Root
 	for level := 0; level < pt.Levels-1; level++ {
@@ -79,3 +82,4 @@ func (pt *PageTable) Map(addr int, frame int) {
 		FrameIndex: frame,
 	}
 }
+*/

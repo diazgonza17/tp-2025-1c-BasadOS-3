@@ -39,22 +39,18 @@ type BaseFreeMemorySpaceService interface {
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
-		service.ReserveMemorySpaceServiceFactory(),
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
 		service.GetInstructionByLineServiceFactory(),
-		service.FreeMemorySpaceServiceFactory(),
 	)
 }
 
-func newMemoryHandler(automapper mapper.Mapper, reserveMemorySpaceService BaseReserveMemorySpaceService, getMemorySpaceService BaseGetMemorySpaceService, getInstructionsService BaseGetInstructionsService, getInstructionByLineService BaseGetInstructionByLineService, freeMemorySpaceService BaseFreeMemorySpaceService) *memoryHandler {
+func newMemoryHandler(automapper mapper.Mapper, getMemorySpaceService BaseGetMemorySpaceService, getInstructionsService BaseGetInstructionsService, getInstructionByLineService BaseGetInstructionByLineService) *memoryHandler {
 	return &memoryHandler{
 		autoMapper:                  automapper,
-		reserveMemorySpaceService:   reserveMemorySpaceService,
 		getMemorySpaceService:       getMemorySpaceService,
 		getInstructionsService:      getInstructionsService,
 		getInstructionByLineService: getInstructionByLineService,
-		freeMemorySpaceService:      freeMemorySpaceService,
 	}
 }
 
