@@ -50,7 +50,7 @@ func (repository *MemoryRepository) RequestAvailability(ctx context.Context, req
 	}
 
 	_, err = repository.httpClient.Post(ctx,
-		"/reserve-memory-space",
+		reserveSpaceUrl,
 		gohttpclient.WithBody(requestBody),
 		gohttpclient.WithHeader("Content-Type", "application/json"),
 	)
