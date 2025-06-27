@@ -33,3 +33,11 @@ func (q *InterruptQueue) Peek() *entity.Interruption {
 	}
 	return q.items[0]
 }
+
+func (q *InterruptQueue) DequeueFirst() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.items) > 0 {
+		q.items = q.items[1:]
+	}
+}

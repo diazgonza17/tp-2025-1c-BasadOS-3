@@ -8,5 +8,5 @@ import (
 type BaseCpuRepository interface {
 	GetID() string
 	DispatchProcess(dispatchRequest *dto.DispatchProcessRequest) errorhandler.ApiError
-	SendInterrupt(interruptRequest *dto.InterruptRequest) (*dto.InterruptResponse, errorhandler.ApiError)
+	SendInterrupt(interruptRequest *dto.InterruptRequest) errorhandler.ApiError
 }

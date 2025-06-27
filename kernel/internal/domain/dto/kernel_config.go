@@ -12,4 +12,5 @@ type KernelConfig struct {
 	SuspensionTime              int    `yaml:"suspension_time"`
 	LogLevel                    string `yaml:"log_level"`
 	ProcessBlockedThreshold     int    `yaml:"process_blocked_threshold"`
+	TestingMode                 bool   `yaml:"testing_mode"`
 }

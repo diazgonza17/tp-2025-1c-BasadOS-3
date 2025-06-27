@@ -93,7 +93,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	}
 
 	// 3. Comparar su ultima estimacion
-	if bestEstimationProcess.LastExecutionDetails.LastEstDuration >= processInExecution.LastExecutionDetails.LastEstDuration {
+	if (bestEstimationProcess.LastExecutionDetails.LastEstDuration >= processInExecution.LastExecutionDetails.LastEstDuration) && !shared.GetKernelConfig().TestingMode {
 		return
 	}
 
@@ -106,8 +106,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	serviceLocator := servicelocator.GetServiceLocator()
 	usedCpuInstance := serviceLocator.RetrieveUsedCpuByPid(processInExecution.PID)
 
-	interruptResponse, err := usedCpuInstance.SendInterrupt(interruptRequest)
-	if err != nil {
+	if err := usedCpuInstance.SendInterrupt(interruptRequest); err != nil {
 		shared.Logger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
 		sjf.readyProcessQueue.Mu.Unlock()
 		sjf.newsChannel <- dto.SchedulerNew{
@@ -125,18 +124,16 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	// 4.2 Remplazo el pid que usa el cpu del que fue interrumpido
 	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
 
-	// 4.5. Actualizo el pc que me informa la cpu
-	processInExecution.PC = interruptResponse.PC
-
 	// 5. El proceso viejo lo cambio a ready y lo encolo en la ready
 	sjf.execProcessQueue.Mu.Lock()
 	sjf.execProcessQueue.Dequeue(processInExecution)
 	sjf.execProcessQueue.Mu.Unlock()
 
 	processInExecution.ChangeStatus(enum.ProcessStatusReady)
+	sjf.readyProcessQueue.Mu.Lock()
 	sjf.readyProcessQueue.Enqueue(processInExecution)
-	sjf.readyProcessQueue.ItemReleased()
 	sjf.readyProcessQueue.Mu.Unlock()
+	sjf.readyProcessQueue.ItemReleased()
 
 	// 6. Cuando el cpu conteste exitosamente, despacho el proceso nuevo.
 	if dispatchErr := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); dispatchErr != nil {
