@@ -53,15 +53,9 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
 
-	memoryAvailability, err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest)
+	err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest)
 	if err != nil {
 		slog.Error("Error requesting new process availability with memory app", err)
-		fifo.newProcessQueue.Mu.Unlock()
-		return
-	}
-
-	if !memoryAvailability.IsAvailable {
-		slog.Error("PID: ", memoryRequest.PID, " not allowed by memory")
 		fifo.newProcessQueue.Mu.Unlock()
 		return
 	}

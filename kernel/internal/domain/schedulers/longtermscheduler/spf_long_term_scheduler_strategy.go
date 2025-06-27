@@ -52,15 +52,9 @@ func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
 		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
 
-	memoryAvailability, err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest)
+	err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest)
 	if err != nil {
 		slog.Error("Error requesting new process availability with memory app", err)
-		spf.newProcessQueue.Mu.Unlock()
-		return
-	}
-
-	if !memoryAvailability.IsAvailable {
-		slog.Error("PID: ", memoryRequest.PID, " not allowed by memory")
 		spf.newProcessQueue.Mu.Unlock()
 		return
 	}
