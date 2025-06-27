@@ -9,7 +9,7 @@ import (
 
 type BaseMemoryRepository interface {
 	PingMemory(ctx context.Context) (*httpmessages.PingMessage, errorhandler.ApiError)
-	RequestAvailability(ctx context.Context, memoryAvailabilityRequest *dto.MemoryAvailabilityRequest) (*dto.MemoryAvailabilityResponse, errorhandler.ApiError)
+	RequestAvailability(ctx context.Context, memoryAvailabilityRequest *dto.MemoryAvailabilityRequest) errorhandler.ApiError
 	InformProcessTermination(_ context.Context, _ *dto.MemoryProcessTerminationRequest) (*dto.MemoryProcessTerminationResponse, errorhandler.ApiError)
 	FreeMemorySpace(ctx context.Context, _ *dto.FreeMemorySpaceRequest) (*dto.FreeMemorySpaceResponse, errorhandler.ApiError)
 }

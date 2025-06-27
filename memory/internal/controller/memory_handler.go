@@ -16,7 +16,7 @@ import (
 )
 
 type BaseReserveMemorySpaceService interface {
-	Execute(ctx context.Context, request *contracts.MemorySpaceAvailabilityRequest) (*contracts.MemorySpaceAvailabilityResponse, error)
+	Execute(ctx context.Context, request *contracts.MemorySpaceAvailabilityRequest) errorhandler.ApiError
 }
 
 type BaseGetMemorySpaceService interface {
@@ -96,14 +96,12 @@ func (handler *memoryHandler) reserveMemorySpaceOperation(w http.ResponseWriter,
 		return
 	}
 
-	result, err := handler.reserveMemorySpaceService.Execute(ctx, &request)
-	if err != nil {
-		apiErr := errorhandler.NewInternalServerApiError(ctx, "reserve memory", "error reserving memory space", className, err)
-		_ = encoder.EncodeJSON(w, apiErr, http.StatusInternalServerError)
+	if err := handler.reserveMemorySpaceService.Execute(ctx, &request); err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
 		return
 	}
 
-	_ = encoder.EncodeJSON(w, result, http.StatusOK)
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
 func (handler *memoryHandler) getFreeMemorySpaceOperation(w http.ResponseWriter, r *http.Request) {

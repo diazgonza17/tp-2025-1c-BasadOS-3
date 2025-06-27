@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"math"
+	"net/http"
 	"time"
 
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
@@ -26,9 +28,7 @@ type ReserveMemorySpaceService struct {
 func (service *ReserveMemorySpaceService) Execute(
 	ctx context.Context,
 	request *contracts.MemorySpaceAvailabilityRequest,
-) (*contracts.MemorySpaceAvailabilityResponse, error) {
-	responseEntity := &contracts.MemorySpaceAvailabilityResponse{}
-
+) errorhandler.ApiError {
 	// Calcular frames necesarios
 	frameSize := shared.GetMemoryConfig().PageSize
 	framesNeeded := service.calculateFramesNeeded(request.PcbSize)
@@ -36,31 +36,26 @@ func (service *ReserveMemorySpaceService) Execute(
 
 	// Verificar si hay espacio suficiente
 	if (framesNeeded * frameSize) > freeMemorySpace {
-		shared.Logger().Error(
-			fmt.Sprintf("Not enough space for PID %d: need %d bytes, available %d bytes",
-				request.PID,
-				framesNeeded*shared.GetMemoryConfig().PageSize,
-				freeMemorySpace,
-			),
+		err := fmt.Errorf("not enough space for PID %d: need %d bytes, available %d bytes",
+			request.PID,
+			framesNeeded*shared.GetMemoryConfig().PageSize,
+			freeMemorySpace,
 		)
-		responseEntity.IsAvailable = false
-		return responseEntity, nil
+		shared.Logger().Error(err.Error())
+		return errorhandler.NewApiError(ctx, "reserve memory", "not enough space", "reserveMemorySpaceService", http.StatusInsufficientStorage, err)
 	}
 
 	// Simular delay de acceso a memoria
 	service.applyMemoryDelay()
 
 	// Reserva el espacio en la memoria
-	if err := service.reserveMemory(request, framesNeeded); err != nil {
+	if err := service.reserveMemory(ctx, request, framesNeeded); err != nil {
 		shared.Logger().Error("Error reserving memory for PID %d: %v", request.PID, err)
-		responseEntity.IsAvailable = false
-		return responseEntity, err
+		return err
 	}
 
-	responseEntity.IsAvailable = true
 	shared.Logger().Info(fmt.Sprintf("Memory successfully reserved for PID %d", request.PID))
-
-	return responseEntity, nil
+	return nil
 }
 
 // calculateFramesNeeded calcula cuántos frames necesita un proceso
@@ -70,19 +65,22 @@ func (service *ReserveMemorySpaceService) calculateFramesNeeded(pcbSize int) int
 }
 
 // reserveMemory realiza la reserva efectiva de memoria
-func (service *ReserveMemorySpaceService) reserveMemory(request *contracts.MemorySpaceAvailabilityRequest, framesNeeded int) error {
+func (service *ReserveMemorySpaceService) reserveMemory(ctx context.Context, request *contracts.MemorySpaceAvailabilityRequest, framesNeeded int) errorhandler.ApiError {
+	var reserveError error
 	realMemory := shared.GetRealMemory()
 	config := shared.GetMemoryConfig()
 
 	// 1. Verificar si el proceso ya existe en memoria
 	if _, exists := realMemory.GetPCB(request.PID); exists {
-		return fmt.Errorf("process with PID %d already exists in memory", request.PID)
+		conflictErr := fmt.Errorf("process with PID %d already exists in memory", request.PID)
+		return errorhandler.NewApiError(ctx, "reserve memory", "memory conflict", "reserveMemorySpaceService", http.StatusConflict, conflictErr)
 	}
 
 	// 2. Reservar frames en memoria física
 	allocatedFrames, err := realMemory.ReserveFrames(request.PID, framesNeeded)
 	if err != nil {
-		return fmt.Errorf("failed to reserve frames: %w", err)
+		reserveError = fmt.Errorf("failed to reserve frames: %w", err)
+		return errorhandler.NewInternalServerApiError(ctx, "reserve memory", "reserve frames", "reserveMemorySpaceService", reserveError)
 	}
 
 	// 3. Crear la entidad PCB en memoria
@@ -96,8 +94,7 @@ func (service *ReserveMemorySpaceService) reserveMemory(request *contracts.Memor
 
 	// 6. Cargar instrucciones si están disponibles
 	if request.InstructionsFileName != "" {
-		err = service.loadProcessInstructions(pcb, request.InstructionsFileName)
-		if err != nil {
+		if err = service.loadProcessInstructions(pcb, request.InstructionsFileName); err != nil {
 			// Si no se pueden cargar las instrucciones, liberar memoria reservada
 			//realMemory.FreeFrames(request.PID) // TODO: Por el momento no queremos que rompa si no puede cargar las instrucciones
 			shared.Logger().Info(fmt.Sprintf("failed to load instructions for PID %d: %s", request.PID, err.Error()))
