@@ -24,11 +24,11 @@ type BaseGetMemorySpaceService interface {
 }
 
 type BaseGetInstructionsService interface {
-	Execute(ctx context.Context, request *contracts.PIDRequest) (*contracts.InstructionsResponse, error)
+	GetInstructions(ctx context.Context, request *contracts.PIDRequest) (*contracts.InstructionsResponse, error)
+	GetInstructionByLine(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError)
 }
 
 type BaseGetInstructionByLineService interface {
-	Execute(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError)
 }
 
 type BaseFreeMemorySpaceService interface {
@@ -40,7 +40,6 @@ func MemoryHandlerFactory() baserest.Handler {
 		service.ReserveMemorySpaceServiceFactory(),
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
-		service.GetInstructionByLineServiceFactory(),
 	)
 }
 
@@ -48,13 +47,11 @@ func newMemoryHandler(
 	reserveMemorySpaceService BaseReserveMemorySpaceService,
 	getMemorySpaceService BaseGetMemorySpaceService,
 	getInstructionsService BaseGetInstructionsService,
-	getInstructionByLineService BaseGetInstructionByLineService,
 ) *memoryHandler {
 	return &memoryHandler{
-		reserveMemorySpaceService:   reserveMemorySpaceService,
-		getMemorySpaceService:       getMemorySpaceService,
-		getInstructionsService:      getInstructionsService,
-		getInstructionByLineService: getInstructionByLineService,
+		reserveMemorySpaceService: reserveMemorySpaceService,
+		getMemorySpaceService:     getMemorySpaceService,
+		getInstructionsService:    getInstructionsService,
 	}
 }
 
@@ -130,7 +127,7 @@ func (handler *memoryHandler) getInstructionsByPIDOperation(w http.ResponseWrite
 		return
 	}
 
-	result, err := handler.getInstructionsService.Execute(ctx, &request)
+	result, err := handler.getInstructionsService.GetInstructions(ctx, &request)
 	if err != nil {
 		apiErr := errorhandler.NewNotFoundApiError(ctx, "get pid instructions", err.Error(), className)
 		_ = encoder.EncodeJSON(w, apiErr, http.StatusNotFound)
@@ -153,7 +150,7 @@ func (handler *memoryHandler) getInstructionByLineOperation(w http.ResponseWrite
 		return
 	}
 
-	result, err := handler.getInstructionByLineService.Execute(ctx, &request)
+	result, err := handler.getInstructionsService.GetInstructionByLine(ctx, &request)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, err, http.StatusNotFound)
 		return

@@ -2,31 +2,53 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/helpers"
 )
 
 func GetInstructionsServiceFactory() *GetInstructionsService {
-	return newGetInstructionsService()
+	loader := helpers.NewInstructionsFileLoader()
+	return newGetInstructionsService(loader)
 }
 
-func newGetInstructionsService() *GetInstructionsService {
-	return &GetInstructionsService{}
+func newGetInstructionsService(loader *helpers.InstructionsFileLoader) *GetInstructionsService {
+	return &GetInstructionsService{
+		instructionsLoader: loader,
+	}
 }
 
 type GetInstructionsService struct {
+	instructionsLoader *helpers.InstructionsFileLoader
 }
 
-func (service *GetInstructionsService) Execute(ctx context.Context, req *contracts.PIDRequest) (*contracts.InstructionsResponse, error) {
-	instructionsResponse := &contracts.InstructionsResponse{}
-
-	instructionsLoader := helpers.NewInstructionsFileLoader()
-	instructions, err := instructionsLoader.Load(req.InstructionsFileName)
+func (service *GetInstructionsService) GetInstructions(ctx context.Context, req *contracts.PIDRequest) (*contracts.InstructionsResponse, error) {
+	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsServiceClassName, err)
 	}
-	instructionsResponse.Instructions = instructions
+
+	instructionsResponse := &contracts.InstructionsResponse{
+		Instructions: instructions,
+	}
 
 	return instructionsResponse, nil
+}
+
+func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError) {
+
+	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsServiceClassName, err)
+	}
+	if len(instructions)-1 < req.Line {
+		return nil, errorhandler.NewBadRequestApiError(ctx, "invalid line", getInstructionsByLineServiceClassName, fmt.Errorf("line %d not found in file %s", req.Line, req.InstructionsFileName))
+	}
+
+	instructionLineResponse := &contracts.InstructionResponse{
+		Instruction: instructions[req.Line],
+	}
+
+	return instructionLineResponse, nil
 }

@@ -92,7 +92,7 @@ func (realMemory *RealMemory) RegisterPCB(pcb *PcbInMemory) {
 	realMemory.pcbRegistry[pcb.PID] = pcb
 }
 
-// UnregisterPCB desregistra un PCB de memoria
+// UnregisterPCB des-registra un PCB de memoria
 func (realMemory *RealMemory) UnregisterPCB(pid int) {
 	realMemory.mutex.Lock()
 	defer realMemory.mutex.Unlock()

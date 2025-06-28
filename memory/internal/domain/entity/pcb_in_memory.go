@@ -10,10 +10,10 @@ type PcbInMemory struct {
 	Size            int
 	PageTable       *PageTable
 	Instructions    []string
-	SwapPositions   map[int]int // Page --> offset in swap
 	AllocatedFrames []int       // Frames asignados a este proceso
+	SwapPositions   map[int]int // Page --> offset in swap -- En desuso por ahora
 	CreatedAt       time.Time
-	// TODO: Agregar las metricas
+	UpdatedAt       time.Time
 }
 
 func NewPcbInMemory(pid int, size int, levels int, entriesPerLevel int) *PcbInMemory {
