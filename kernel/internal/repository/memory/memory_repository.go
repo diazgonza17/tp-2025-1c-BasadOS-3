@@ -69,7 +69,7 @@ func (repository *MemoryRepository) InformProcessTermination(ctx context.Context
 	}
 
 	response, err := repository.httpClient.Post(ctx,
-		"/pid/free-memory-space",
+		releaseSpaceUrl,
 		gohttpclient.WithBody(requestBody),
 		gohttpclient.WithHeader("Content-Type", "application/json"),
 	)

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 )
 
@@ -17,8 +18,9 @@ type GetMemorySpaceService struct {
 }
 
 func (service *GetMemorySpaceService) Execute(_ context.Context) (*contracts.MemoryFreeSpaceResponse, error) {
-	mockResult := &contracts.MemoryFreeSpaceResponse{
-		FreeSpace: 1024,
+	realMemory := shared.GetRealMemory()
+	result := &contracts.MemoryFreeSpaceResponse{
+		AvailableSpace: realMemory.GetAvailableSpace(),
 	}
-	return mockResult, nil
+	return result, nil
 }
