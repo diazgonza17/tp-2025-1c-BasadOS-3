@@ -48,7 +48,7 @@ func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *
 	service.applyMemoryDelay()
 
 	// Reserva el espacio en la memoria real
-	allocatedFrames, err := service.reserveRealMemory(ctx, request, framesNeeded) // TODO: Esto devuelve los frames alocados
+	allocatedFrames, err := service.reserveRealMemory(ctx, request, framesNeeded)
 	if err != nil {
 		shared.Logger().Error("Error reserving memory for PID %d: %v", request.PID, err)
 		return err
@@ -109,7 +109,7 @@ func (service *ReserveMemorySpaceService) generatePcbAdminStructures(request *dt
 	pcb.SetAllocatedFrames(allocatedFrames)
 
 	// Crear mapeo inicial de la tabla de páginas
-	pcb.PageTable.CreateInitialMapping(request.PcbSize, allocatedFrames, pageSize) // TODO: Por el momento no queremos que construya las tablas de paginas
+	pcb.PageTable.CreateInitialMapping(request.PcbSize, allocatedFrames, pageSize)
 
 	return pcb
 }
