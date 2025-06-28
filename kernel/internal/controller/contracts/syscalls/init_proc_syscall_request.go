@@ -1,8 +1,8 @@
 package contracts
 
 type InitProcSyscallRequest struct {
-	PID      int    `json:"pid"`
-	PC       int    `json:"pc"`
-	FileName string `json:"file_name"`
-	Size     int    `json:"size"`
+	ParentPID          int    `json:"pid"`
+	ParentPC           int    `json:"pc"`
+	NewProcessFileName string `json:"file_name"`
+	NewProcessSize     int    `json:"size"`
 }

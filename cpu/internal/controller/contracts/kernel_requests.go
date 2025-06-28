@@ -14,5 +14,5 @@ type DispatchResponse struct {
 
 type InterruptRequest struct {
 	*dto.ExecutionBasicData
-	Reason string `json:"reason"`
+	Message string `json:"interrupt_message"`
 }

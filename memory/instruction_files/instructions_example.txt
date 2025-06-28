@@ -1,6 +1,5 @@
 NOOP
-IO impresora 1000
 NOOP
-GOTO 5
+GOTO 1
 NOOP
 EXIT

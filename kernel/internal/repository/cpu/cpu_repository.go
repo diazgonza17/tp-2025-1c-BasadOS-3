@@ -46,23 +46,19 @@ func (repository *CpuRepository) DispatchProcess(request *dto.DispatchProcessReq
 	return nil
 }
 
-func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) (*dto.InterruptResponse, errorhandler.ApiError) {
+func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) errorhandler.ApiError {
 	ctx, cancel := context.WithTimeout(context.Background(), defaultSecondsTimeout)
 	defer cancel()
 
 	body, bodyErr := json.Marshal(request)
 	if bodyErr != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, cpuRepositorySerializePayloadError, className, bodyErr)
+		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, cpuRepositorySerializePayloadError, className, bodyErr)
 	}
 
-	response, err := repository.httpClient.Post(ctx, cpuInterruptUrl, gohttpclient.WithBody(body))
+	_, err := repository.httpClient.Post(ctx, cpuInterruptUrl, gohttpclient.WithBody(body))
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, dispatchProcessErrorDetail, className, err)
+		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, dispatchProcessErrorDetail, className, err)
 	}
 
-	var responseEntity dto.InterruptResponse
-	if err = json.Unmarshal(response.Body(), &responseEntity); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, cpuRepositoryDesSerializeResponseError, className, err)
-	}
-	return &responseEntity, nil
+	return nil
 }

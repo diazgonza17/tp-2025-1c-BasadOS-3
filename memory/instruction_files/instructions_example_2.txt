@@ -1,2 +1,5 @@
 NOOP
-INIT_PROC instructions_example_3 13
+NOOP
+NOOP
+GOTO 0
+EXIT

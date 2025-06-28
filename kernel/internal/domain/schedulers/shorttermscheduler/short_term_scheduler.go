@@ -13,20 +13,22 @@ import (
 
 func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 	return &ShortTermScheduler{
-		newsChannel:             data.NewsChannel,
-		readyProcessQueue:       data.ReadyProcessQueue,
-		blockedProcessQueue:     data.BlockedProcessQueue,
-		execProcessQueue:        data.ExecProcessQueue,
-		exitBlockedProcessQueue: data.ExitBlockedProcessQueue,
+		interruptConfirmationChannel: data.InterruptConfirmationChan,
+		newsChannel:                  data.NewsChannel,
+		readyProcessQueue:            data.ReadyProcessQueue,
+		blockedProcessQueue:          data.BlockedProcessQueue,
+		execProcessQueue:             data.ExecProcessQueue,
+		exitBlockedProcessQueue:      data.ExitBlockedProcessQueue,
 	}
 }
 
 type ShortTermScheduler struct {
-	newsChannel             chan dto.SchedulerNew
-	readyProcessQueue       *queue.ProcessQueue
-	blockedProcessQueue     *queue.ProcessQueue
-	execProcessQueue        *queue.ProcessQueue
-	exitBlockedProcessQueue *queue.ProcessQueue
+	interruptConfirmationChannel chan int
+	newsChannel                  chan dto.SchedulerNew
+	readyProcessQueue            *queue.ProcessQueue
+	blockedProcessQueue          *queue.ProcessQueue
+	execProcessQueue             *queue.ProcessQueue
+	exitBlockedProcessQueue      *queue.ProcessQueue
 
 	// Procesos blockeados por dispositivo io
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
@@ -35,11 +37,12 @@ type ShortTermScheduler struct {
 func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
 	shortTermStrategy := scheduler.retrieveSchedulerStrategy(strategyType)
 	shortTermStrategyData := &StrategyInitialData{
-		NewsChannel:             scheduler.newsChannel,
-		ReadyProcessQueue:       scheduler.readyProcessQueue,
-		BlockedProcessQueue:     scheduler.blockedProcessQueue,
-		ExecProcessQueue:        scheduler.execProcessQueue,
-		BlockedProcessByIoQueue: scheduler.blockedProcessByIoQueue,
+		InterruptConfirmationChan: scheduler.interruptConfirmationChannel,
+		NewsChannel:               scheduler.newsChannel,
+		ReadyProcessQueue:         scheduler.readyProcessQueue,
+		BlockedProcessQueue:       scheduler.blockedProcessQueue,
+		ExecProcessQueue:          scheduler.execProcessQueue,
+		BlockedProcessByIoQueue:   scheduler.blockedProcessByIoQueue,
 	}
 
 	shortTermStrategy.SetupStrategy(shortTermStrategyData)

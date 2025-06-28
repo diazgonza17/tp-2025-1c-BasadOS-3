@@ -106,7 +106,7 @@ func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, r *h
 
 	interrupt := entity.Interruption{
 		PID:    interruptRequest.PID,
-		Reason: interruptRequest.Reason,
+		Reason: interruptRequest.Message,
 	}
 	go handler.interruptQueue.Enqueue(&interrupt)
 
