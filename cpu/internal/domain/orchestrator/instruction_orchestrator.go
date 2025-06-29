@@ -8,6 +8,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/executor"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/mmu"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
@@ -16,8 +17,9 @@ import (
 func FactoryOrchestrator(interruptQueue *queue.InterruptQueue) *Orchestrator {
 	memoryRepo := repository.MemoryRepositoryFactory()
 	kernelRepo := repository.KernelRepositoryFactory()
+	memoryManageUnit := mmu.MemoryManagementUnitFactory()
 	fetcherInstruction := fetcher.NewInstructionFetcher(memoryRepo)
-	executorInstruction := executor.NewInstructionExecutor(memoryRepo, kernelRepo)
+	executorInstruction := executor.NewInstructionExecutor(memoryRepo, kernelRepo, memoryManageUnit)
 	return newOrchestrator(fetcherInstruction, executorInstruction, interruptQueue)
 }
 

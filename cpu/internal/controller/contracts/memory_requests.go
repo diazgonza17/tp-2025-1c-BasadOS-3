@@ -2,6 +2,7 @@ package contracts
 
 type ReadMemoryRequest struct {
 	Address string `json:"address"`
+	Size    int    `json:"size"`
 }
 
 type ReadMemoryResponse struct {
