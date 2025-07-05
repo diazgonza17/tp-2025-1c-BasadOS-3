@@ -10,6 +10,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts"
 	syscallsContracts "github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts/syscalls"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller/contracts/testing"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
@@ -25,6 +26,19 @@ import (
 type BaseRegisterDependencyService interface {
 	RegisterIo(name string, ioIp string, ioPort int)
 	RegisterCpu(cpuID, ioIp string, ioPort int)
+}
+
+type HandlerInitialData struct {
+	NewProcessQueue           *queue.ProcessQueue
+	ExitProcessQueue          *queue.ProcessQueue
+	ExecProcessQueue          *queue.ProcessQueue
+	BlockedProcessQueue       *queue.ProcessQueue
+	ReadyProcessQueue         *queue.ProcessQueue
+	SusReadyProcessQueue      *queue.ProcessQueue
+	ShortTermSchedulerNews    chan dto.SchedulerNew
+	MiddleTermSchedulerNews   chan dto.SchedulerNew
+	LongTermSchedulerNews     chan dto.SchedulerNew
+	InterruptConfirmationChan chan int
 }
 
 func KernelHandlerFactory() *KernelHandler {
@@ -49,29 +63,24 @@ type KernelHandler struct {
 	execProcessQueue          *queue.ProcessQueue
 	blockedProcessQueue       *queue.ProcessQueue
 	readyProcessQueue         *queue.ProcessQueue
+	susReadyProcessQueue      *queue.ProcessQueue
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
+	InterruptConfirmationChan chan int
 }
 
-func (handler *KernelHandler) SetupHandler(
-	newProcessQueue,
-	exitProcessQueue,
-	execProcessQueue,
-	blockedProcessQueue,
-	readyProcessQueue *queue.ProcessQueue,
-	shortTermSchedulerNews chan dto.SchedulerNew,
-	middleTermSchedulerNews chan dto.SchedulerNew,
-	longTermSchedulerNews chan dto.SchedulerNew,
-) {
-	handler.newProcessQueue = newProcessQueue
-	handler.exitProcessQueue = exitProcessQueue
-	handler.execProcessQueue = execProcessQueue
-	handler.blockedProcessQueue = blockedProcessQueue
-	handler.readyProcessQueue = readyProcessQueue
-	handler.shortTermSchedulerNews = shortTermSchedulerNews
-	handler.middleTermSchedulerNews = middleTermSchedulerNews
-	handler.longTermSchedulerNews = longTermSchedulerNews
+func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
+	handler.newProcessQueue = data.NewProcessQueue
+	handler.exitProcessQueue = data.ExitProcessQueue
+	handler.execProcessQueue = data.ExecProcessQueue
+	handler.blockedProcessQueue = data.BlockedProcessQueue
+	handler.readyProcessQueue = data.ReadyProcessQueue
+	handler.susReadyProcessQueue = data.SusReadyProcessQueue
+	handler.shortTermSchedulerNews = data.ShortTermSchedulerNews
+	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
+	handler.longTermSchedulerNews = data.LongTermSchedulerNews
+	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -79,11 +88,16 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
 	router.Mux.Post(basePath+"/register/io", handler.registerIoOperation)
 	router.Mux.Post(basePath+"/register/cpu", handler.registerCpuOperation)
+	router.Mux.Post(basePath+"/receive-execution-new", handler.receiveInterruptionConfirmation)
 	router.Mux.Post(basePath+"/io/finish", handler.informIoFinalizationOperation)
 	router.Mux.Post(basePath+"/syscall/init-proc", handler.initProcSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/exit", handler.exitSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/dump-memory", handler.dumpMemorySyscallOperation)
+
+	// Testing methods
+	router.Mux.Post(basePath+"/testing/inyect-new-process", handler.inyectNewProcess)
+	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
 }
 
 // pingOperation godoc
@@ -144,6 +158,30 @@ func (handler *KernelHandler) registerCpuOperation(w http.ResponseWriter, r *htt
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
+func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWriter, r *http.Request) {
+	var request dto.ProcessExecutionNew
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	go func() {
+		handler.execProcessQueue.Mu.Lock()
+		if process := handler.execProcessQueue.FindByPID(request.PID); process != nil {
+			process.PC = request.PC
+		}
+		handler.execProcessQueue.Mu.Unlock()
+
+		handler.InterruptConfirmationChan <- request.PID
+	}()
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
 func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r *http.Request) {
 	var request syscallsContracts.InitProcSyscallRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -155,19 +193,27 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 		return
 	}
 
-	handler.logSyscallOperation(request.PID, enum.InitProcSyscall)
+	handler.logSyscallOperation(request.ParentPID, enum.InitProcSyscall)
 
-	newPID := helpers.GeneratePIDByTimeAndBasePID(request.PID)
-	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.Size)
+	newPID := helpers.GeneratePIDByTimeAndBasePID(request.ParentPC)
+	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.NewProcessSize)
+	newProcess.InstructionsFileName = request.NewProcessFileName
+
+	handler.newProcessQueue.Mu.Lock()
 	handler.newProcessQueue.Enqueue(newProcess)
+	handler.newProcessQueue.Mu.Unlock()
+
 	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")
 
-	handler.longTermSchedulerNews <- dto.SchedulerNew{
+	longTermNew := dto.SchedulerNew{
 		PID:          newPID,
 		ActualStatus: enum.ProcessStatusNew,
 		NewStatus:    enum.ProcessStatusReady,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
+
+	go func() { handler.longTermSchedulerNews <- longTermNew }()
+	handler.newProcessQueue.ItemReleased()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -185,12 +231,21 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 
 	handler.logSyscallOperation(request.PID, enum.ExitSyscall)
 
-	handler.longTermSchedulerNews <- dto.SchedulerNew{
+	longTermSchedulerNew := dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
 		NewStatus:    enum.ProcessStatusExit,
 		Receiver:     enum.SubModuleLongTermScheduler,
 	}
+
+	processInExec := handler.execProcessQueue.FindByPID(request.PID)
+	if processInExec != nil {
+		processInExec.PC = request.PC
+	}
+
+	go func() {
+		handler.longTermSchedulerNews <- longTermSchedulerNew
+	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -223,7 +278,7 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 
 	handler.logSyscallOperation(request.PID, enum.IOSyscall)
 
-	handler.shortTermSchedulerNews <- dto.SchedulerNew{
+	shortTermNew := dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
 		Receiver:     enum.SubModuleShortTermScheduler,
@@ -234,7 +289,14 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		},
 	}
 
-	_ = encoder.EncodeJSON(w, nil, http.StatusAccepted)
+	processInExec := handler.execProcessQueue.FindByPID(request.PID)
+	if processInExec != nil {
+		processInExec.PC = request.PC
+	}
+
+	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
 func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWriter, r *http.Request) {
@@ -250,21 +312,87 @@ func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWrite
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(request.PID) + " finalizo IO y pasa a READY o SUSPENDED_READY")
 
-	handler.shortTermSchedulerNews <- dto.SchedulerNew{
-		PID:       request.PID,
-		NewStatus: enum.ProcessStatusReady,
-		Receiver:  enum.SubModuleShortTermScheduler,
+	shortTermNew := dto.SchedulerNew{
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusBlocked,
+		NewStatus:    enum.ProcessStatusReady,
 	}
-
-	handler.middleTermSchedulerNews <- dto.SchedulerNew{
+	middleTermNew := dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusSuspendedBlocked,
-		Receiver:     enum.SubModuleMiddleTermScheduler,
+		NewStatus:    enum.ProcessStatusSuspendedReady,
 	}
+
+	processInReady := handler.readyProcessQueue.FindByPID(request.PID)
+	if processInReady != nil {
+		processInReady.PC = request.PC
+	}
+	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
+
+	processInSuspendedReady := handler.susReadyProcessQueue.FindByPID(request.PID)
+	if processInSuspendedReady != nil {
+		processInSuspendedReady.PC = request.PC
+	}
+	go func() { handler.middleTermSchedulerNews <- middleTermNew }()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
 func (handler *KernelHandler) logSyscallOperation(PID int, syscall enum.Syscall) {
-	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String() + "\n")
+	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Solicitó syscall: " + syscall.String())
+}
+
+// Testing methods
+func (handler *KernelHandler) inyectReadyProcess(w http.ResponseWriter, r *http.Request) {
+	var request testing.InyectReadyProcess
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	newReadyPcb := entity.NewPCB(request.PID, request.PC, enum.ProcessStatusReady, request.Size)
+	newReadyPcb.InstructionsFileName = request.InstructionsFileName
+
+	go func() {
+		handler.readyProcessQueue.Mu.Lock()
+		handler.readyProcessQueue.Enqueue(newReadyPcb)
+		handler.readyProcessQueue.Mu.Unlock()
+		handler.readyProcessQueue.ItemReleased()
+	}()
+	handler.shortTermSchedulerNews <- dto.SchedulerNew{
+		PID:          newReadyPcb.PID,
+		ActualStatus: newReadyPcb.Status,
+		NewStatus:    enum.ProcessStatusExec,
+	}
+}
+
+func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Request) {
+	var request testing.InyectNewProcess
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	newPcb := entity.NewPCB(request.PID, request.PC, enum.ProcessStatusNew, request.Size)
+	newPcb.InstructionsFileName = request.InstructionsFileName
+
+	go func() {
+		handler.newProcessQueue.Mu.Lock()
+		handler.newProcessQueue.Enqueue(newPcb)
+		handler.newProcessQueue.Mu.Unlock()
+		handler.newProcessQueue.ItemReleased()
+	}()
+	handler.longTermSchedulerNews <- dto.SchedulerNew{
+		PID:          newPcb.PID,
+		ActualStatus: newPcb.Status,
+		NewStatus:    enum.ProcessStatusExec,
+	}
 }

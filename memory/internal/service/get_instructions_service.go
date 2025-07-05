@@ -3,43 +3,52 @@ package service
 import (
 	"context"
 	"fmt"
-	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
-	"os"
-	"path/filepath"
-	"runtime"
-	"strings"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/helpers"
 )
 
 func GetInstructionsServiceFactory() *GetInstructionsService {
-	return newGetInstructionsService()
+	loader := helpers.NewInstructionsFileLoader()
+	return newGetInstructionsService(loader)
 }
 
-func newGetInstructionsService() *GetInstructionsService {
-	return &GetInstructionsService{}
+func newGetInstructionsService(loader *helpers.InstructionsFileLoader) *GetInstructionsService {
+	return &GetInstructionsService{
+		instructionsLoader: loader,
+	}
 }
 
 type GetInstructionsService struct {
+	instructionsLoader *helpers.InstructionsFileLoader
 }
 
-func (service *GetInstructionsService) Execute(_ context.Context, req *contracts.PIDRequest) (*contracts.InstructionsResponse, error) {
-	_, currentFile, _, _ := runtime.Caller(0)
-	projectRoot := filepath.Join(filepath.Dir(currentFile), "..", "..", "..")
-
-	filePath := filepath.Join(projectRoot, "memory/instruction_files", fmt.Sprintf("/%s.txt", req.InstructionsFileName))
-
-	content, err := os.ReadFile(filePath)
+func (service *GetInstructionsService) GetInstructions(ctx context.Context, req *contracts.PIDRequest) (*contracts.InstructionsResponse, error) {
+	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)
 	if err != nil {
-		if os.IsNotExist(err) {
-			shared.Logger().Error("not found instructions file with name: " + req.InstructionsFileName + ".txt")
-		}
-		return nil, err
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsServiceClassName, err)
 	}
 
-	lines := strings.Split(strings.TrimSpace(string(content)), "\n")
+	instructionsResponse := &contracts.InstructionsResponse{
+		Instructions: instructions,
+	}
 
-	return &contracts.InstructionsResponse{
-		Instructions: lines,
-	}, nil
+	return instructionsResponse, nil
+}
 
+func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError) {
+
+	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsServiceClassName, err)
+	}
+	if len(instructions)-1 < req.Line {
+		return nil, errorhandler.NewBadRequestApiError(ctx, "invalid line", getInstructionsByLineServiceClassName, fmt.Errorf("line %d not found in file %s", req.Line, req.InstructionsFileName))
+	}
+
+	instructionLineResponse := &contracts.InstructionResponse{
+		Instruction: instructions[req.Line],
+	}
+
+	return instructionLineResponse, nil
 }

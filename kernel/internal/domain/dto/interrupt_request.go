@@ -1,5 +1,6 @@
 package dto
 
 type InterruptRequest struct {
-	Interrupt string `json:"interrupt"`
+	PID              int    `json:"pid"`
+	InterruptMessage string `json:"interrupt_message"`
 }

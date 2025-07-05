@@ -88,3 +88,16 @@ func (repository *KernelRepository) sendSyscall(ctx context.Context, request *dt
 
 	return nil
 }
+
+func (repository *KernelRepository) SendInterruptConfirmation(ctx context.Context, request *dto.InterruptConfirmationRequest) error {
+	body, err := json.Marshal(request)
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize interrupt request", kernelRepositoryClass, err)
+	}
+
+	if _, err = repository.httpClient.Post(ctx, "/receive-execution-new", gohttpclient.WithBody(body)); err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send interrupt to kernel", kernelRepositoryClass, err)
+	}
+
+	return nil
+}

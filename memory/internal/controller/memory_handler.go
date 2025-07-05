@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/service"
 	"net/http"
 
@@ -13,11 +15,10 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 )
 
 type BaseReserveMemorySpaceService interface {
-	Execute(ctx context.Context, request *contracts.MemorySpaceAvailabilityRequest) (*contracts.MemorySpaceAvailabilityResponse, error)
+	Execute(ctx context.Context, request *dto.ReserveMemorySpaceRequest) errorhandler.ApiError
 }
 
 type BaseGetMemorySpaceService interface {
@@ -25,11 +26,8 @@ type BaseGetMemorySpaceService interface {
 }
 
 type BaseGetInstructionsService interface {
-	Execute(ctx context.Context, request *contracts.PIDRequest) (*contracts.InstructionsResponse, error)
-}
-
-type BaseGetInstructionByLineService interface {
-	Execute(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError)
+	GetInstructions(ctx context.Context, request *contracts.PIDRequest) (*contracts.InstructionsResponse, error)
+	GetInstructionByLine(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError)
 }
 
 type BaseFreeMemorySpaceService interface {
@@ -42,38 +40,38 @@ func MemoryHandlerFactory() baserest.Handler {
 		service.ReserveMemorySpaceServiceFactory(),
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
-		service.GetInstructionByLineServiceFactory(),
-		service.FreeMemorySpaceServiceFactory(),
 	)
 }
 
-func newMemoryHandler(automapper mapper.Mapper, reserveMemorySpaceService BaseReserveMemorySpaceService, getMemorySpaceService BaseGetMemorySpaceService, getInstructionsService BaseGetInstructionsService, getInstructionByLineService BaseGetInstructionByLineService, freeMemorySpaceService BaseFreeMemorySpaceService) *memoryHandler {
+func newMemoryHandler(
+	mapper mapper.Mapper,
+	reserveMemorySpaceService BaseReserveMemorySpaceService,
+	getMemorySpaceService BaseGetMemorySpaceService,
+	getInstructionsService BaseGetInstructionsService,
+) *memoryHandler {
 	return &memoryHandler{
-		autoMapper:                  automapper,
-		reserveMemorySpaceService:   reserveMemorySpaceService,
-		getMemorySpaceService:       getMemorySpaceService,
-		getInstructionsService:      getInstructionsService,
-		getInstructionByLineService: getInstructionByLineService,
-		freeMemorySpaceService:      freeMemorySpaceService,
+		autoMapper:                mapper,
+		reserveMemorySpaceService: reserveMemorySpaceService,
+		getMemorySpaceService:     getMemorySpaceService,
+		getInstructionsService:    getInstructionsService,
 	}
 }
 
 type memoryHandler struct {
-	autoMapper                  mapper.Mapper
-	reserveMemorySpaceService   BaseReserveMemorySpaceService
-	getMemorySpaceService       BaseGetMemorySpaceService
-	getInstructionsService      BaseGetInstructionsService
-	getInstructionByLineService BaseGetInstructionByLineService
-	freeMemorySpaceService      BaseFreeMemorySpaceService
+	autoMapper                mapper.Mapper
+	reserveMemorySpaceService BaseReserveMemorySpaceService
+	getMemorySpaceService     BaseGetMemorySpaceService
+	getInstructionsService    BaseGetInstructionsService
+	freeMemorySpaceService    BaseFreeMemorySpaceService
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
-	router.Mux.Get(basePath+"/memory-free-space", handler.getFreeMemorySpaceOperation)
-	router.Mux.Post(basePath+"/reserve-memory-space", handler.reserveMemorySpaceOperation)
-	router.Mux.Post(basePath+"/pid/instructions", handler.getInstructionsByPIDOperation)
+	router.Mux.Get(basePath+"/available-space", handler.getAvailableSpaceOperation)
+	router.Mux.Post(basePath+"/reserve-space", handler.reserveSpaceOperation)
+	router.Mux.Post(basePath+"/pid/instructions", handler.getInstructionsOperation)
 	router.Mux.Post(basePath+"/pid/instruction-line", handler.getInstructionByLineOperation)
-	router.Mux.Post(basePath+"/pid/free-memory-space", handler.freeMemorySpaceOperation)
+	router.Mux.Post(basePath+"/release-space", handler.releaseSpaceOperation)
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -84,7 +82,7 @@ func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Reque
 	_ = encoder.EncodeJSON(w, responseBody, http.StatusOK)
 }
 
-func (handler *memoryHandler) reserveMemorySpaceOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *memoryHandler) reserveSpaceOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	var request contracts.MemorySpaceAvailabilityRequest
@@ -97,17 +95,21 @@ func (handler *memoryHandler) reserveMemorySpaceOperation(w http.ResponseWriter,
 		return
 	}
 
-	result, err := handler.reserveMemorySpaceService.Execute(ctx, &request)
-	if err != nil {
-		apiErr := errorhandler.NewInternalServerApiError(ctx, "reserve memory", "error reserving memory space", className, err)
-		_ = encoder.EncodeJSON(w, apiErr, http.StatusInternalServerError)
+	var reserveMemoryRequest dto.ReserveMemorySpaceRequest
+	if err := handler.autoMapper.Map(request, &reserveMemoryRequest); err != nil {
+		apiErr := errorhandler.NewBadRequestApiError(ctx, "error mapping request", className, err)
+		_ = encoder.EncodeJSON(w, apiErr, http.StatusBadRequest)
+	}
+
+	if err := handler.reserveMemorySpaceService.Execute(ctx, &reserveMemoryRequest); err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
 		return
 	}
 
-	_ = encoder.EncodeJSON(w, result, http.StatusOK)
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-func (handler *memoryHandler) getFreeMemorySpaceOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *memoryHandler) getAvailableSpaceOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	result, err := handler.getMemorySpaceService.Execute(ctx)
@@ -120,7 +122,7 @@ func (handler *memoryHandler) getFreeMemorySpaceOperation(w http.ResponseWriter,
 	_ = encoder.EncodeJSON(w, result, http.StatusOK)
 }
 
-func (handler *memoryHandler) getInstructionsByPIDOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *memoryHandler) getInstructionsOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	var request contracts.PIDRequest
@@ -133,7 +135,7 @@ func (handler *memoryHandler) getInstructionsByPIDOperation(w http.ResponseWrite
 		return
 	}
 
-	result, err := handler.getInstructionsService.Execute(ctx, &request)
+	result, err := handler.getInstructionsService.GetInstructions(ctx, &request)
 	if err != nil {
 		apiErr := errorhandler.NewNotFoundApiError(ctx, "get pid instructions", err.Error(), className)
 		_ = encoder.EncodeJSON(w, apiErr, http.StatusNotFound)
@@ -156,7 +158,7 @@ func (handler *memoryHandler) getInstructionByLineOperation(w http.ResponseWrite
 		return
 	}
 
-	result, err := handler.getInstructionByLineService.Execute(ctx, &request)
+	result, err := handler.getInstructionsService.GetInstructionByLine(ctx, &request)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, err, http.StatusNotFound)
 		return
@@ -165,7 +167,7 @@ func (handler *memoryHandler) getInstructionByLineOperation(w http.ResponseWrite
 	_ = encoder.EncodeJSON(w, result, http.StatusOK)
 }
 
-func (handler *memoryHandler) freeMemorySpaceOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *memoryHandler) releaseSpaceOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	var request contracts.FreeMemorySpaceRequest

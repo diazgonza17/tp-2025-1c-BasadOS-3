@@ -1,6 +1,7 @@
 package servicelocator
 
 import (
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
@@ -51,15 +52,15 @@ type ServiceLocator struct {
 	queuesByIo           map[string]*queue.IoRequestQueue
 }
 
-// ReturnCpuInstance it returns a instance of cpuRepository
+// RetrieveCpuInstance it returns a instance of cpuRepository
 // which is not executing any pid.
 // If there are not one available, it returns null.
-func (sl *ServiceLocator) ReturnCpuInstance(pid int) repository.BaseCpuRepository {
+func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuRepository {
 	if len(sl.cpuRepositories) == 0 {
 		return nil
 	}
 
-	var indexToReturn int
+	indexToReturn := -1
 	for i, cpuRepository := range sl.cpuRepositories {
 		if _, ok := sl.pidByCpuInExecution[cpuRepository.GetID()]; !ok {
 			indexToReturn = i
@@ -67,9 +68,35 @@ func (sl *ServiceLocator) ReturnCpuInstance(pid int) repository.BaseCpuRepositor
 		}
 	}
 
+	if indexToReturn < 0 {
+		return nil
+	}
+
 	sl.pidByCpuInExecution[sl.cpuRepositories[indexToReturn].GetID()] = pid
+	return sl.cpuRepositories[indexToReturn]
+}
+
+func (sl *ServiceLocator) RetrieveUsedCpuByPid(pid int) repository.BaseCpuRepository {
+	var indexToReturn int
+	for i, cpuRepository := range sl.cpuRepositories {
+		pidInExecution, ok := sl.pidByCpuInExecution[cpuRepository.GetID()]
+		if ok && pidInExecution == pid {
+			indexToReturn = i
+			break
+		}
+	}
 
 	return sl.cpuRepositories[indexToReturn]
+}
+
+func (sl *ServiceLocator) ReplaceCpuInstance(interruptedPid, newPid int) {
+	for _, cpuRepository := range sl.cpuRepositories {
+		pidInExecution, ok := sl.pidByCpuInExecution[cpuRepository.GetID()]
+		if ok && pidInExecution == interruptedPid {
+			sl.pidByCpuInExecution[cpuRepository.GetID()] = newPid
+			break
+		}
+	}
 }
 
 // ReturnIoInstance it returns a instance of ioRepository
@@ -84,6 +111,7 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 		return repo
 	}
 
+	shared.Logger().Error("ServiceLocator: There is no io device registered with name: " + ioName)
 	return nil
 }
 

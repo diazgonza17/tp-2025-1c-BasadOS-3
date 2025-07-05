@@ -1,1 +1,2 @@
-IO impresora 5000
+NOOP
+NOOP
