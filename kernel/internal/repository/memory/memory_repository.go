@@ -98,7 +98,7 @@ func (repository *MemoryRepository) FreeMemorySpace(ctx context.Context, request
 	}
 
 	response, err := repository.httpClient.Post(ctx,
-		"/pid/free-memory-space",
+		suspendProcessUrl,
 		gohttpclient.WithBody(requestBody),
 		gohttpclient.WithHeader("Content-Type", "application/json"),
 	)
