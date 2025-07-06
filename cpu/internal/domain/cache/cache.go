@@ -26,5 +26,7 @@ type PageCache struct {
 }
 
 func (tlb *PageCache) RetrievePage(pageNumber int) string {
+	// chequear numero de entradas de la config, si es 0 esta deshabilitada
+
 	return ""
 }

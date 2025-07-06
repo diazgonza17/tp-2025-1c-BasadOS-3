@@ -44,6 +44,7 @@ func (tlb *TranslationLookAsideBuffer) Translate(reqData *TranslateTlbData) (enu
 	}
 
 	// agregar logica para que recorra la lista buscando la direccion y si la tiene devuelva TLB hit + direccion fisica, en caso que no TLB miss
+
 	return enum.TlbHitResult, ""
 }
 
