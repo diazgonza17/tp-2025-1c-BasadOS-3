@@ -1,9 +1,11 @@
 package mmu
 
 import (
+	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/cache"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/tlb"
+	"math"
 )
 
 func MemoryManagementUnitFactory() *MemoryManagementUnit {
@@ -25,30 +27,28 @@ type MemoryManagementUnit struct {
 	tlb   *tlb.TranslationLookAsideBuffer
 }
 
-func (mmu *MemoryManagementUnit) Translate(logicDirection int) string {
-	// Calculo nro pagina
+func (mmu *MemoryManagementUnit) Translate(pid int, logicalDirection int) string {
+	cpuConfig := shared.GetCpuConfig()
+	numberOfLevels := cpuConfig.NumberOfLevels
+	entriesPerPage := cpuConfig.EntriesPerPage
 
-	tlbResult, _ := mmu.tlb.Translate(logicDirection)
-	if tlbResult == enum.TlbMissResult {
-		// TODO: No hay tlb o fallo --> loggear y seguir
+	entries := make([]int, numberOfLevels)
+	pageNumber := int(math.Floor(float64(logicalDirection / cpuConfig.PageSize)))
+	_ = logicalDirection % cpuConfig.PageSize // Offset
+
+	for entryIndex := range entries {
+		entries[entryIndex] = mmu.buildEntryByLevel(entriesPerPage, numberOfLevels, pageNumber, entryIndex)
 	}
 
-	//TODO: luego de consultarle a la memoria la direccion pasarsela a TLB "receiveEntry"
+	// offset := logicalDirection % pageSize
+	if tlbResult, tlbPhysicalDir := mmu.tlb.Translate(pageNumber); tlbResult == enum.TlbMissResult {
+		return tlbPhysicalDir // Retorna la direccion logica
+	}
 
-	//pageSize := shared.GetCpuConfig().PageSize
-	//numberOfLevels := shared.GetCpuConfig().NumberOfLevels
-
-	//pageNumber := logicDirection / pageSize
-	//displacement := logicDirection % pageSize
-	//
-	//entries := make([]int, numberOfLevels)
-	//divisor := 1
-	//
-	//for x := 1; x <= numberOfLevels; x++ {
-	//	exp := math.Pow(float64(entriesPerTable))
-	//}
-
-	// Calculo el desplazamiento
-	// Calculo la entrada del nivel "x"
 	return ""
+}
+
+func (mmu *MemoryManagementUnit) buildEntryByLevel(entriesPerPage, numberOfLevels, pageNumber, entryIndex int) int {
+	aux := math.Floor(float64(pageNumber/entriesPerPage ^ (numberOfLevels - entryIndex)))
+	return int(aux) % entriesPerPage
 }

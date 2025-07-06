@@ -26,7 +26,7 @@ type TranslationLookAsideBuffer struct {
 	replacement string
 }
 
-func (tlb *TranslationLookAsideBuffer) Translate(logicalDirection int) (enum.TlbResult, string) {
+func (tlb *TranslationLookAsideBuffer) Translate(pageNumber int) (enum.TlbResult, string) {
 	if shared.GetCpuConfig().TlbEntries == 0 {
 		return enum.TlbMissResult, "" //TLB Miss
 	}

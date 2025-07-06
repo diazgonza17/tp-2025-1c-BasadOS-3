@@ -113,7 +113,7 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *d
 		return logicDirErr
 	}
 
-	physicalDirection := executor.mmu.Translate(logicalDirection)
+	physicalDirection := executor.mmu.Translate(execData.PID, logicalDirection)
 
 	req := &contracts.ReadMemoryRequest{
 		Address: physicalDirection,
@@ -135,8 +135,8 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *
 		shared.Logger().Error(fmt.Sprintf("Invalid Logic direction %s", instruction.FirstOperand))
 		return logicDirErr
 	}
-	
-	physicalDirection := executor.mmu.Translate(logicalDirection)
+
+	physicalDirection := executor.mmu.Translate(execData.PID, logicalDirection)
 
 	req := &contracts.WriteMemoryRequest{
 		Address: physicalDirection,
