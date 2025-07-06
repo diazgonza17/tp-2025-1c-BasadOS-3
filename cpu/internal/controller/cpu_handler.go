@@ -40,6 +40,7 @@ func (handler *cpuHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping-kernel", handler.pingKernelOperation)
 	router.Mux.Post(basePath+"/dispatch", handler.dispatchOperation)
 	router.Mux.Post(basePath+"/interrupt", handler.receiveInterruptOperation)
+	router.Mux.Post(basePath+"/suspended-process", handler.suspendedProcessOperation)
 }
 
 func (handler *cpuHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -112,4 +113,8 @@ func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, r *h
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 
+}
+
+func (handler *cpuHandler) suspendedProcessOperation(w http.ResponseWriter, r *http.Request) {
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }

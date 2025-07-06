@@ -40,7 +40,7 @@ type TranslationLookAsideBuffer struct {
 
 func (tlb *TranslationLookAsideBuffer) Translate(reqData *TranslateTlbData) (enum.TlbResult, string) {
 	if shared.GetCpuConfig().TlbEntries == 0 {
-		return enum.TlbMissResult, "" //TLB Miss
+		return enum.TlbMissResult, ""
 	}
 
 	// agregar logica para que recorra la lista buscando la direccion y si la tiene devuelva TLB hit + direccion fisica, en caso que no TLB miss
