@@ -6,27 +6,39 @@ import (
 	"strings"
 )
 
-func TranslationLookAsideBufferFactory() *TranslationLookAsideBuffer {
-	return newTlb()
+type TranslateTlbData struct {
+	Pid        int
+	Entries    []int
+	PageNumber int
+	Offset     int
 }
 
-func newTlb() *TranslationLookAsideBuffer {
+func TranslationLookAsideBufferFactory() *TranslationLookAsideBuffer {
 	config := shared.GetCpuConfig()
 
+	entries := make([]TranslationLookAsideBufferEntry, 0, config.TlbEntries)
+	replacementAlgorithm := strings.ToUpper(config.TlbReplacement)
+	capacity := config.TlbEntries
+
+	return newTlb(entries, capacity, replacementAlgorithm)
+}
+
+func newTlb(entries []TranslationLookAsideBufferEntry, capacity int, replacementAlgorithm string) *TranslationLookAsideBuffer {
+
 	return &TranslationLookAsideBuffer{
-		entries:     make([]TranslationLookAsideBufferEntry, 0, config.TlbEntries),
-		capacity:    config.TlbEntries,
-		replacement: strings.ToUpper(config.TlbReplacement),
+		entries:              entries,
+		capacity:             capacity,
+		replacementAlgorithm: replacementAlgorithm,
 	}
 }
 
 type TranslationLookAsideBuffer struct {
-	entries     []TranslationLookAsideBufferEntry
-	capacity    int
-	replacement string
+	entries              []TranslationLookAsideBufferEntry
+	capacity             int
+	replacementAlgorithm string
 }
 
-func (tlb *TranslationLookAsideBuffer) Translate(pageNumber int) (enum.TlbResult, string) {
+func (tlb *TranslationLookAsideBuffer) Translate(reqData *TranslateTlbData) (enum.TlbResult, string) {
 	if shared.GetCpuConfig().TlbEntries == 0 {
 		return enum.TlbMissResult, "" //TLB Miss
 	}
@@ -40,7 +52,7 @@ func (tlb *TranslationLookAsideBuffer) receiveEntry(newEntry TranslationLookAsid
 }
 
 func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry TranslationLookAsideBufferEntry) {
-	switch tlb.replacement {
+	switch tlb.replacementAlgorithm {
 	case "FIFO":
 		tlb.replaceFIFO(newEntry)
 		break

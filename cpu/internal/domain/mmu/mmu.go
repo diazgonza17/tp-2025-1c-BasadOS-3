@@ -34,14 +34,19 @@ func (mmu *MemoryManagementUnit) Translate(pid int, logicalDirection int) string
 
 	entries := make([]int, numberOfLevels)
 	pageNumber := int(math.Floor(float64(logicalDirection / cpuConfig.PageSize)))
-	_ = logicalDirection % cpuConfig.PageSize // Offset
+	offset := logicalDirection % cpuConfig.PageSize
 
 	for entryIndex := range entries {
 		entries[entryIndex] = mmu.buildEntryByLevel(entriesPerPage, numberOfLevels, pageNumber, entryIndex)
 	}
 
-	// offset := logicalDirection % pageSize
-	if tlbResult, tlbPhysicalDir := mmu.tlb.Translate(pageNumber); tlbResult == enum.TlbMissResult {
+	tlbReqData := &tlb.TranslateTlbData{
+		Pid:        pid,
+		Entries:    entries,
+		PageNumber: pageNumber,
+		Offset:     offset,
+	}
+	if tlbResult, tlbPhysicalDir := mmu.tlb.Translate(tlbReqData); tlbResult == enum.TlbMissResult {
 		return tlbPhysicalDir // Retorna la direccion logica
 	}
 
