@@ -110,7 +110,7 @@ func (repository *MemoryRepository) FreeMemorySpace(ctx context.Context, request
 	return freeMemorySpaceResponse, nil
 }
 
-func (repository *MemoryRepository) InformProcessSuspended(ctx context.Context, request *dto.SuspendedProcessNotification) errorhandler.ApiError {
+func (repository *MemoryRepository) InformProcessSuspended(ctx context.Context, request *dto.PidProcessNotification) errorhandler.ApiError {
 
 	body, bodyErr := json.Marshal(request)
 	if bodyErr != nil {
@@ -120,6 +120,20 @@ func (repository *MemoryRepository) InformProcessSuspended(ctx context.Context, 
 	_, err := repository.httpClient.Post(ctx, suspendedProcessUrl, gohttpclient.WithBody(body))
 	if err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, repo2.InformeSuspendProcessError, className, err)
+	}
+
+	return nil
+}
+
+func (repository *MemoryRepository) DumpOperation(ctx context.Context, request *dto.PidProcessNotification) errorhandler.ApiError {
+	body, bodyErr := json.Marshal(request)
+	if bodyErr != nil {
+		return errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)
+	}
+
+	_, err := repository.httpClient.Post(ctx, dumpMemoryUrl, gohttpclient.WithBody(body))
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, "fail dumping memory", className, err)
 	}
 
 	return nil

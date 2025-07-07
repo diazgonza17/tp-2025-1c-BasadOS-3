@@ -64,7 +64,7 @@ func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) er
 	return nil
 }
 
-func (repository *CpuRepository) NotifySuspendProcess(request *dto.SuspendedProcessNotification) errorhandler.ApiError {
+func (repository *CpuRepository) NotifySuspendProcess(request *dto.PidProcessNotification) errorhandler.ApiError {
 	ctx := context.Background()
 
 	body, bodyErr := json.Marshal(request)
