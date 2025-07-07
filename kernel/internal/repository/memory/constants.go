@@ -1,8 +1,12 @@
 package repository
 
-const memoryRepositoryClass = "MemoryRepository"
+const (
+	className                  = "MemoryRepository"
+	memoryRepositoryErrorTitle = "Memory repository error"
+)
 
 const (
-	releaseSpaceUrl = "/release-space"
-	reserveSpaceUrl = "/reserve-space"
+	releaseSpaceUrl     = "/release-space"
+	reserveSpaceUrl     = "/reserve-space"
+	suspendedProcessUrl = "/suspended-process"
 )
