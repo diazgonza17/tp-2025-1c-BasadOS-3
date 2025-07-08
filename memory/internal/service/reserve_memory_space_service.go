@@ -16,14 +16,24 @@ import (
 )
 
 func ReserveMemorySpaceServiceFactory() *ReserveMemorySpaceService {
-	return newReserveMemoryServiceFactory()
+	memoryConfig := shared.GetMemoryConfig()
+
+	framesAllocator := allocators.NewFramesAllocator(memoryConfig.NumberOfLevels)
+	pagesBuilder := builders.NewPageTableBuilder(memoryConfig.NumberOfLevels, memoryConfig.EntriesPerPage)
+
+	return newReserveMemoryServiceFactory(pagesBuilder, framesAllocator)
 }
 
-func newReserveMemoryServiceFactory() *ReserveMemorySpaceService {
-	return &ReserveMemorySpaceService{}
+func newReserveMemoryServiceFactory(pagesBuilder *builders.PageTableBuilder, framesAllocator *allocators.FramesAllocator) *ReserveMemorySpaceService {
+	return &ReserveMemorySpaceService{
+		pagesBuilder:    pagesBuilder,
+		framesAllocator: framesAllocator,
+	}
 }
 
 type ReserveMemorySpaceService struct {
+	pagesBuilder    *builders.PageTableBuilder
+	framesAllocator *allocators.FramesAllocator
 }
 
 func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *dto.ReserveMemorySpaceRequest) errorhandler.ApiError {
@@ -59,7 +69,7 @@ func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *
 	// Genera la entidad PCB en memoria
 	pcbInMemory := service.generatePcbAdminStructures(request, allocatedFrames)
 
-	// Registrar PCB creado en memoria
+	// Registrar el PCB creado en memoria
 	realMemory.RegisterPCB(pcbInMemory)
 
 	shared.Logger().Info("PCB for PID %d successfully created and registered", request.PID)
@@ -101,19 +111,14 @@ func (service *ReserveMemorySpaceService) reserveRealMemory(ctx context.Context,
 }
 
 func (service *ReserveMemorySpaceService) generatePcbAdminStructures(request *dto.ReserveMemorySpaceRequest, allocatedFrames []int) *entity.PcbInMemory {
-	tableLevels := shared.GetMemoryConfig().NumberOfLevels
-	entriesPerLevel := shared.GetMemoryConfig().EntriesPerPage
-
 	// Crear la entidad representante del PCB en la memoria
 	pcb := entity.NewPcbInMemory(request.PID, request.PcbSize)
 
-	// Buildea las tablas de paginas vacias
-	pageTableBuilder := builders.NewPageTableBuilder(tableLevels, entriesPerLevel)
-	pageTableBuilder.BuildMultiLevelTable(pcb)
+	// Construye las tablas de paginas vacias
+	service.pagesBuilder.BuildMultiLevelTable(pcb)
 
-	// Alloca los frames en las paginas
-	framesAllocator := allocators.NewFramesAllocator(tableLevels)
-	framesAllocator.Allocate(pcb, allocatedFrames)
+	// Aloca los frames en las paginas
+	service.framesAllocator.Allocate(pcb, allocatedFrames)
 
 	return pcb
 }
