@@ -62,8 +62,6 @@ func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *
 	// Registrar PCB creado en memoria
 	realMemory.RegisterPCB(pcbInMemory)
 
-	// Construye las tablas del proceso
-
 	shared.Logger().Info("PCB for PID %d successfully created and registered", request.PID)
 
 	return nil

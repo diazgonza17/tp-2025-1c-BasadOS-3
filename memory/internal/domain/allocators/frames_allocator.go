@@ -31,9 +31,9 @@ func (allocator *FramesAllocator) allocateFrames(table *entity.PageTable, frameI
 		return
 	}
 
-	for _, entry := range table.Entries {
-		if entry != nil && entry.PageTable != nil {
-			allocator.allocateFrames(entry.PageTable, frameIndex, allocatedFrames)
+	for i := range table.Entries {
+		if table.Entries[i] != nil && table.Entries[i].PageTable != nil {
+			allocator.allocateFrames(table.Entries[i].PageTable, frameIndex, allocatedFrames)
 		}
 	}
 }
