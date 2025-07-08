@@ -1,7 +1,9 @@
 package mmu
 
 import (
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/cache"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/tlb"
@@ -27,36 +29,55 @@ type MemoryManagementUnit struct {
 	tlb   *tlb.TranslationLookAsideBuffer
 }
 
-func (mmu *MemoryManagementUnit) Translate(pid int, logicalDirection int) string {
+func (mmu *MemoryManagementUnit) ParseLogicalDirection(pid int, logicalDirection int) (pageNum int, offset int, entries []int) {
 	cpuConfig := shared.GetCpuConfig()
 	numberOfLevels := cpuConfig.NumberOfLevels
 	entriesPerPage := cpuConfig.EntriesPerPage
 	pageSize := cpuConfig.PageSize
 
-	entries := make([]int, numberOfLevels)
+	entries = make([]int, numberOfLevels)
 	pageNumber := int(math.Floor(float64(logicalDirection / pageSize)))
-	offset := logicalDirection % pageSize
+	offset = logicalDirection % pageSize
 
 	for entryIndex := range entries {
 		entries[entryIndex] = mmu.buildEntryByLevel(entriesPerPage, numberOfLevels, pageNumber, entryIndex)
 	}
 
-	// Falta el llamado a la cache de paginas
+	return pageNumber, offset, entries
+}
 
-	tlbReqData := &tlb.TranslateTlbData{
+func (mmu *MemoryManagementUnit) ReadByte(pid int, logicalDirection int) (string, string) {
+	pageNumber, offset, entries := mmu.ParseLogicalDirection(pid, logicalDirection)
+
+	retrievePageCacheData := &cache.RetrievePageCacheData{
 		Pid:        pid,
-		Entries:    entries,
 		PageNumber: pageNumber,
-		Offset:     offset,
 	}
-	if tlbResult, tlbPhysicalDir := mmu.tlb.Translate(tlbReqData); tlbResult != enum.TlbMissResult {
-		return tlbPhysicalDir // Retorna la direccion logica
+	if cacheResult, cacheEntry := mmu.cache.RetrievePage(retrievePageCacheData); cacheResult == enum.CacheHitResult {
+		physicalDirection := fmt.Sprintf("%d%d", cacheEntry.FrameNumber, offset)
+		readByte := cacheEntry.Data[offset]
+		return physicalDirection, readByte
 	}
 
-	// Llama a la memoria pidiendo las paginas de ese proceso
+	var physicalDirection string
 
-	// Ultimo paso: Actualiza la tlb y la cache
-	return ""
+	retrieveFrameTlbData := &tlb.RetrieveFrameTlbData{
+		Pid:        pid,
+		PageNumber: pageNumber,
+	}
+	if tlbResult, tlbFrame := mmu.tlb.RetrieveFrame(retrieveFrameTlbData); tlbResult == enum.TlbHitResult {
+		physicalDirection = fmt.Sprintf("%d%d", tlbFrame, offset)
+
+		return physicalDirection, ""
+	}
+
+	// Llama a la memoria pidiendo la tabla de paginas
+
+	// Con esa tabla de paginas obtiene el frame y llama a la memoria para leer esa direccion fisica
+
+	// Actualiza la TLB y la Caché
+
+	return "", ""
 }
 
 func (mmu *MemoryManagementUnit) buildEntryByLevel(entriesPerPage, numberOfLevels, pageNumber, entryIndex int) int {

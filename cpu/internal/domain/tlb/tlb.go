@@ -1,34 +1,33 @@
 package tlb
 
 import (
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"strings"
 )
 
-type TranslateTlbData struct {
+type RetrieveFrameTlbData struct {
 	Pid        int
-	Entries    []int
 	PageNumber int
-	Offset     int
 }
 
 func TranslationLookAsideBufferFactory() *TranslationLookAsideBuffer {
 	config := shared.GetCpuConfig()
 
 	entries := make([]TranslationLookAsideBufferEntry, 0, config.TlbEntries)
-	replacementAlgorithm := strings.ToUpper(config.TlbReplacement)
 	capacity := config.TlbEntries
+	replacement := strings.ToUpper(config.TlbReplacement)
 
-	return newTlb(entries, capacity, replacementAlgorithm)
+	return newTlb(entries, capacity, replacement)
 }
 
-func newTlb(entries []TranslationLookAsideBufferEntry, capacity int, replacementAlgorithm string) *TranslationLookAsideBuffer {
+func newTlb(entries []TranslationLookAsideBufferEntry, capacity int, replacement string) *TranslationLookAsideBuffer {
 
 	return &TranslationLookAsideBuffer{
 		entries:              entries,
 		capacity:             capacity,
-		replacementAlgorithm: replacementAlgorithm,
+		replacementAlgorithm: replacement,
 	}
 }
 
@@ -38,14 +37,26 @@ type TranslationLookAsideBuffer struct {
 	replacementAlgorithm string
 }
 
-func (tlb *TranslationLookAsideBuffer) Translate(reqData *TranslateTlbData) (enum.TlbResult, string) {
+func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbData) (enum.TlbResult, int) {
 	if shared.GetCpuConfig().TlbEntries == 0 {
-		return enum.TlbMissResult, ""
+		return enum.TlbMissResult, 0
 	}
 
-	// agregar logica para que recorra la lista buscando la direccion y si la tiene devuelva TLB hit + direccion fisica, en caso que no TLB miss
+	for i := range tlb.entries {
+		entry := &tlb.entries[i]
+		if entry.PID == reqData.Pid && entry.PageNumber == reqData.PageNumber {
+			shared.Logger().Info(
+				fmt.Sprintf("## PID: %d - TLB Hit - Pagina: %d", entry.PID, entry.PageNumber),
+			)
+			return enum.TlbHitResult, entry.FrameNumber
+		}
+	}
 
-	return enum.TlbHitResult, ""
+	shared.Logger().Info(
+		fmt.Sprintf("## PID: %d - TLB Miss - Pagina: %d", reqData.Pid, reqData.PageNumber),
+	)
+
+	return enum.TlbHitResult, 0
 }
 
 func (tlb *TranslationLookAsideBuffer) receiveEntry(newEntry TranslationLookAsideBufferEntry) {
