@@ -250,7 +250,7 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-// TODO: Completar
+// TODO: Implementar
 func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, r *http.Request) {
 	var request syscallsContracts.DumpMemorySyscallRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {

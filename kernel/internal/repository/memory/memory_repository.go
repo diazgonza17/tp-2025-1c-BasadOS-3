@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
+	repo2 "github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	"strconv"
 
 	"github.com/bozd4g/go-http-client"
@@ -13,7 +13,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 )
 
-func MemoryRepositoryFactory() repository.BaseMemoryRepository {
+func MemoryRepositoryFactory() *MemoryRepository {
 	memoryDomain := "http://" + shared.GetKernelConfig().IpMemory + ":" + strconv.Itoa(shared.GetKernelConfig().PortMemory) + "/memory"
 	client := gohttpclient.New(memoryDomain)
 	return newMemoryRepository(client)
@@ -32,12 +32,12 @@ type MemoryRepository struct {
 func (repository *MemoryRepository) PingMemory(ctx context.Context) (*httpmessages.PingMessage, errorhandler.ApiError) {
 	response, err := repository.httpClient.Get(ctx, "/ping")
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error pinging memory", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error pinging memory", className, err)
 	}
 
 	var message *httpmessages.PingMessage
 	if err = json.Unmarshal(response.Body(), &message); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize memory response", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize memory response", className, err)
 	}
 
 	return message, nil
@@ -46,7 +46,7 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*httpmessag
 func (repository *MemoryRepository) RequestAvailability(ctx context.Context, request *dto.MemoryAvailabilityRequest) errorhandler.ApiError {
 	requestBody, err := json.Marshal(request)
 	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to serialize request body", memoryRepositoryClass, err)
+		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to serialize request body", className, err)
 	}
 
 	_, err = repository.httpClient.Post(ctx,
@@ -56,7 +56,7 @@ func (repository *MemoryRepository) RequestAvailability(ctx context.Context, req
 	)
 
 	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "error calling memory /reserve-memory-space", memoryRepositoryClass, err)
+		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "error calling memory /reserve-memory-space", className, err)
 	}
 
 	return nil
@@ -65,7 +65,7 @@ func (repository *MemoryRepository) RequestAvailability(ctx context.Context, req
 func (repository *MemoryRepository) InformProcessTermination(ctx context.Context, request *dto.MemoryProcessTerminationRequest) (*dto.MemoryProcessTerminationResponse, errorhandler.ApiError) {
 	requestBody, err := json.Marshal(request)
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to serialize request body", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to serialize request body", className, err)
 	}
 
 	response, err := repository.httpClient.Post(ctx,
@@ -75,12 +75,12 @@ func (repository *MemoryRepository) InformProcessTermination(ctx context.Context
 	)
 
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "error calling memory /pid/free-memory-space", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "error calling memory /pid/free-memory-space", className, err)
 	}
 
 	var resultEntity *dto.MemoryProcessTerminationResponse
 	if err = json.Unmarshal(response.Body(), &resultEntity); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to parse response from memory", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to parse response from memory", className, err)
 	}
 
 	return resultEntity, nil
@@ -89,7 +89,7 @@ func (repository *MemoryRepository) InformProcessTermination(ctx context.Context
 func (repository *MemoryRepository) FreeMemorySpace(ctx context.Context, request *dto.FreeMemorySpaceRequest) (*dto.FreeMemorySpaceResponse, errorhandler.ApiError) {
 	requestBody, err := json.Marshal(request)
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to serialize request body", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, "failed to serialize request body", className, err)
 	}
 
 	response, err := repository.httpClient.Post(ctx,
@@ -99,13 +99,42 @@ func (repository *MemoryRepository) FreeMemorySpace(ctx context.Context, request
 	)
 
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "error calling memory /pid/free-memory-space", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, "error calling memory /pid/free-memory-space", className, err)
 	}
 
 	var freeMemorySpaceResponse *dto.FreeMemorySpaceResponse
 	if err = json.Unmarshal(response.Body(), &freeMemorySpaceResponse); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to parse response from memory", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, "failed to parse response from memory", className, err)
 	}
 
 	return freeMemorySpaceResponse, nil
+}
+
+func (repository *MemoryRepository) InformProcessSuspended(ctx context.Context, request *dto.PidProcessNotification) errorhandler.ApiError {
+
+	body, bodyErr := json.Marshal(request)
+	if bodyErr != nil {
+		return errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)
+	}
+
+	_, err := repository.httpClient.Post(ctx, suspendedProcessUrl, gohttpclient.WithBody(body))
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, repo2.InformeSuspendProcessError, className, err)
+	}
+
+	return nil
+}
+
+func (repository *MemoryRepository) DumpOperation(ctx context.Context, request *dto.PidProcessNotification) errorhandler.ApiError {
+	body, bodyErr := json.Marshal(request)
+	if bodyErr != nil {
+		return errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)
+	}
+
+	_, err := repository.httpClient.Post(ctx, dumpMemoryUrl, gohttpclient.WithBody(body))
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, "fail dumping memory", className, err)
+	}
+
+	return nil
 }

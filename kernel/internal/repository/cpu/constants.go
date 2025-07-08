@@ -8,13 +8,13 @@ const defaultSecondsTimeout = 5 * time.Second
 
 // Url
 const (
-	cpuDispatchUrl  = "/dispatch"
-	cpuInterruptUrl = "/interrupt"
+	cpuDispatchUrl         = "/dispatch"
+	cpuInterruptUrl        = "/interrupt"
+	cpuSuspendedProcessUrl = "/process-suspended"
 )
 
 // Errors
 const (
-	cpuRepositoryErrorTitle            = "cpu repository error"
-	cpuRepositorySerializePayloadError = "failed to serialize request payload"
-	dispatchProcessErrorDetail         = "failed to send process to cpu"
+	cpuRepositoryErrorTitle    = "cpu repository error"
+	dispatchProcessErrorDetail = "failed to send process to cpu"
 )
