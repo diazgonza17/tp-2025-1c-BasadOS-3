@@ -6,6 +6,7 @@ import (
 	"github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	repo2 "github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	"strconv"
 )
 
@@ -37,7 +38,7 @@ func (repository *CpuRepository) DispatchProcess(request *dto.DispatchProcessReq
 
 	body, err := json.Marshal(request)
 	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, cpuRepositorySerializePayloadError, className, err)
+		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, repo2.SerializePayloadError, className, err)
 	}
 
 	if _, err = repository.httpClient.Post(ctx, cpuDispatchUrl, gohttpclient.WithBody(body)); err != nil {
@@ -52,12 +53,28 @@ func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) er
 
 	body, bodyErr := json.Marshal(request)
 	if bodyErr != nil {
-		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, cpuRepositorySerializePayloadError, className, bodyErr)
+		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)
 	}
 
 	_, err := repository.httpClient.Post(ctx, cpuInterruptUrl, gohttpclient.WithBody(body))
 	if err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, dispatchProcessErrorDetail, className, err)
+	}
+
+	return nil
+}
+
+func (repository *CpuRepository) NotifySuspendProcess(request *dto.PidProcessNotification) errorhandler.ApiError {
+	ctx := context.Background()
+
+	body, bodyErr := json.Marshal(request)
+	if bodyErr != nil {
+		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)
+	}
+
+	_, err := repository.httpClient.Post(ctx, cpuSuspendedProcessUrl, gohttpclient.WithBody(body))
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, repo2.InformeSuspendProcessError, className, err)
 	}
 
 	return nil
