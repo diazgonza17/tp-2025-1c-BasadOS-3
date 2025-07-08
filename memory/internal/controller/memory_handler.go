@@ -67,6 +67,7 @@ type memoryHandler struct {
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
+	router.Mux.Post(basePath+"/dump", handler.dumpMemoryOperation)
 	router.Mux.Get(basePath+"/available-space", handler.getAvailableSpaceOperation)
 	router.Mux.Post(basePath+"/reserve-space", handler.reserveSpaceOperation)
 	router.Mux.Post(basePath+"/pid/instructions", handler.getInstructionsOperation)
@@ -188,4 +189,20 @@ func (handler *memoryHandler) releaseSpaceOperation(w http.ResponseWriter, r *ht
 	}
 
 	_ = encoder.EncodeJSON(w, result, http.StatusOK)
+}
+
+func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.DumpMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }

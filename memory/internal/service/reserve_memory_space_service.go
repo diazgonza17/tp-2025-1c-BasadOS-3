@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/allocators"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/builders"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
 	"math"
 	"net/http"
@@ -54,10 +56,13 @@ func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *
 		return err
 	}
 
+	// Genera la entidad PCB en memoria
 	pcbInMemory := service.generatePcbAdminStructures(request, allocatedFrames)
 
 	// Registrar PCB creado en memoria
 	realMemory.RegisterPCB(pcbInMemory)
+
+	// Construye las tablas del proceso
 
 	shared.Logger().Info("PCB for PID %d successfully created and registered", request.PID)
 
@@ -100,16 +105,17 @@ func (service *ReserveMemorySpaceService) reserveRealMemory(ctx context.Context,
 func (service *ReserveMemorySpaceService) generatePcbAdminStructures(request *dto.ReserveMemorySpaceRequest, allocatedFrames []int) *entity.PcbInMemory {
 	tableLevels := shared.GetMemoryConfig().NumberOfLevels
 	entriesPerLevel := shared.GetMemoryConfig().EntriesPerPage
-	pageSize := shared.GetMemoryConfig().PageSize
 
 	// Crear la entidad representante del PCB en la memoria
-	pcb := entity.NewPcbInMemory(request.PID, request.PcbSize, tableLevels, entriesPerLevel)
+	pcb := entity.NewPcbInMemory(request.PID, request.PcbSize)
 
-	// Asigna frames al PCB
-	pcb.SetAllocatedFrames(allocatedFrames)
+	// Buildea las tablas de paginas vacias
+	pageTableBuilder := builders.NewPageTableBuilder(tableLevels, entriesPerLevel)
+	pageTableBuilder.BuildMultiLevelTable(pcb)
 
-	// Crear mapeo inicial de la tabla de páginas
-	pcb.PageTable.CreateInitialMapping(request.PcbSize, allocatedFrames, pageSize)
+	// Alloca los frames en las paginas
+	framesAllocator := allocators.NewFramesAllocator(tableLevels)
+	framesAllocator.Allocate(pcb, allocatedFrames)
 
 	return pcb
 }
