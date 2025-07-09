@@ -1,5 +1,5 @@
 package dto
 
-type PIDDto struct {
+type PidDto struct {
 	PID int `json:"pid"`
 }

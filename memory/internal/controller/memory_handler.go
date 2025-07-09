@@ -34,12 +34,17 @@ type BaseFreeMemorySpaceService interface {
 	Execute(ctx context.Context, request *contracts.FreeMemorySpaceRequest) (*contracts.FreeMemorySpaceResponse, error)
 }
 
+type BaseGetPageTableService interface {
+	Execute(ctx context.Context, pid int) (*dto.PageTableDto, errorhandler.ApiError)
+}
+
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
 		service.ReserveMemorySpaceServiceFactory(),
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
+		service.GetPageTableServiceFactory(),
 	)
 }
 
@@ -48,12 +53,14 @@ func newMemoryHandler(
 	reserveMemorySpaceService BaseReserveMemorySpaceService,
 	getMemorySpaceService BaseGetMemorySpaceService,
 	getInstructionsService BaseGetInstructionsService,
+	getPageTableService BaseGetPageTableService,
 ) *memoryHandler {
 	return &memoryHandler{
 		autoMapper:                mapper,
 		reserveMemorySpaceService: reserveMemorySpaceService,
 		getMemorySpaceService:     getMemorySpaceService,
 		getInstructionsService:    getInstructionsService,
+		getPageTableService:       getPageTableService,
 	}
 }
 
@@ -63,6 +70,7 @@ type memoryHandler struct {
 	getMemorySpaceService     BaseGetMemorySpaceService
 	getInstructionsService    BaseGetInstructionsService
 	freeMemorySpaceService    BaseFreeMemorySpaceService
+	getPageTableService       BaseGetPageTableService
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
@@ -72,6 +80,7 @@ func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/reserve-space", handler.reserveSpaceOperation)
 	router.Mux.Post(basePath+"/pid/instructions", handler.getInstructionsOperation)
 	router.Mux.Post(basePath+"/pid/instruction-line", handler.getInstructionByLineOperation)
+	router.Mux.Post(basePath+"/pid/pages", handler.getPageTableOperation)
 	router.Mux.Post(basePath+"/release-space", handler.releaseSpaceOperation)
 }
 
@@ -205,4 +214,35 @@ func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http
 	}
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *memoryHandler) getPageTableOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.PIDRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	result, err := handler.getPageTableService.Execute(ctx, request.PID)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+		return
+	}
+
+	//var response contracts.PageTableResponse
+	//if mapErr := handler.autoMapper.Map(result, &response); mapErr != nil {
+	//	apiErr := errorhandler.NewInternalServerApiError(ctx, "Mapping error", "error mapping response", className, err)
+	//	_ = encoder.EncodeJSON(w, apiErr, http.StatusInternalServerError)
+	//}
+	response := &contracts.PageTableResponse{
+		PageTableDto: result,
+	}
+
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
 }
