@@ -22,7 +22,7 @@ type BaseReserveMemorySpaceService interface {
 }
 
 type BaseGetMemorySpaceService interface {
-	Execute(ctx context.Context) (*contracts.MemoryFreeSpaceResponse, error)
+	Execute(ctx context.Context) (*contracts.MemoryAvailableSpaceResponse, error)
 }
 
 type BaseGetInstructionsService interface {
