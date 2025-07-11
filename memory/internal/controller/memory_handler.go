@@ -38,6 +38,10 @@ type BaseGetPageTableService interface {
 	Execute(ctx context.Context, pid int) (*dto.PageTableDto, errorhandler.ApiError)
 }
 
+type BaseSuspendProcessService interface {
+	Execute(ctx context.Context, pid int) errorhandler.ApiError
+}
+
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
@@ -45,6 +49,7 @@ func MemoryHandlerFactory() baserest.Handler {
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
 		service.GetPageTableServiceFactory(),
+		service.SuspendProcessServiceFactory(),
 	)
 }
 
@@ -54,6 +59,7 @@ func newMemoryHandler(
 	getMemorySpaceService BaseGetMemorySpaceService,
 	getInstructionsService BaseGetInstructionsService,
 	getPageTableService BaseGetPageTableService,
+	suspendProcessService BaseSuspendProcessService,
 ) *memoryHandler {
 	return &memoryHandler{
 		autoMapper:                mapper,
@@ -61,6 +67,7 @@ func newMemoryHandler(
 		getMemorySpaceService:     getMemorySpaceService,
 		getInstructionsService:    getInstructionsService,
 		getPageTableService:       getPageTableService,
+		suspendProcessService:     suspendProcessService,
 	}
 }
 
@@ -71,6 +78,7 @@ type memoryHandler struct {
 	getInstructionsService    BaseGetInstructionsService
 	freeMemorySpaceService    BaseFreeMemorySpaceService
 	getPageTableService       BaseGetPageTableService
+	suspendProcessService     BaseSuspendProcessService
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
@@ -82,6 +90,8 @@ func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/pid/instruction-line", handler.getInstructionByLineOperation)
 	router.Mux.Post(basePath+"/pid/pages", handler.getPageTableOperation)
 	router.Mux.Post(basePath+"/release-space", handler.releaseSpaceOperation)
+	router.Mux.Post(basePath+"/suspended-process", handler.suspendProcessOperation)
+	router.Mux.Post(basePath+"/reactivate-process", handler.reactivateProcessOperation)
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -235,14 +245,32 @@ func (handler *memoryHandler) getPageTableOperation(w http.ResponseWriter, r *ht
 		return
 	}
 
-	//var response contracts.PageTableResponse
-	//if mapErr := handler.autoMapper.Map(result, &response); mapErr != nil {
-	//	apiErr := errorhandler.NewInternalServerApiError(ctx, "Mapping error", "error mapping response", className, err)
-	//	_ = encoder.EncodeJSON(w, apiErr, http.StatusInternalServerError)
-	//}
 	response := &contracts.PageTableResponse{
 		PageTableDto: result,
 	}
-
 	_ = encoder.EncodeJSON(w, response, http.StatusOK)
+}
+
+func (handler *memoryHandler) suspendProcessOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.SuspendProcessRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+	}
+
+	err := handler.suspendProcessService.Execute(ctx, request.PID)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *memoryHandler) reactivateProcessOperation(w http.ResponseWriter, r *http.Request) {
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }

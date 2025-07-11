@@ -9,11 +9,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
 )
 
-type tableState struct {
-	table *entity.PageTable
-	path  []int
-}
-
 func GetPageTableServiceFactory() *GetPageTableService {
 	return newGetPageTableService()
 }

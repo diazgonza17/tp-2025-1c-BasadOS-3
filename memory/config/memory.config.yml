@@ -5,7 +5,7 @@ page_size: 64
 entries_per_page: 5
 number_of_levels: 5
 memory_delay: 1500
-swapfile_path: "/home/utnso/swapfile.bin"
+swapfile_path: "../swap_file.bin"
 swap_delay: 15000
 log_level: "DEBUG"
 dump_path: "/home/utnso/dump_files/"
