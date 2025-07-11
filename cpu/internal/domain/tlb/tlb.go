@@ -5,6 +5,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"strings"
+	"time"
 )
 
 type RetrieveFrameTlbData struct {
@@ -48,6 +49,7 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 			shared.Logger().Info(
 				fmt.Sprintf("## PID: %d - TLB Hit - Pagina: %d", entry.PID, entry.PageNumber),
 			)
+			entry.LeastUsed = time.Now()
 			return enum.TlbHitResult, entry.FrameNumber
 		}
 	}
@@ -59,8 +61,12 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 	return enum.TlbHitResult, 0
 }
 
-func (tlb *TranslationLookAsideBuffer) receiveEntry(newEntry TranslationLookAsideBufferEntry) {
-	// agregar method para recibir la direccion fisica desde mmu y con el replaceEntry agregarlo a la lista si es que esta completa
+func (tlb *TranslationLookAsideBuffer) ReceiveEntry(newEntry TranslationLookAsideBufferEntry) {
+	if len(tlb.entries) < tlb.capacity {
+		tlb.entries = append(tlb.entries, newEntry)
+	} else {
+		tlb.replaceEntry(newEntry)
+	}
 }
 
 func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry TranslationLookAsideBufferEntry) {
@@ -77,6 +83,19 @@ func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry TranslationLookAsid
 	}
 }
 
-func (tlb *TranslationLookAsideBuffer) replaceLRU(newEntry TranslationLookAsideBufferEntry) {}
+func (tlb *TranslationLookAsideBuffer) replaceLRU(newEntry TranslationLookAsideBufferEntry) {
+	var lruIndex int
+	oldest := tlb.entries[0].LeastUsed
 
-func (tlb *TranslationLookAsideBuffer) replaceFIFO(newEntry TranslationLookAsideBufferEntry) {}
+	for i, entry := range tlb.entries {
+		if entry.LeastUsed.Before(oldest) {
+			oldest = entry.LeastUsed
+			lruIndex = i
+		}
+	}
+	tlb.entries[lruIndex] = newEntry
+}
+
+func (tlb *TranslationLookAsideBuffer) replaceFIFO(newEntry TranslationLookAsideBufferEntry) {
+	tlb.entries = append(tlb.entries[1:], newEntry)
+}

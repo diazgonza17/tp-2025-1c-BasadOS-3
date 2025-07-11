@@ -7,7 +7,9 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/cache"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/tlb"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"math"
+	"time"
 )
 
 func MemoryManagementUnitFactory() *MemoryManagementUnit {
@@ -67,7 +69,6 @@ func (mmu *MemoryManagementUnit) ReadByte(pid int, logicalDirection int) (string
 	}
 	if tlbResult, tlbFrame := mmu.tlb.RetrieveFrame(retrieveFrameTlbData); tlbResult == enum.TlbHitResult {
 		physicalDirection = fmt.Sprintf("%d%d", tlbFrame, offset)
-
 		return physicalDirection, ""
 	}
 
@@ -75,9 +76,34 @@ func (mmu *MemoryManagementUnit) ReadByte(pid int, logicalDirection int) (string
 
 	// Con esa tabla de paginas obtiene el frame y llama a la memoria para leer esa direccion fisica
 
-	// Actualiza la TLB y la Caché
+	req := &contractscontracts.GetFrameRequest{
+		PID:              pid,
+		PageNumber:       pageNumber,
+		Entries:          entries,
+		Offset:           offset,
+		LogicalDirection: logicalDirection,
+	}
 
-	return "", ""
+	resp, err := mmu.memoryRepository.GetFrame(ctx, req)
+	if err != nil {
+
+		return "", ""
+	}
+
+	// Actualiza la TLB y la Caché
+	newTlbEntry := tlb.TranslationLookAsideBufferEntry{
+		PID:         pid,
+		PageNumber:  pageNumber,
+		FrameNumber: resp.FrameNumber,
+		LeastUsed:   time.Now(),
+		InsertedAt:  time.Now(),
+	}
+	mmu.tlb.ReceiveEntry(newTlbEntry)
+
+	//newCacheEntry := cache.PageCacheEntry{}
+
+	physicalDirection = fmt.Sprintf("%d%d", resp.FrameNumber, offset)
+	return physicalDirection, ""
 }
 
 func (mmu *MemoryManagementUnit) buildEntryByLevel(entriesPerPage, numberOfLevels, pageNumber, entryIndex int) int {
