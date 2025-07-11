@@ -155,3 +155,23 @@ func (repository *MemoryRepository) mapInstruction(rawInstruction string, instru
 		instruction.SecondOperand = splitedInstructions[2]
 	}
 }
+
+func (repository *MemoryRepository) GetFrame(ctx context.Context, request *contracts.GetFrameRequest) (*contracts.GetFrameResponse, errorhandler.ApiError) {
+	jsonBody, err := json.Marshal(request)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for getPageFrame", memoryRepositoryClass, err)
+	}
+
+	response, err := repository.httpClient.Post(ctx, "/getPageFrame", gohttpclient.WithBody(jsonBody))
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling getPageFrame", memoryRepositoryClass, err)
+	}
+
+	var frame *contracts.GetFrameResponse
+	if err = json.Unmarshal(response.Body(), &frame); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize read response", memoryRepositoryClass, err)
+	}
+
+	return frame, nil
+
+}

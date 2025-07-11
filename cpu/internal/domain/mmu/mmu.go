@@ -1,9 +1,10 @@
 package mmu
 
 import (
+	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
-	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
+	contractscontracts "github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/cache"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/tlb"
@@ -14,21 +15,24 @@ import (
 
 func MemoryManagementUnitFactory() *MemoryManagementUnit {
 	return newMmu(
+		repository.MemoryRepositoryFactory(),
 		cache.PageCacheFactory(),
 		tlb.TranslationLookAsideBufferFactory(),
 	)
 }
 
-func newMmu(pageCache *cache.PageCache, tlb *tlb.TranslationLookAsideBuffer) *MemoryManagementUnit {
+func newMmu(memoryRepo *repository.MemoryRepository, pageCache *cache.PageCache, tlb *tlb.TranslationLookAsideBuffer) *MemoryManagementUnit {
 	return &MemoryManagementUnit{
-		cache: pageCache,
-		tlb:   tlb,
+		memoryRepository: memoryRepo,
+		cache:            pageCache,
+		tlb:              tlb,
 	}
 }
 
 type MemoryManagementUnit struct {
-	cache *cache.PageCache
-	tlb   *tlb.TranslationLookAsideBuffer
+	memoryRepository *repository.MemoryRepository
+	cache            *cache.PageCache
+	tlb              *tlb.TranslationLookAsideBuffer
 }
 
 func (mmu *MemoryManagementUnit) ParseLogicalDirection(pid int, logicalDirection int) (pageNum int, offset int, entries []int) {
@@ -48,7 +52,7 @@ func (mmu *MemoryManagementUnit) ParseLogicalDirection(pid int, logicalDirection
 	return pageNumber, offset, entries
 }
 
-func (mmu *MemoryManagementUnit) ReadByte(pid int, logicalDirection int) (string, string) {
+func (mmu *MemoryManagementUnit) ReadByte(ctx context.Context, pid int, logicalDirection int) (string, string) {
 	pageNumber, offset, entries := mmu.ParseLogicalDirection(pid, logicalDirection)
 
 	retrievePageCacheData := &cache.RetrievePageCacheData{
