@@ -91,7 +91,7 @@ func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/pid/pages", handler.getPageTableOperation)
 	router.Mux.Post(basePath+"/release-space", handler.releaseSpaceOperation)
 	router.Mux.Post(basePath+"/suspended-process", handler.suspendProcessOperation)
-	router.Mux.Post(basePath+"/reactivate-process", handler.reactivateProcessOperation)
+	router.Mux.Post(basePath+"/resume-process", handler.resumeProcessOperation)
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -271,6 +271,6 @@ func (handler *memoryHandler) suspendProcessOperation(w http.ResponseWriter, r *
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-func (handler *memoryHandler) reactivateProcessOperation(w http.ResponseWriter, r *http.Request) {
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+func (handler *memoryHandler) resumeProcessOperation(w http.ResponseWriter, r *http.Request) {
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent) // TODO: Implementar
 }

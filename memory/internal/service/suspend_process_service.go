@@ -80,8 +80,8 @@ func (service *SuspendProcessService) moveProcessToSwap(pcb *entity.PcbInMemory)
 		}
 
 		pageNumber := service.calculatePageNumber(pageInfo.Path, memoryConfig.EntriesPerPage)
-		err = service.swapManager.WriteToSwap(pcb.PID, pageNumber, frameData)
-		if err != nil {
+
+		if err = service.swapManager.WriteToSwap(pcb.PID, pageNumber, frameData); err != nil {
 			return fmt.Errorf("failed to write page %d to swap: %w", pageNumber, err)
 		}
 

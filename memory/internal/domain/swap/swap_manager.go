@@ -40,7 +40,7 @@ func (s *SwapManager) WriteToSwap(pid int, page int, data []byte) error {
 
 	offset := s.getOrCreateOffset(pid, page)
 	_, err := s.file.WriteAt(data, offset)
-	//time.Sleep(time.Millisecond * time.Duration(s.delayMs))
+	time.Sleep(time.Millisecond * time.Duration(s.delayMs))
 	return err
 }
 

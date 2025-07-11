@@ -11,12 +11,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
 )
 
-// Estructura para mantener el estado de procesamiento
-type tableState struct {
-	table *entity.PageTable
-	path  []int
-}
-
 func ResumeProcessServiceFactory() *ResumeProcessService {
 	memoryConfig := shared.GetMemoryConfig()
 	swapManager, err := swap.NewSwapManager(memoryConfig.SwapfilePath, memoryConfig.PageSize, memoryConfig.SwapDelay)
@@ -72,7 +66,7 @@ func (service *ResumeProcessService) Execute(ctx context.Context, pid int) error
 	}
 
 	// 5. Mueve las páginas desde swap a memoria física
-	if err := service.moveProcessFromSwap(pcb, suspendedPages, allocatedFrames); err != nil {
+	if err = service.moveProcessFromSwap(pcb, suspendedPages, allocatedFrames); err != nil {
 		// Si falla, liberar los frames reservados para mantener consistencia
 		realMemory.FreeFrames(pid)
 		shared.Logger().Error("Error moving process %d from swap: %v", pid, err)
