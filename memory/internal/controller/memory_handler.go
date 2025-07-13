@@ -51,7 +51,7 @@ type BaseWriteUserMemoryService interface {
 }
 
 type BaseReadUserMemoryService interface {
-	Execute(ctx context.Context, pid, frameNumber, offset int) errorhandler.ApiError
+	Execute(ctx context.Context, pid, frameNumber, offset, size int) (string, errorhandler.ApiError)
 }
 
 func MemoryHandlerFactory() baserest.Handler {
@@ -359,5 +359,23 @@ func (handler *memoryHandler) writeUserMemoryOperation(w http.ResponseWriter, r 
 }
 
 func (handler *memoryHandler) readUserMemoryOperation(w http.ResponseWriter, r *http.Request) {
-	_ = encoder.EncodeJSON(w, nil, http.StatusOK) // TODO: Implementar
+	ctx := r.Context()
+
+	var request contracts.ReadUserMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, "invalid read memory request", className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	result, err := handler.readUserMemoryService.Execute(ctx, request.PID, request.FrameNumber, request.Offset, request.Size)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+		return
+	}
+
+	_ = encoder.EncodeJSON(w, &contracts.ReadUserMemoryResponse{Content: result}, http.StatusOK)
 }
