@@ -3,10 +3,12 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
+
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
-	"time"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/swap"
 )
 
 func ReadMemoryUserServiceFactory() *ReadMemoryUserService {
@@ -29,9 +31,9 @@ func (service *ReadMemoryUserService) Execute(ctx context.Context, pid int, fram
 		return "", errorhandler.NewNotFoundApiError(ctx, "pcb", err.Error(), readUserMemoryClassName)
 	}
 
-	// 2. Verificar que el frame pertenece al proceso
-	if !service.validateFrameOwnership(realMemory, frameNumber, pid) {
-		err := fmt.Errorf("frame %d does not belong to process PID %d", frameNumber, pid)
+	// 2. Verificar que el frame pertenece al proceso y está presente en memoria
+	if !service.validateFrameIsPresentInMemory(pcb, frameNumber) {
+		err := fmt.Errorf("frame %d is not present in memory for process PID %d (may be swapped)", frameNumber, pid)
 		return "", errorhandler.NewBadRequestApiError(ctx, "read user memory", readUserMemoryClassName, err)
 	}
 
@@ -74,18 +76,69 @@ func (service *ReadMemoryUserService) Execute(ctx context.Context, pid int, fram
 	return content, nil
 }
 
-func (service *ReadMemoryUserService) validateFrameOwnership(realMemory *entity.RealMemory, frameNumber, pid int) bool {
-	frameData, err := realMemory.GetFrameData(frameNumber)
-	if err != nil {
-		shared.Logger().Error("Error validating frame ownership for frame: %d: %v", frameNumber, err)
+func (service *ReadMemoryUserService) validateFrameIsPresentInMemory(pcb *entity.PcbInMemory, frameNumber int) bool {
+	if pcb.PageTable == nil {
 		return false
 	}
 
-	if frameData == nil {
-		return false
+	memoryConfig := shared.GetMemoryConfig()
+
+	// Buscar si el frame está presente en alguna página del proceso
+	presentPages := service.findPresentPages(pcb.PageTable, []int{}, memoryConfig.NumberOfLevels)
+
+	for _, pageInfo := range presentPages {
+		if pageInfo.Frame == frameNumber {
+			return true
+		}
 	}
 
-	return true
+	return false
+}
+
+func (service *ReadMemoryUserService) findPresentPages(table *entity.PageTable, path []int, totalLevels int) []swap.PageInfo {
+	var presentPages []swap.PageInfo
+	queue := []tableState{{table: table, path: path}}
+
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+
+		currentTable := current.table
+		currentPath := current.path
+
+		// Si es el último nivel busca las páginas presentes
+		if currentTable.Level == totalLevels-1 {
+			for i := 0; i < currentTable.EntriesPerLevel; i++ {
+				if entry, exists := currentTable.Entries[i]; exists && entry.Present {
+					fullPath := make([]int, len(currentPath)+1)
+					copy(fullPath, currentPath)
+					fullPath[len(currentPath)] = i
+
+					presentPages = append(presentPages, swap.PageInfo{
+						Path:  fullPath,
+						Entry: entry,
+						Frame: entry.Frame,
+					})
+				}
+			}
+		} else {
+			// En niveles intermedios, agrega las sub-tablas a la cola para procesarlas
+			for i := 0; i < currentTable.EntriesPerLevel; i++ {
+				if entry, exists := currentTable.Entries[i]; exists && entry.PageTable != nil {
+					newPath := make([]int, len(currentPath)+1)
+					copy(newPath, currentPath)
+					newPath[len(currentPath)] = i
+
+					queue = append(queue, tableState{
+						table: entry.PageTable,
+						path:  newPath,
+					})
+				}
+			}
+		}
+	}
+
+	return presentPages
 }
 
 func (service *ReadMemoryUserService) applyMemoryDelay() {
