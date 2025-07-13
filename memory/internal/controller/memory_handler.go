@@ -42,6 +42,10 @@ type BaseSuspendProcessService interface {
 	Execute(ctx context.Context, pid int) errorhandler.ApiError
 }
 
+type BaseResumeProcessService interface {
+	Execute(ctx context.Context, pid int) (bool, errorhandler.ApiError)
+}
+
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
@@ -50,6 +54,7 @@ func MemoryHandlerFactory() baserest.Handler {
 		service.GetInstructionsServiceFactory(),
 		service.GetPageTableServiceFactory(),
 		service.SuspendProcessServiceFactory(),
+		service.ResumeProcessServiceFactory(),
 	)
 }
 
@@ -60,6 +65,7 @@ func newMemoryHandler(
 	getInstructionsService BaseGetInstructionsService,
 	getPageTableService BaseGetPageTableService,
 	suspendProcessService BaseSuspendProcessService,
+	resumeProcessService BaseResumeProcessService,
 ) *memoryHandler {
 	return &memoryHandler{
 		autoMapper:                mapper,
@@ -68,6 +74,7 @@ func newMemoryHandler(
 		getInstructionsService:    getInstructionsService,
 		getPageTableService:       getPageTableService,
 		suspendProcessService:     suspendProcessService,
+		resumeProcessService:      resumeProcessService,
 	}
 }
 
@@ -79,6 +86,7 @@ type memoryHandler struct {
 	freeMemorySpaceService    BaseFreeMemorySpaceService
 	getPageTableService       BaseGetPageTableService
 	suspendProcessService     BaseSuspendProcessService
+	resumeProcessService      BaseResumeProcessService
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
@@ -272,5 +280,29 @@ func (handler *memoryHandler) suspendProcessOperation(w http.ResponseWriter, r *
 }
 
 func (handler *memoryHandler) resumeProcessOperation(w http.ResponseWriter, r *http.Request) {
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent) // TODO: Implementar
+	ctx := r.Context()
+
+	var request contracts.ResumeProcessRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+	}
+
+	result, err := handler.resumeProcessService.Execute(ctx, request.PID)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+	}
+
+	if !result {
+		err = errorhandler.NewInternalServerApiError(ctx, "resume process", "error resuming process", className, nil)
+		_ = encoder.EncodeJSON(w, err, http.StatusInternalServerError)
+	}
+
+	response := &contracts.ResumeProcessResponse{
+		Success: true,
+	}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
 }
