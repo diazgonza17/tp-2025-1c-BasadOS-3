@@ -7,7 +7,6 @@ import (
 )
 
 // SchedulerNew struct to manage news between schedulers
-// TODO: Describir campos struct
 type SchedulerNew struct {
 	PID          int
 	ActualStatus enum.ProcessStatus

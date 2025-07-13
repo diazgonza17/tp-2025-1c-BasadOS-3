@@ -22,7 +22,7 @@ type BaseReserveMemorySpaceService interface {
 }
 
 type BaseGetMemorySpaceService interface {
-	Execute(ctx context.Context) (*contracts.MemoryFreeSpaceResponse, error)
+	Execute(ctx context.Context) (*contracts.MemoryAvailableSpaceResponse, error)
 }
 
 type BaseGetInstructionsService interface {
@@ -34,12 +34,27 @@ type BaseFreeMemorySpaceService interface {
 	Execute(ctx context.Context, request *contracts.FreeMemorySpaceRequest) (*contracts.FreeMemorySpaceResponse, error)
 }
 
+type BaseGetPageTableService interface {
+	Execute(ctx context.Context, pid int) (*dto.PageTableDto, errorhandler.ApiError)
+}
+
+type BaseSuspendProcessService interface {
+	Execute(ctx context.Context, pid int) errorhandler.ApiError
+}
+
+type BaseResumeProcessService interface {
+	Execute(ctx context.Context, pid int) (bool, errorhandler.ApiError)
+}
+
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
 		service.ReserveMemorySpaceServiceFactory(),
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
+		service.GetPageTableServiceFactory(),
+		service.SuspendProcessServiceFactory(),
+		service.ResumeProcessServiceFactory(),
 	)
 }
 
@@ -48,12 +63,18 @@ func newMemoryHandler(
 	reserveMemorySpaceService BaseReserveMemorySpaceService,
 	getMemorySpaceService BaseGetMemorySpaceService,
 	getInstructionsService BaseGetInstructionsService,
+	getPageTableService BaseGetPageTableService,
+	suspendProcessService BaseSuspendProcessService,
+	resumeProcessService BaseResumeProcessService,
 ) *memoryHandler {
 	return &memoryHandler{
 		autoMapper:                mapper,
 		reserveMemorySpaceService: reserveMemorySpaceService,
 		getMemorySpaceService:     getMemorySpaceService,
 		getInstructionsService:    getInstructionsService,
+		getPageTableService:       getPageTableService,
+		suspendProcessService:     suspendProcessService,
+		resumeProcessService:      resumeProcessService,
 	}
 }
 
@@ -63,15 +84,22 @@ type memoryHandler struct {
 	getMemorySpaceService     BaseGetMemorySpaceService
 	getInstructionsService    BaseGetInstructionsService
 	freeMemorySpaceService    BaseFreeMemorySpaceService
+	getPageTableService       BaseGetPageTableService
+	suspendProcessService     BaseSuspendProcessService
+	resumeProcessService      BaseResumeProcessService
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping", handler.pingOperation)
+	router.Mux.Post(basePath+"/dump", handler.dumpMemoryOperation)
 	router.Mux.Get(basePath+"/available-space", handler.getAvailableSpaceOperation)
 	router.Mux.Post(basePath+"/reserve-space", handler.reserveSpaceOperation)
 	router.Mux.Post(basePath+"/pid/instructions", handler.getInstructionsOperation)
 	router.Mux.Post(basePath+"/pid/instruction-line", handler.getInstructionByLineOperation)
+	router.Mux.Post(basePath+"/pid/pages", handler.getPageTableOperation)
 	router.Mux.Post(basePath+"/release-space", handler.releaseSpaceOperation)
+	router.Mux.Post(basePath+"/suspended-process", handler.suspendProcessOperation)
+	router.Mux.Post(basePath+"/resume-process", handler.resumeProcessOperation)
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -188,4 +216,93 @@ func (handler *memoryHandler) releaseSpaceOperation(w http.ResponseWriter, r *ht
 	}
 
 	_ = encoder.EncodeJSON(w, result, http.StatusOK)
+}
+
+func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.DumpMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *memoryHandler) getPageTableOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.PIDRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	result, err := handler.getPageTableService.Execute(ctx, request.PID)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+		return
+	}
+
+	response := &contracts.PageTableResponse{
+		PageTableDto: result,
+	}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
+}
+
+func (handler *memoryHandler) suspendProcessOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.SuspendProcessRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+	}
+
+	err := handler.suspendProcessService.Execute(ctx, request.PID)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *memoryHandler) resumeProcessOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.ResumeProcessRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+	}
+
+	result, err := handler.resumeProcessService.Execute(ctx, request.PID)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+	}
+
+	if !result {
+		err = errorhandler.NewInternalServerApiError(ctx, "resume process", "error resuming process", className, nil)
+		_ = encoder.EncodeJSON(w, err, http.StatusInternalServerError)
+	}
+
+	response := &contracts.ResumeProcessResponse{
+		Success: true,
+	}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
 }

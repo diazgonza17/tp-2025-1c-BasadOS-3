@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"time"
 )
 
 type SwapManager struct {
@@ -40,7 +39,7 @@ func (s *SwapManager) WriteToSwap(pid int, page int, data []byte) error {
 
 	offset := s.getOrCreateOffset(pid, page)
 	_, err := s.file.WriteAt(data, offset)
-	time.Sleep(time.Millisecond * time.Duration(s.delayMs))
+	//time.Sleep(time.Millisecond * time.Duration(s.delayMs))
 	return err
 }
 
@@ -51,7 +50,7 @@ func (s *SwapManager) ReadFromSwap(pid int, page int) ([]byte, error) {
 	offset := s.getOffset(pid, page)
 	data := make([]byte, s.pageSize)
 	_, err := s.file.ReadAt(data, offset)
-	time.Sleep(time.Millisecond * time.Duration(s.delayMs))
+	//time.Sleep(time.Millisecond * time.Duration(s.delayMs))
 	return data, err
 }
 
