@@ -1,6 +1,13 @@
 package contracts
 
+import "github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+
 type DumpMemorySyscallRequest struct {
-	PID int `json:"pid"`
-	PC  int `json:"pc"`
+	*dto.PidDto
+	PC int `json:"pc"`
+}
+
+type DumpMemoryFinalizationRequest struct {
+	*dto.PidDto
+	Success bool `json:"success"`
 }

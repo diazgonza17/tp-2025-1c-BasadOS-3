@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/repository"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,16 +16,35 @@ import (
 )
 
 func DumpMemoryServiceFactory() *DumpMemoryService {
-	return newDumpMemoryService()
+	return newDumpMemoryService(
+		repository.KernelRepositoryFactory(),
+	)
 }
 
-func newDumpMemoryService() *DumpMemoryService {
-	return &DumpMemoryService{}
+func newDumpMemoryService(kernelRepository repository.BaseKernelRepository) *DumpMemoryService {
+	return &DumpMemoryService{
+		kernelRepository: kernelRepository,
+	}
 }
 
-type DumpMemoryService struct{}
+type DumpMemoryService struct {
+	kernelRepository repository.BaseKernelRepository
+}
 
 func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhandler.ApiError {
+	var operationResult bool
+
+	defer func() {
+		request := &dto.DumpFinalizationMessage{
+			PidDto:  &dto.PidDto{PID: pid},
+			Success: operationResult,
+		}
+		networkErr := service.kernelRepository.InformDumpFinalizationStatus(ctx, request)
+		if networkErr != nil {
+			shared.Logger().Error("error trying to inform dump finalization status", networkErr)
+		}
+	}()
+
 	realMemory := shared.GetRealMemory()
 
 	// 1. Verificar que el proceso existe en memoria
@@ -66,6 +87,7 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 	}
 
 	shared.Logger().Info(fmt.Sprintf("Memory dump completed for PID %d: %s", pid, dumpFileName))
+	operationResult = true
 
 	return nil
 }

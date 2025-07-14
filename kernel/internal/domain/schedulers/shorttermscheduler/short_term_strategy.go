@@ -11,13 +11,12 @@ type SchedulerShortTermStrategy interface {
 }
 
 type InitialData struct {
-	NewsChannel chan dto.SchedulerNew
-
+	InterruptConfirmationChan chan int
+	NewsChannel               chan dto.SchedulerNew
 	ReadyProcessQueue         *queue.ProcessQueue
 	BlockedProcessQueue       *queue.ProcessQueue
 	ExecProcessQueue          *queue.ProcessQueue
 	ExitBlockedProcessQueue   *queue.ProcessQueue
-	InterruptConfirmationChan chan int
 }
 
 type StrategyInitialData struct {

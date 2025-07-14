@@ -1,5 +1,5 @@
 package dto
 
-type PidProcessNotification struct {
+type PidDto struct {
 	PID int `json:"pid"`
 }

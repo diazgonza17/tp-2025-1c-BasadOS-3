@@ -32,7 +32,7 @@ type BaseGetInstructionsService interface {
 }
 
 type BaseFreeMemorySpaceService interface {
-	Execute(ctx context.Context, request *contracts.FreeMemorySpaceRequest) (*contracts.FreeMemorySpaceResponse, error)
+	Execute(ctx context.Context, request *contracts.FreeMemorySpaceRequest) (*dto.BooleanResultDto, error)
 }
 
 type BaseGetPageTableService interface {
@@ -65,6 +65,7 @@ func MemoryHandlerFactory() baserest.Handler {
 		service.ReserveMemorySpaceServiceFactory(),
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
+		service.FreeMemorySpaceServiceFactory(),
 		service.GetPageTableServiceFactory(),
 		service.SuspendProcessServiceFactory(),
 		service.ResumeProcessServiceFactory(),
@@ -79,6 +80,7 @@ func newMemoryHandler(
 	reserveMemorySpaceService BaseReserveMemorySpaceService,
 	getMemorySpaceService BaseGetMemorySpaceService,
 	getInstructionsService BaseGetInstructionsService,
+	freeMemorySpaceService BaseFreeMemorySpaceService,
 	getPageTableService BaseGetPageTableService,
 	suspendProcessService BaseSuspendProcessService,
 	resumeProcessService BaseResumeProcessService,
@@ -91,6 +93,7 @@ func newMemoryHandler(
 		reserveMemorySpaceService: reserveMemorySpaceService,
 		getMemorySpaceService:     getMemorySpaceService,
 		getInstructionsService:    getInstructionsService,
+		freeMemorySpaceService:    freeMemorySpaceService,
 		getPageTableService:       getPageTableService,
 		suspendProcessService:     suspendProcessService,
 		resumeProcessService:      resumeProcessService,
@@ -242,7 +245,10 @@ func (handler *memoryHandler) releaseSpaceOperation(w http.ResponseWriter, r *ht
 		return
 	}
 
-	_ = encoder.EncodeJSON(w, result, http.StatusOK)
+	response := contracts.FreeMemorySpaceResponse{
+		BooleanResultDto: result,
+	}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
 }
 
 func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http.Request) {
@@ -258,11 +264,10 @@ func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http
 		return
 	}
 
-	err := handler.dumpMemoryService.Execute(ctx, request.PID)
-	if err != nil {
-		_ = encoder.EncodeJSON(w, err, err.Status())
-		return
-	}
+	go func() {
+		routineContext := context.Background()
+		_ = handler.dumpMemoryService.Execute(routineContext, request.PID)
+	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -386,7 +391,7 @@ func (handler *memoryHandler) readUserMemoryOperation(w http.ResponseWriter, r *
 		return
 	}
 
-	result, err := handler.readUserMemoryService.Execute(ctx, request.PID, request.FrameNumber, request.Offset, request.Size)
+	result, err := handler.readUserMemoryService.Execute(ctx, request.PID, request.Frame, request.Offset, request.Size)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, err, err.Status())
 		return

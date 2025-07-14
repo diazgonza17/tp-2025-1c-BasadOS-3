@@ -8,12 +8,13 @@ import (
 
 // SchedulerNew struct to manage news between schedulers
 type SchedulerNew struct {
-	PID          int
-	ActualStatus enum.ProcessStatus
-	NewStatus    enum.ProcessStatus
-	Receiver     enum.SubmoduleName
-	Producer     enum.SubmoduleName
-	IoRequest    *IoRequest
+	PID                 int
+	ActualStatus        enum.ProcessStatus
+	NewStatus           enum.ProcessStatus
+	Receiver            enum.SubmoduleName
+	Producer            enum.SubmoduleName
+	IoRequest           *IoRequest
+	DumpMemoryRequested bool
 }
 
 func (schNew *SchedulerNew) ToString() string {

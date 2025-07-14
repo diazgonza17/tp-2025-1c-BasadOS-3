@@ -7,5 +7,5 @@ type FreeMemorySpaceRequest struct {
 }
 
 type FreeMemorySpaceResponse struct {
-	Success bool `json:"success"`
+	*dto.BooleanResultDto
 }

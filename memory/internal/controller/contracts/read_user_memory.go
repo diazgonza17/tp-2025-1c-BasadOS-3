@@ -4,9 +4,9 @@ import "github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
 
 type ReadUserMemoryRequest struct {
 	*dto.PidDto
-	FrameNumber int `json:"frame_number"`
-	Offset      int `json:"offset"`
-	Size        int `json:"size"`
+	Frame  int `json:"frame"`
+	Offset int `json:"offset"`
+	Size   int `json:"size"`
 }
 
 type ReadUserMemoryResponse struct {
