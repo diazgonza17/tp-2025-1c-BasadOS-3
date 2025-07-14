@@ -23,6 +23,7 @@ func main() {
 
 	// Init real memory
 	shared.InitRealMemory()
+	shared.InitSwapManager()
 
 	// Setup handler
 	r := router.NewRouter(strconv.Itoa(shared.GetMemoryConfig().PortMemory))

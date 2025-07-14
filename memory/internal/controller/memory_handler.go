@@ -46,6 +46,14 @@ type BaseResumeProcessService interface {
 	Execute(ctx context.Context, pid int) (bool, errorhandler.ApiError)
 }
 
+type BaseWriteUserMemoryService interface {
+	Execute(ctx context.Context, pid, frameNumber, offset int, content string) (bool, errorhandler.ApiError)
+}
+
+type BaseReadUserMemoryService interface {
+	Execute(ctx context.Context, pid, frameNumber, offset, size int) (string, errorhandler.ApiError)
+}
+
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
@@ -55,6 +63,8 @@ func MemoryHandlerFactory() baserest.Handler {
 		service.GetPageTableServiceFactory(),
 		service.SuspendProcessServiceFactory(),
 		service.ResumeProcessServiceFactory(),
+		service.WriteMemoryUserServiceFactory(),
+		service.ReadMemoryUserServiceFactory(),
 	)
 }
 
@@ -66,6 +76,8 @@ func newMemoryHandler(
 	getPageTableService BaseGetPageTableService,
 	suspendProcessService BaseSuspendProcessService,
 	resumeProcessService BaseResumeProcessService,
+	writeUserMemorySpaceService BaseWriteUserMemoryService,
+	readMemorySpaceService BaseReadUserMemoryService,
 ) *memoryHandler {
 	return &memoryHandler{
 		autoMapper:                mapper,
@@ -75,6 +87,8 @@ func newMemoryHandler(
 		getPageTableService:       getPageTableService,
 		suspendProcessService:     suspendProcessService,
 		resumeProcessService:      resumeProcessService,
+		writeUserMemoryService:    writeUserMemorySpaceService,
+		readUserMemoryService:     readMemorySpaceService,
 	}
 }
 
@@ -87,6 +101,8 @@ type memoryHandler struct {
 	getPageTableService       BaseGetPageTableService
 	suspendProcessService     BaseSuspendProcessService
 	resumeProcessService      BaseResumeProcessService
+	writeUserMemoryService    BaseWriteUserMemoryService
+	readUserMemoryService     BaseReadUserMemoryService
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
@@ -100,6 +116,8 @@ func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/release-space", handler.releaseSpaceOperation)
 	router.Mux.Post(basePath+"/suspended-process", handler.suspendProcessOperation)
 	router.Mux.Post(basePath+"/resume-process", handler.resumeProcessOperation)
+	router.Mux.Post(basePath+"/user-memory/write", handler.writeUserMemoryOperation)
+	router.Mux.Post(basePath+"/user-memory/read", handler.readUserMemoryOperation)
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -274,6 +292,7 @@ func (handler *memoryHandler) suspendProcessOperation(w http.ResponseWriter, r *
 	err := handler.suspendProcessService.Execute(ctx, request.PID)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, err, err.Status())
+		return
 	}
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -294,15 +313,69 @@ func (handler *memoryHandler) resumeProcessOperation(w http.ResponseWriter, r *h
 	result, err := handler.resumeProcessService.Execute(ctx, request.PID)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, err, err.Status())
+		return
 	}
 
 	if !result {
 		err = errorhandler.NewInternalServerApiError(ctx, "resume process", "error resuming process", className, nil)
 		_ = encoder.EncodeJSON(w, err, http.StatusInternalServerError)
+		return
 	}
 
 	response := &contracts.ResumeProcessResponse{
 		Success: true,
 	}
 	_ = encoder.EncodeJSON(w, response, http.StatusOK)
+}
+
+func (handler *memoryHandler) writeUserMemoryOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.WriteUserMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+	}
+
+	result, err := handler.writeUserMemoryService.Execute(ctx, request.PID, request.FrameNumber, request.Offset, request.Content)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+		return
+	}
+
+	if !result {
+		response := &contracts.WriteUserMemoryResponse{}
+		_ = encoder.EncodeJSON(w, response, http.StatusOK)
+		return
+	}
+
+	response := &contracts.WriteUserMemoryResponse{
+		Success: true,
+	}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
+}
+
+func (handler *memoryHandler) readUserMemoryOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var request contracts.ReadUserMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, "invalid read memory request", className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	result, err := handler.readUserMemoryService.Execute(ctx, request.PID, request.FrameNumber, request.Offset, request.Size)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+		return
+	}
+
+	_ = encoder.EncodeJSON(w, &contracts.ReadUserMemoryResponse{Content: result}, http.StatusOK)
 }
