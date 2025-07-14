@@ -7,6 +7,8 @@ type PageCacheEntry struct {
 	PageNumber  int
 	FrameNumber int
 	Data        []string
+	useBit      bool
+	modifiedBit bool
 	LeastUsed   time.Time
 	Inserted    time.Time
 }

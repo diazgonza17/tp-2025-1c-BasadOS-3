@@ -5,6 +5,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"strings"
+	"time"
 )
 
 type RetrievePageCacheData struct {
@@ -35,6 +36,7 @@ type PageCache struct {
 	entries     []PageCacheEntry
 	capacity    int
 	replacement string
+	clockHand   int
 }
 
 func (cache *PageCache) RetrievePage(reqData *RetrievePageCacheData) (enum.CacheResult, *PageCacheEntry) {
@@ -45,6 +47,7 @@ func (cache *PageCache) RetrievePage(reqData *RetrievePageCacheData) (enum.Cache
 	for i := range cache.entries {
 		entry := &cache.entries[i]
 		if entry.PID == reqData.Pid && entry.PageNumber == reqData.PageNumber {
+			entry.useBit = true
 			shared.Logger().Info(
 				fmt.Sprintf("## PID: %d - Cache Hit - Pagina: %d", entry.PID, entry.PageNumber),
 			)
@@ -57,3 +60,57 @@ func (cache *PageCache) RetrievePage(reqData *RetrievePageCacheData) (enum.Cache
 
 	return enum.CacheMissResult, nil
 }
+
+func (cache *PageCache) ReceiveEntry(newEntry PageCacheEntry) {
+	newEntry.useBit = true
+	newEntry.Inserted = time.Now()
+
+	if len(cache.entries) < cache.capacity {
+		cache.entries = append(cache.entries, newEntry)
+		return
+	}
+	switch strings.ToUpper(cache.replacement) {
+	case "CLOCK-M":
+		cache.replaceClockM(newEntry)
+	default:
+		cache.replaceClock(newEntry)
+	}
+}
+
+func (cache *PageCache) replaceClock(newEntry PageCacheEntry) {
+	entries := len(cache.entries)
+	for {
+		idx := cache.clockHand % entries
+		if !cache.entries[idx].useBit {
+			cache.entries[idx] = newEntry
+			cache.clockHand = (idx + 1) % entries
+			return
+		}
+		cache.entries[idx].useBit = false
+		cache.clockHand = (idx + 1) % entries
+	}
+}
+
+func (cache *PageCache) replaceClockM(newEntry PageCacheEntry) {
+	entries := len(cache.entries)
+	for pass := 0; pass < 2; pass++ {
+		for i := 0; i < entries; i++ {
+			idx := (cache.clockHand + 1) % entries
+			entry := &cache.entries[idx]
+
+			if pass == 0 && !entry.useBit && !entry.modifiedBit { // no esta usada ni modificada
+				cache.entries[idx] = newEntry
+				cache.clockHand = (idx + 1) % entries
+				return
+			}
+
+			if pass == 1 && !entry.useBit && entry.modifiedBit { //no esta usada
+
+			}
+
+		}
+	}
+}
+
+//todo: borrar todo al desalojar un proceso
+//todo: implementar algoritmos desde mmu
