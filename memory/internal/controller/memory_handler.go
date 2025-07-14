@@ -264,7 +264,7 @@ func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http
 		return
 	}
 
-	_ = encoder.EncodeJSON(w, nil, http.StatusOK)
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
 func (handler *memoryHandler) getPageTableOperation(w http.ResponseWriter, r *http.Request) {

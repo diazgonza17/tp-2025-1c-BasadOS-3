@@ -71,7 +71,7 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 }
 
 func (service *DumpMemoryService) generateDumpFileName(pid int) string {
-	timestamp := time.Now().Format("20060102-150405") // YYYYMMDD-HHMMSS
+	timestamp := time.Now().Format(time.RFC3339) // Formato: 2006-01-02T15:04:05Z07:00
 	return fmt.Sprintf("%d-%s.dmp", pid, timestamp)
 }
 
@@ -130,7 +130,7 @@ func (service *DumpMemoryService) writeMemoryToFile(filePath string, presentPage
 	if err != nil {
 		return fmt.Errorf("failed to create dump file: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	// Truncar el archivo al tamaño del proceso para pre-allocar el espacio
 	if err := file.Truncate(int64(processSize)); err != nil {
@@ -153,11 +153,11 @@ func (service *DumpMemoryService) writeMemoryToFile(filePath string, presentPage
 		}
 
 		// Escribir al archivo en la posición correspondiente
-		if _, err := file.WriteAt(frameData, fileOffset); err != nil {
-			return fmt.Errorf("failed to write page %d to dump file: %w", pageNumber, err)
+		if _, writeErr := file.WriteAt(frameData, fileOffset); writeErr != nil {
+			return fmt.Errorf("failed to write page %d to dump file: %w", pageNumber, writeErr)
 		}
 
-		shared.Logger().Debug("Dumped page %d (frame %d) to offset %d", pageNumber, pageInfo.Frame, fileOffset)
+		shared.Logger().Info(fmt.Sprintf("Dumped page %d (frame %d) to offset %d", pageNumber, pageInfo.Frame, fileOffset))
 	}
 
 	return nil
