@@ -10,6 +10,12 @@ import (
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
 )
 
+// Estructura auxiliar para la validación de frames
+type frameInfo struct {
+	Path  []int
+	Frame int
+}
+
 func WriteMemoryUserServiceFactory() *WriteMemoryUserService {
 	return newWriteMemoryUserService()
 }
@@ -92,7 +98,6 @@ func (service *WriteMemoryUserService) validateFramOwnership(realMemory *entity.
 	return false
 }
 
-// Método auxiliar para encontrar páginas presentes (similar al dump service)
 func (service *WriteMemoryUserService) findPresentPages(table *entity.PageTable, path []int, totalLevels int) []frameInfo {
 	var presentPages []frameInfo
 	queue := []tableState{{table: table, path: path}}
@@ -145,10 +150,4 @@ func (service *WriteMemoryUserService) applyMemoryDelay() {
 		time.Sleep(time.Duration(delayMs) * time.Millisecond)
 	}
 
-}
-
-// Estructura auxiliar para la validación de frames
-type frameInfo struct {
-	Path  []int
-	Frame int
 }

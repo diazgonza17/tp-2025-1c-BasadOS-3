@@ -355,7 +355,7 @@ func (handler *memoryHandler) writeUserMemoryOperation(w http.ResponseWriter, r 
 		)
 	}
 
-	result, err := handler.writeUserMemoryService.Execute(ctx, request.PID, request.FrameNumber, request.Offset, request.Content)
+	result, err := handler.writeUserMemoryService.Execute(ctx, request.PID, request.Frame, request.Offset, request.Content)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, err, err.Status())
 		return
