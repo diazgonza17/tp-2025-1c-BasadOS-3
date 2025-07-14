@@ -54,6 +54,10 @@ type BaseReadUserMemoryService interface {
 	Execute(ctx context.Context, pid, frameNumber, offset, size int) (string, errorhandler.ApiError)
 }
 
+type BaseDumpMemoryService interface {
+	Execute(ctx context.Context, pid int) errorhandler.ApiError
+}
+
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
@@ -65,6 +69,7 @@ func MemoryHandlerFactory() baserest.Handler {
 		service.ResumeProcessServiceFactory(),
 		service.WriteMemoryUserServiceFactory(),
 		service.ReadMemoryUserServiceFactory(),
+		service.DumpMemoryServiceFactory(),
 	)
 }
 
@@ -78,6 +83,7 @@ func newMemoryHandler(
 	resumeProcessService BaseResumeProcessService,
 	writeUserMemorySpaceService BaseWriteUserMemoryService,
 	readMemorySpaceService BaseReadUserMemoryService,
+	dumpMemoryService BaseDumpMemoryService,
 ) *memoryHandler {
 	return &memoryHandler{
 		autoMapper:                mapper,
@@ -89,6 +95,7 @@ func newMemoryHandler(
 		resumeProcessService:      resumeProcessService,
 		writeUserMemoryService:    writeUserMemorySpaceService,
 		readUserMemoryService:     readMemorySpaceService,
+		dumpMemoryService:         dumpMemoryService,
 	}
 }
 
@@ -103,6 +110,7 @@ type memoryHandler struct {
 	resumeProcessService      BaseResumeProcessService
 	writeUserMemoryService    BaseWriteUserMemoryService
 	readUserMemoryService     BaseReadUserMemoryService
+	dumpMemoryService         BaseDumpMemoryService
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {

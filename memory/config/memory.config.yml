@@ -8,4 +8,4 @@ memory_delay: 1500
 swapfile_path: "../swap_file.bin"
 swap_delay: 1500
 log_level: "DEBUG"
-dump_path: "/home/utnso/dump_files/"
+dump_path: "../dump_files/"
