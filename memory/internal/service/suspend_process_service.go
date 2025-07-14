@@ -13,13 +13,7 @@ import (
 // Estructura para mantener el estado de procesamiento
 
 func SuspendProcessServiceFactory() *SuspendProcessService {
-	memoryConfig := shared.GetMemoryConfig()
-	swapManager, err := swap.NewSwapManager(memoryConfig.SwapfilePath, memoryConfig.PageSize, memoryConfig.SwapDelay)
-	if err != nil {
-		shared.Logger().Error("Error creating swap manager: %v", err)
-		return nil
-	}
-
+	swapManager := shared.GetSwapManager()
 	return newSuspendProcessService(swapManager)
 }
 

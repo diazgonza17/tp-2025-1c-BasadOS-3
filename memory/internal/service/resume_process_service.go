@@ -12,13 +12,7 @@ import (
 )
 
 func ResumeProcessServiceFactory() *ResumeProcessService {
-	memoryConfig := shared.GetMemoryConfig()
-	swapManager, err := swap.NewSwapManager(memoryConfig.SwapfilePath, memoryConfig.PageSize, memoryConfig.SwapDelay)
-	if err != nil {
-		shared.Logger().Error("Error creating swap manager: %v", err)
-		return nil
-	}
-
+	swapManager := shared.GetSwapManager()
 	return newResumeProcessService(swapManager)
 }
 

@@ -33,7 +33,7 @@ func (service *ReadMemoryUserService) Execute(ctx context.Context, pid int, fram
 
 	// 2. Verificar que el frame pertenece al proceso y está presente en memoria
 	if !service.validateFrameIsPresentInMemory(pcb, frameNumber) {
-		err := fmt.Errorf("frame %d is not present in memory for process PID %d (may be swapped)", frameNumber, pid)
+		err := fmt.Errorf("frame %d is not present in memory for process PID %d", frameNumber, pid)
 		return "", errorhandler.NewBadRequestApiError(ctx, "read user memory", readUserMemoryClassName, err)
 	}
 
