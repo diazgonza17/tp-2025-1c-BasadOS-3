@@ -3,13 +3,14 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/service"
-	"net/http"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
@@ -257,7 +258,13 @@ func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http
 		return
 	}
 
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+	err := handler.dumpMemoryService.Execute(ctx, request.PID)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+		return
+	}
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusOK)
 }
 
 func (handler *memoryHandler) getPageTableOperation(w http.ResponseWriter, r *http.Request) {

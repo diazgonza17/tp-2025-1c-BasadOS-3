@@ -6,4 +6,5 @@ const (
 	getPageTableServiceClassName          = "GetPageTableService"
 	writeUserMemoryClassName              = "WriteUserMemoryService"
 	readUserMemoryClassName               = "ReadUserMemoryService"
+	dumpMemoryClassName                   = "DumpMemoryService"
 )
