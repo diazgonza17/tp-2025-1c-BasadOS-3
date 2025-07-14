@@ -3,10 +3,11 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
+
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
-	"time"
 )
 
 func WriteMemoryUserServiceFactory() *WriteMemoryUserService {
@@ -65,17 +66,76 @@ func (service *WriteMemoryUserService) Execute(ctx context.Context, pid int, fra
 }
 
 func (service *WriteMemoryUserService) validateFramOwnership(realMemory *entity.RealMemory, frameNumber, pid int) bool {
-	frameData, err := realMemory.GetFrameData(frameNumber)
-	if err != nil {
-		shared.Logger().Error("Error validating frame ownership for frame: %d,:%w", frameNumber, err)
+	pcb, exists := realMemory.GetPCB(pid)
+	if !exists {
+		shared.Logger().Error("PCB not found for PID %d during frame ownership validation", pid)
 		return false
 	}
 
-	if frameData == nil {
+	if pcb.PageTable == nil {
+		shared.Logger().Error("Page table not found for PID %d during frame ownership validation", pid)
 		return false
 	}
 
-	return true
+	// Buscar todas las páginas presentes del proceso usando BFS
+	presentPages := service.findPresentPages(pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
+
+	// Verificar si el frame pertenece a alguna página presente del proceso
+	for _, pageInfo := range presentPages {
+		if pageInfo.Frame == frameNumber {
+			shared.Logger().Debug("Frame %d belongs to process PID %d (page path: %v)", frameNumber, pid, pageInfo.Path)
+			return true
+		}
+	}
+
+	shared.Logger().Warn("Frame %d does not belong to process PID %d", frameNumber, pid)
+	return false
+}
+
+// Método auxiliar para encontrar páginas presentes (similar al dump service)
+func (service *WriteMemoryUserService) findPresentPages(table *entity.PageTable, path []int, totalLevels int) []frameInfo {
+	var presentPages []frameInfo
+	queue := []tableState{{table: table, path: path}}
+
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+
+		currentTable := current.table
+		currentPath := current.path
+
+		// Si es el último nivel busca las páginas presentes
+		if currentTable.Level == totalLevels-1 {
+			for i := 0; i < currentTable.EntriesPerLevel; i++ {
+				if entry, exists := currentTable.Entries[i]; exists && entry.Present {
+					fullPath := make([]int, len(currentPath)+1)
+					copy(fullPath, currentPath)
+					fullPath[len(currentPath)] = i
+
+					presentPages = append(presentPages, frameInfo{
+						Path:  fullPath,
+						Frame: entry.Frame,
+					})
+				}
+			}
+		} else {
+			// En niveles intermedios, agrega las sub-tablas a la cola
+			for i := 0; i < currentTable.EntriesPerLevel; i++ {
+				if entry, exists := currentTable.Entries[i]; exists && entry.PageTable != nil {
+					newPath := make([]int, len(currentPath)+1)
+					copy(newPath, currentPath)
+					newPath[len(currentPath)] = i
+
+					queue = append(queue, tableState{
+						table: entry.PageTable,
+						path:  newPath,
+					})
+				}
+			}
+		}
+	}
+
+	return presentPages
 }
 
 func (service *WriteMemoryUserService) applyMemoryDelay() {
@@ -85,4 +145,10 @@ func (service *WriteMemoryUserService) applyMemoryDelay() {
 		time.Sleep(time.Duration(delayMs) * time.Millisecond)
 	}
 
+}
+
+// Estructura auxiliar para la validación de frames
+type frameInfo struct {
+	Path  []int
+	Frame int
 }
