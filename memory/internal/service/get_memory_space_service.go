@@ -17,9 +17,9 @@ func newGetMemorySpaceService() *GetMemorySpaceService {
 type GetMemorySpaceService struct {
 }
 
-func (service *GetMemorySpaceService) Execute(_ context.Context) (*contracts.MemoryFreeSpaceResponse, error) {
+func (service *GetMemorySpaceService) Execute(_ context.Context) (*contracts.MemoryAvailableSpaceResponse, error) {
 	realMemory := shared.GetRealMemory()
-	result := &contracts.MemoryFreeSpaceResponse{
+	result := &contracts.MemoryAvailableSpaceResponse{
 		AvailableSpace: realMemory.GetAvailableSpace(),
 	}
 	return result, nil

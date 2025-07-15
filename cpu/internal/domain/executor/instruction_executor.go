@@ -220,7 +220,8 @@ func (executor *InstructionExecutor) handleDumpMemorySyscall(ctx context.Context
 	slog.Info("DUMP_MEMORY syscall", slog.Int("pid", execData.PID))
 
 	request := &dto.SyscallRequest{
-		PID:     execData.PID + 1,
+		PID:     execData.PID,
+		PC:      execData.PC + 1,
 		Message: "DUMP MEMORY",
 	}
 	execData.PC = -1

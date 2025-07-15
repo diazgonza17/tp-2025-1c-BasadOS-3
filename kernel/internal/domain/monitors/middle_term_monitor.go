@@ -38,7 +38,7 @@ func (monitor *MiddleTermMonitor) CheckQueue() {
 		}
 		timeInBlocked := time.Since(*pcb.UpdatedAt)
 		if timeInBlocked > threshold {
-			slog.Info(fmt.Sprintf("Process over threshold --> index: %d, pid: %d", i, pcb.PID))
+			slog.Debug(fmt.Sprintf("Process over threshold --> index: %d, pid: %d", i, pcb.PID))
 			monitor.newsChannel <- dto.SchedulerNew{
 				PID:          pcb.PID,
 				ActualStatus: enum.ProcessStatusBlocked,

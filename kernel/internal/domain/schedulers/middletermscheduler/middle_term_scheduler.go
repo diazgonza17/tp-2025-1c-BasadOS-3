@@ -54,7 +54,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 	go scheduler.blockedProcessMonitor.CheckQueue()
 
 	for schedulerNew := range scheduler.newsChannel {
-		slog.Info(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew.ToString()))
+		slog.Debug(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew.ToString()))
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:

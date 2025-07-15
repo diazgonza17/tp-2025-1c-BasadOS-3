@@ -94,6 +94,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/exit", handler.exitSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/dump-memory", handler.dumpMemorySyscallOperation)
+	router.Mux.Post(basePath+"/syscall/dump-memory/finished", handler.informDumpMemoryFinishedOperation)
 
 	// Testing methods
 	router.Mux.Post(basePath+"/testing/inyect-new-process", handler.inyectNewProcess)
@@ -250,7 +251,6 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-// TODO: Completar
 func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, r *http.Request) {
 	var request syscallsContracts.DumpMemorySyscallRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -263,6 +263,59 @@ func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, 
 	}
 
 	handler.logSyscallOperation(request.PID, enum.DumpMemorySyscall)
+	processInExec := handler.execProcessQueue.FindByPID(request.PID)
+	if processInExec != nil {
+		processInExec.PC = request.PC
+	}
+
+	go func() {
+		handler.shortTermSchedulerNews <- dto.SchedulerNew{
+			PID:                 request.PID,
+			ActualStatus:        enum.ProcessStatusExec,
+			NewStatus:           enum.ProcessStatusBlocked,
+			DumpMemoryRequested: true,
+		}
+	}()
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
+func (handler *KernelHandler) informDumpMemoryFinishedOperation(w http.ResponseWriter, r *http.Request) {
+	var request syscallsContracts.DumpMemoryFinalizationRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	go func() {
+		finalStatus := enum.ProcessStatusReady
+		if !request.Success {
+			finalStatus = enum.ProcessStatusExit
+		}
+
+		handler.shortTermSchedulerNews <- dto.SchedulerNew{
+			PID:          request.PID,
+			ActualStatus: enum.ProcessStatusBlocked,
+			NewStatus:    finalStatus,
+		}
+	}()
+	go func() {
+		finalStatus := enum.ProcessStatusSuspendedReady
+		if !request.Success {
+			finalStatus = enum.ProcessStatusExit
+		}
+
+		handler.middleTermSchedulerNews <- dto.SchedulerNew{
+			PID:          request.PID,
+			ActualStatus: enum.ProcessStatusSuspendedBlocked,
+			NewStatus:    finalStatus,
+		}
+	}()
+
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
 func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.Request) {

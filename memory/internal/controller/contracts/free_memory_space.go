@@ -1,0 +1,11 @@
+package contracts
+
+import "github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
+
+type FreeMemorySpaceRequest struct {
+	*dto.PidDto
+}
+
+type FreeMemorySpaceResponse struct {
+	*dto.BooleanResultDto
+}
