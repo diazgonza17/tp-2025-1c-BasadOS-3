@@ -113,19 +113,24 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *d
 		return logicDirErr
 	}
 
-	physicalDirection, readByte := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
+	frame, offset, readByte := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
 	if readByte != "" {
 		shared.Logger().Info(
-			fmt.Sprintf("## PID: %d - Accion: LEER - Dirección Física: %s - Valor: %s", execData.PID, physicalDirection, readByte),
+			fmt.Sprintf("## PID: %d - Accion: LEER - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, readByte),
 		)
 		return nil
 	}
 
 	req := &contracts.ReadMemoryRequest{
-		Address: physicalDirection,
-		Size:    size,
+		PidDto: &dto.PidDto{
+			PID: execData.PID,
+		},
+		Frame:  frame,
+		Offset: offset,
+		Size:   size,
 	}
-	_, err = executor.memoryRepository.ReadMemory(ctx, req)
+	content, err := executor.memoryRepository.ReadMemory(ctx, req)
+	slog.Info(fmt.Sprintf("Contenido leido: %s", content.Content))
 	return err
 }
 
@@ -143,11 +148,12 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *
 	}
 
 	//TODO: implementar
-	physicalDirection, _ := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
+	frame, offset, _ := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
 
 	req := &contracts.WriteMemoryRequest{
-		Address: physicalDirection,
-		Value:   instruction.SecondOperand,
+		Frame:   frame,
+		Offset:  offset,
+		Content: instruction.SecondOperand,
 	}
 
 	return executor.memoryRepository.WriteMemory(ctx, req)

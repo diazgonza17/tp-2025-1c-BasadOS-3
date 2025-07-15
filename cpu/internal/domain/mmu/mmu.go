@@ -35,7 +35,52 @@ type MemoryManagementUnit struct {
 	tlb              *tlb.TranslationLookAsideBuffer
 }
 
-func (mmu *MemoryManagementUnit) ParseLogicalDirection(pid int, logicalDirection int) (pageNum int, offset int, entries []int) {
+func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid int, logicalDirection int) (int, int, string) {
+	pageNumber, offset, entries := mmu.parseLogicalDirection(logicalDirection)
+
+	retrievePageCacheData := &cache.RetrievePageCacheData{
+		Pid:        pid,
+		PageNumber: pageNumber,
+	}
+	if cacheResult, cacheEntry := mmu.cache.RetrievePage(retrievePageCacheData); cacheResult == enum.CacheHitResult {
+		readByte := cacheEntry.Data[offset]
+		return cacheEntry.FrameNumber, offset, readByte
+	}
+
+	retrieveFrameTlbData := &tlb.RetrieveFrameTlbData{
+		Pid:        pid,
+		PageNumber: pageNumber,
+	}
+	if tlbResult, tlbFrame := mmu.tlb.RetrieveFrame(retrieveFrameTlbData); tlbResult == enum.TlbHitResult {
+		return tlbFrame, offset, ""
+	}
+
+	// Llama a la memoria pidiendo la tabla de paginas
+
+	// Con esa tabla de paginas obtiene el frame y llama a la memoria para leer esa direccion fisica
+
+	getFrameRequest := &dto.GetFrameRequest{
+		PID:        pid,
+		PageNumber: pageNumber,
+		Entries:    entries,
+	}
+	frame := mmu.getFrame(ctx, getFrameRequest)
+
+	// Actualiza la TLB y la Caché
+	newTlbEntry := tlb.TranslationLookAsideBufferEntry{
+		PID:         pid,
+		PageNumber:  pageNumber,
+		FrameNumber: frame,
+		LeastUsed:   time.Now(),
+		InsertedAt:  time.Now(),
+	}
+	mmu.tlb.ReceiveEntry(newTlbEntry)
+
+	//newCacheEntry := cache.PageCacheEntry{}
+	return frame, offset, ""
+}
+
+func (mmu *MemoryManagementUnit) parseLogicalDirection(logicalDirection int) (pageNum int, offset int, entries []int) {
 	cpuConfig := shared.GetCpuConfig()
 	numberOfLevels := cpuConfig.NumberOfLevels
 	entriesPerPage := cpuConfig.EntriesPerPage
@@ -52,61 +97,14 @@ func (mmu *MemoryManagementUnit) ParseLogicalDirection(pid int, logicalDirection
 	return pageNumber, offset, entries
 }
 
-func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid int, logicalDirection int) (string, string) {
-	pageNumber, offset, entries := mmu.ParseLogicalDirection(pid, logicalDirection)
-
-	retrievePageCacheData := &cache.RetrievePageCacheData{
-		Pid:        pid,
-		PageNumber: pageNumber,
-	}
-	if cacheResult, cacheEntry := mmu.cache.RetrievePage(retrievePageCacheData); cacheResult == enum.CacheHitResult {
-		physicalDirection := fmt.Sprintf("%d%d", cacheEntry.FrameNumber, offset)
-		readByte := cacheEntry.Data[offset]
-		return physicalDirection, readByte
-	}
-
-	var physicalDirection string
-	retrieveFrameTlbData := &tlb.RetrieveFrameTlbData{
-		Pid:        pid,
-		PageNumber: pageNumber,
-	}
-	if tlbResult, tlbFrame := mmu.tlb.RetrieveFrame(retrieveFrameTlbData); tlbResult == enum.TlbHitResult {
-		physicalDirection = fmt.Sprintf("%d%d", tlbFrame, offset)
-		return physicalDirection, ""
-	}
-
-	// Llama a la memoria pidiendo la tabla de paginas
-
-	// Con esa tabla de paginas obtiene el frame y llama a la memoria para leer esa direccion fisica
-
-	getFrameRequest := &dto.GetFrameRequest{
-		PID:              pid,
-		PageNumber:       pageNumber,
-		Entries:          entries,
-		Offset:           offset,
-		LogicalDirection: logicalDirection,
-	}
-	resp := mmu.getFrame(ctx, getFrameRequest)
-
-	// Actualiza la TLB y la Caché
-	newTlbEntry := tlb.TranslationLookAsideBufferEntry{
-		PID:         pid,
-		PageNumber:  pageNumber,
-		FrameNumber: resp,
-		LeastUsed:   time.Now(),
-		InsertedAt:  time.Now(),
-	}
-	mmu.tlb.ReceiveEntry(newTlbEntry)
-
-	//newCacheEntry := cache.PageCacheEntry{}
-
-	physicalDirection = fmt.Sprintf("%d%d", resp, offset)
-	return physicalDirection, ""
-}
-
 func (mmu *MemoryManagementUnit) buildEntryByLevel(entriesPerPage, numberOfLevels, pageNumber, entryIndex int) int {
-	aux := math.Floor(float64(pageNumber/entriesPerPage ^ (numberOfLevels - entryIndex)))
-	return int(aux) % entriesPerPage
+	exponent := numberOfLevels - entryIndex - 1
+	divisor := int(math.Pow(float64(entriesPerPage), float64(exponent)))
+	if divisor == 0 {
+		return 0
+	}
+
+	return (pageNumber / divisor) % entriesPerPage
 }
 
 func (mmu *MemoryManagementUnit) getFrame(ctx context.Context, req *dto.GetFrameRequest) int {

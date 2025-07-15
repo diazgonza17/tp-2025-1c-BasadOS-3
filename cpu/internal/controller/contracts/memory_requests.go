@@ -3,17 +3,21 @@ package contracts
 import "github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 
 type ReadMemoryRequest struct {
-	Address string `json:"address"`
-	Size    int    `json:"size"`
+	*dto.PidDto
+	Frame  int `json:"frame"`
+	Offset int `json:"offset"`
+	Size   int `json:"size"`
 }
 
 type ReadMemoryResponse struct {
-	Value string `json:"value"`
+	Content string `json:"content"`
 }
 
 type WriteMemoryRequest struct {
-	Address string `json:"address"`
-	Value   string `json:"value"`
+	*dto.PidDto
+	Frame   int    `json:"frame"`
+	Offset  int    `json:"offset"`
+	Content string `json:"content"`
 }
 
 type GetFrameRequest struct {

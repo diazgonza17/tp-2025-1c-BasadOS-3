@@ -111,7 +111,7 @@ func (repository *MemoryRepository) ReadMemory(ctx context.Context, request *con
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for read", memoryRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, "/read", gohttpclient.WithBody(jsonBody))
+	response, err := repository.httpClient.Post(ctx, readUserMemoryUrl, gohttpclient.WithBody(jsonBody))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling read", memoryRepositoryClass, err)
 	}

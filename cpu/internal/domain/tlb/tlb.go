@@ -39,7 +39,7 @@ type TranslationLookAsideBuffer struct {
 }
 
 func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbData) (enum.TlbResult, int) {
-	if shared.GetCpuConfig().TlbEntries == 0 {
+	if tlb.isDisabled() {
 		return enum.TlbMissResult, 0
 	}
 
@@ -70,6 +70,10 @@ func (tlb *TranslationLookAsideBuffer) ReceiveEntry(newEntry TranslationLookAsid
 }
 
 func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry TranslationLookAsideBufferEntry) {
+	if tlb.isDisabled() {
+		return
+	}
+
 	switch tlb.replacementAlgorithm {
 	case "FIFO":
 		tlb.replaceFIFO(newEntry)
@@ -98,4 +102,8 @@ func (tlb *TranslationLookAsideBuffer) replaceLRU(newEntry TranslationLookAsideB
 
 func (tlb *TranslationLookAsideBuffer) replaceFIFO(newEntry TranslationLookAsideBufferEntry) {
 	tlb.entries = append(tlb.entries[1:], newEntry)
+}
+
+func (tlb *TranslationLookAsideBuffer) isDisabled() bool {
+	return shared.GetCpuConfig().TlbEntries <= 0
 }
