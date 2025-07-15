@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"strings"
 	"time"
 )
@@ -15,28 +16,30 @@ type RetrievePageCacheData struct {
 
 func PageCacheFactory() *PageCache {
 	config := shared.GetCpuConfig()
-
 	entries := make([]PageCacheEntry, 0, config.CacheEntries)
 	capacity := config.CacheEntries
 	replacement := strings.ToUpper(config.CacheReplacement)
+	memoryRepository := repository.MemoryRepositoryFactory()
 
-	return newPageCache(entries, capacity, replacement)
+	return newPageCache(entries, capacity, replacement, memoryRepository)
 }
 
-func newPageCache(entries []PageCacheEntry, capacity int, replacement string) *PageCache {
+func newPageCache(entries []PageCacheEntry, capacity int, replacement string, memoryRepo *repository.MemoryRepository) *PageCache {
 
 	return &PageCache{
-		entries:     entries,
-		capacity:    capacity,
-		replacement: replacement,
+		entries:          entries,
+		capacity:         capacity,
+		replacement:      replacement,
+		memoryRepository: memoryRepo,
 	}
 }
 
 type PageCache struct {
-	entries     []PageCacheEntry
-	capacity    int
-	replacement string
-	clockHand   int
+	entries          []PageCacheEntry
+	capacity         int
+	replacement      string
+	clockHand        int
+	memoryRepository *repository.MemoryRepository
 }
 
 func (cache *PageCache) RetrievePage(reqData *RetrievePageCacheData) (enum.CacheResult, *PageCacheEntry) {
@@ -112,6 +115,8 @@ func (cache *PageCache) replaceClockM(newEntry PageCacheEntry) {
 			}
 
 			if !entry.useBit && entry.modifiedBit { //no esta usada
+				//writeFrameRequest := &dto.WriteFrameRequest{}
+				//cache.writeFrame(ctx, writeFrameRequest)
 				// antes de reemplazar, escribir la pagina modificada en memoria
 				cache.entries[idx] = newEntry
 				cache.clockHand = (idx + 1) % entries
@@ -121,6 +126,10 @@ func (cache *PageCache) replaceClockM(newEntry PageCacheEntry) {
 		}
 	}
 }
+
+//func (cache *PageCache) writeFrame(ctx context.Context, req *dto.WriteFrameRequest) {
+//	cache.memoryRepository.
+//}
 
 //todo: borrar todo al desalojar un proceso
 //todo: implementar algoritmos desde mmu
