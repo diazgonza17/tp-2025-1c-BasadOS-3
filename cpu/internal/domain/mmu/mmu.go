@@ -109,12 +109,13 @@ func (mmu *MemoryManagementUnit) buildEntryByLevel(entriesPerPage, numberOfLevel
 	return int(aux) % entriesPerPage
 }
 
-// TODO: Seguir esto
 func (mmu *MemoryManagementUnit) getFrame(ctx context.Context, req *dto.GetFrameRequest) int {
-	resp, err := mmu.memoryRepository.GetPagesInfo(ctx, nil)
+	request := &dto.PidDto{PID: req.PID}
+	_, err := mmu.memoryRepository.GetPagesInfo(ctx, request)
 	if err != nil {
 		// TODO: Loggear error
 		return -1
 	}
-	return resp.FrameNumber
+	// TODO: Obtener el frame de la pagina
+	return 0
 }

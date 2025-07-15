@@ -156,7 +156,7 @@ func (repository *MemoryRepository) mapInstruction(rawInstruction string, instru
 	}
 }
 
-func (repository *MemoryRepository) GetPagesInfo(ctx context.Context, request *contracts.GetFrameRequest) (*contracts.GetFrameResponse, errorhandler.ApiError) {
+func (repository *MemoryRepository) GetPagesInfo(ctx context.Context, request *dto.PidDto) (*dto.PageTableDto, errorhandler.ApiError) {
 	jsonBody, err := json.Marshal(request)
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for getPageFrame", memoryRepositoryClass, err)
@@ -167,11 +167,10 @@ func (repository *MemoryRepository) GetPagesInfo(ctx context.Context, request *c
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling getPageFrame", memoryRepositoryClass, err)
 	}
 
-	var frame *contracts.GetFrameResponse
-	if err = json.Unmarshal(response.Body(), &frame); err != nil {
+	var pageTable dto.PageTableDto
+	if err = json.Unmarshal(response.Body(), &pageTable); err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize read response", memoryRepositoryClass, err)
 	}
 
-	return frame, nil
-
+	return &pageTable, nil
 }
