@@ -72,6 +72,8 @@ func (cache *PageCache) ReceiveEntry(newEntry PageCacheEntry) {
 	switch strings.ToUpper(cache.replacement) {
 	case "CLOCK-M":
 		cache.replaceClockM(newEntry)
+	case "CLOCK":
+		cache.replaceClock(newEntry)
 	default:
 		cache.replaceClock(newEntry)
 	}
@@ -98,14 +100,22 @@ func (cache *PageCache) replaceClockM(newEntry PageCacheEntry) {
 			idx := (cache.clockHand + 1) % entries
 			entry := &cache.entries[idx]
 
-			if pass == 0 && !entry.useBit && !entry.modifiedBit { // no esta usada ni modificada
+			if pass == 0 {
+				if !entry.useBit && !entry.modifiedBit { // no esta usada ni modificada
+					cache.entries[idx] = newEntry
+					cache.clockHand = (idx + 1) % entries
+					return
+				}
+
+				entry.useBit = false
+				continue
+			}
+
+			if !entry.useBit && entry.modifiedBit { //no esta usada
+				// antes de reemplazar, escribir la pagina modificada en memoria
 				cache.entries[idx] = newEntry
 				cache.clockHand = (idx + 1) % entries
 				return
-			}
-
-			if pass == 1 && !entry.useBit && entry.modifiedBit { //no esta usada
-
 			}
 
 		}

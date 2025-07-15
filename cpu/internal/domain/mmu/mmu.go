@@ -87,12 +87,7 @@ func (mmu *MemoryManagementUnit) ReadByte(ctx context.Context, pid int, logicalD
 		Offset:           offset,
 		LogicalDirection: logicalDirection,
 	}
-
-	resp, err := mmu.memoryRepository.GetFrame(ctx, req)
-	if err != nil {
-
-		return "", ""
-	}
+	resp := mmu.getFrame(ctx, getFrameRequest)
 
 	// Actualiza la TLB y la Caché
 	newTlbEntry := tlb.TranslationLookAsideBufferEntry{

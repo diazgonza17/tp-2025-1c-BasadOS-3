@@ -113,7 +113,7 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *d
 		return logicDirErr
 	}
 
-	physicalDirection, readByte := executor.mmu.ReadByte(ctx, execData.PID, logicalDirection)
+	physicalDirection, readByte := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
 	if readByte != "" {
 		shared.Logger().Info(
 			fmt.Sprintf("## PID: %d - Accion: LEER - Dirección Física: %s - Valor: %s", execData.PID, physicalDirection, readByte),
@@ -143,7 +143,7 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *
 	}
 
 	//TODO: implementar
-	physicalDirection, _ := executor.mmu.ReadByte(ctx, execData.PID, logicalDirection)
+	physicalDirection, _ := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
 
 	req := &contracts.WriteMemoryRequest{
 		Address: physicalDirection,
