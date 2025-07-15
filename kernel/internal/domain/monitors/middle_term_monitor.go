@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"log/slog"
 	"time"
@@ -37,14 +38,14 @@ func (monitor *MiddleTermMonitor) CheckQueue() {
 		}
 		timeInBlocked := time.Since(*pcb.UpdatedAt)
 		if timeInBlocked > threshold {
-			slog.Info(fmt.Sprintf("Process over threshold --> index: %d, pid: %d", i, pcb.PID))
-			//monitor.newsChannel <- dto.SchedulerNew{
-			//	PID:          pcb.PID,
-			//	ActualStatus: enum.ProcessStatusBlocked,
-			//	NewStatus:    enum.ProcessStatusSuspendedBlocked,
-			//	Receiver:     enum.SubModuleMiddleTermScheduler,
-			//	Producer:     enum.SubModuleMiddleTermMonitor,
-			//}
+			slog.Debug(fmt.Sprintf("Process over threshold --> index: %d, pid: %d", i, pcb.PID))
+			monitor.newsChannel <- dto.SchedulerNew{
+				PID:          pcb.PID,
+				ActualStatus: enum.ProcessStatusBlocked,
+				NewStatus:    enum.ProcessStatusSuspendedBlocked,
+				Receiver:     enum.SubModuleMiddleTermScheduler,
+				Producer:     enum.SubModuleMiddleTermMonitor,
+			}
 		}
 
 		if monitor.queue.Len() <= 0 {
