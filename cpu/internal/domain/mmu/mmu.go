@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
-	contractscontracts "github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/cache"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/tlb"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
@@ -52,7 +52,7 @@ func (mmu *MemoryManagementUnit) ParseLogicalDirection(pid int, logicalDirection
 	return pageNumber, offset, entries
 }
 
-func (mmu *MemoryManagementUnit) ReadByte(ctx context.Context, pid int, logicalDirection int) (string, string) {
+func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid int, logicalDirection int) (string, string) {
 	pageNumber, offset, entries := mmu.ParseLogicalDirection(pid, logicalDirection)
 
 	retrievePageCacheData := &cache.RetrievePageCacheData{
@@ -66,7 +66,6 @@ func (mmu *MemoryManagementUnit) ReadByte(ctx context.Context, pid int, logicalD
 	}
 
 	var physicalDirection string
-
 	retrieveFrameTlbData := &tlb.RetrieveFrameTlbData{
 		Pid:        pid,
 		PageNumber: pageNumber,
@@ -80,7 +79,7 @@ func (mmu *MemoryManagementUnit) ReadByte(ctx context.Context, pid int, logicalD
 
 	// Con esa tabla de paginas obtiene el frame y llama a la memoria para leer esa direccion fisica
 
-	req := &contractscontracts.GetFrameRequest{
+	getFrameRequest := &dto.GetFrameRequest{
 		PID:              pid,
 		PageNumber:       pageNumber,
 		Entries:          entries,
@@ -93,7 +92,7 @@ func (mmu *MemoryManagementUnit) ReadByte(ctx context.Context, pid int, logicalD
 	newTlbEntry := tlb.TranslationLookAsideBufferEntry{
 		PID:         pid,
 		PageNumber:  pageNumber,
-		FrameNumber: resp.FrameNumber,
+		FrameNumber: resp,
 		LeastUsed:   time.Now(),
 		InsertedAt:  time.Now(),
 	}
@@ -101,11 +100,21 @@ func (mmu *MemoryManagementUnit) ReadByte(ctx context.Context, pid int, logicalD
 
 	//newCacheEntry := cache.PageCacheEntry{}
 
-	physicalDirection = fmt.Sprintf("%d%d", resp.FrameNumber, offset)
+	physicalDirection = fmt.Sprintf("%d%d", resp, offset)
 	return physicalDirection, ""
 }
 
 func (mmu *MemoryManagementUnit) buildEntryByLevel(entriesPerPage, numberOfLevels, pageNumber, entryIndex int) int {
 	aux := math.Floor(float64(pageNumber/entriesPerPage ^ (numberOfLevels - entryIndex)))
 	return int(aux) % entriesPerPage
+}
+
+// TODO: Seguir esto
+func (mmu *MemoryManagementUnit) getFrame(ctx context.Context, req *dto.GetFrameRequest) int {
+	resp, err := mmu.memoryRepository.GetPagesInfo(ctx, nil)
+	if err != nil {
+		// TODO: Loggear error
+		return -1
+	}
+	return resp.FrameNumber
 }
