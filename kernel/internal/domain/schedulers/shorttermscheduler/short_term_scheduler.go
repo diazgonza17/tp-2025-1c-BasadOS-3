@@ -2,17 +2,22 @@ package shorttermscheduler
 
 import (
 	"context"
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
+	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
+
 	"log/slog"
 	"strconv"
 )
 
 func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 	return &ShortTermScheduler{
+		memoryRepository:             repo.MemoryRepositoryFactory(),
 		interruptConfirmationChannel: data.InterruptConfirmationChan,
 		newsChannel:                  data.NewsChannel,
 		readyProcessQueue:            data.ReadyProcessQueue,
@@ -23,6 +28,7 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 }
 
 type ShortTermScheduler struct {
+	memoryRepository             repository.BaseMemoryRepository
 	interruptConfirmationChannel chan int
 	newsChannel                  chan dto.SchedulerNew
 	readyProcessQueue            *queue.ProcessQueue
@@ -30,7 +36,7 @@ type ShortTermScheduler struct {
 	execProcessQueue             *queue.ProcessQueue
 	exitBlockedProcessQueue      *queue.ProcessQueue
 
-	// Procesos blockeados por dispositivo io
+	// Procesos bloqueados por dispositivo io
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
 }
 
@@ -56,13 +62,19 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			if schedulerNew.NewStatus == enum.ProcessStatusExec {
 				shortTermStrategy.PerformExecProcessOperation()
 			}
-		case enum.ProcessStatusBlocked: // Blocked --> Ready
-			if schedulerNew.NewStatus == enum.ProcessStatusReady {
-				scheduler.UnblockProcess(schedulerNew.PID)
+		case enum.ProcessStatusBlocked: // Blocked -->
+			if schedulerNew.NewStatus == enum.ProcessStatusReady { // --> Ready
+				scheduler.unblockProcess(schedulerNew.PID)
 			}
-		case enum.ProcessStatusExec:
+			if schedulerNew.NewStatus == enum.ProcessStatusExit { // --> Exit
+				shared.Logger().Info(fmt.Sprintf("PID: %d was moved to EXIT", schedulerNew.PID))
+			}
+		case enum.ProcessStatusExec: // Exec --> Blocked
 			if schedulerNew.IoRequest != nil {
-				scheduler.PerformIoRequest(schedulerNew.IoRequest)
+				scheduler.performIoRequest(schedulerNew.IoRequest)
+			}
+			if schedulerNew.DumpMemoryRequested {
+				scheduler.performDumpMemory(schedulerNew.PID)
 			}
 		}
 	}
@@ -82,7 +94,7 @@ func (scheduler *ShortTermScheduler) retrieveSchedulerStrategy(strategyType enum
 	return nil
 }
 
-func (scheduler *ShortTermScheduler) PerformIoRequest(ioRequest *dto.IoRequest) {
+func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) {
 	scheduler.execProcessQueue.WaitForItems()
 
 	processToBlock := scheduler.execProcessQueue.FindByPID(ioRequest.PID)
@@ -112,7 +124,7 @@ func (scheduler *ShortTermScheduler) PerformIoRequest(ioRequest *dto.IoRequest) 
 	}
 }
 
-func (scheduler *ShortTermScheduler) UnblockProcess(PID int) {
+func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
 	scheduler.blockedProcessQueue.WaitForItems()
 
 	processToReady := scheduler.blockedProcessQueue.FindByPID(PID)
@@ -138,4 +150,34 @@ func (scheduler *ShortTermScheduler) UnblockProcess(PID int) {
 		scheduler.newsChannel <- shortTermNew
 	}()
 	scheduler.readyProcessQueue.ItemReleased()
+}
+
+func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
+	scheduler.execProcessQueue.WaitForItems()
+
+	processToBlock := scheduler.execProcessQueue.FindByPID(PID)
+	if processToBlock == nil {
+		scheduler.execProcessQueue.Mu.Unlock()
+		return
+	}
+
+	scheduler.execProcessQueue.Dequeue(processToBlock)
+	scheduler.execProcessQueue.Mu.Unlock()
+	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
+
+	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
+	scheduler.blockedProcessQueue.Mu.Lock()
+	scheduler.blockedProcessQueue.Enqueue(processToBlock)
+	scheduler.blockedProcessQueue.Mu.Unlock()
+	scheduler.blockedProcessQueue.ItemReleased()
+
+	request := &dto.PidDto{PID: PID}
+	if err := scheduler.memoryRepository.DumpOperation(context.Background(), request); err != nil {
+		shared.Logger().Error("Failed to dump memory operation: " + err.Error())
+		scheduler.newsChannel <- dto.SchedulerNew{
+			PID:          PID,
+			ActualStatus: enum.ProcessStatusBlocked,
+			NewStatus:    enum.ProcessStatusExit,
+		}
+	}
 }

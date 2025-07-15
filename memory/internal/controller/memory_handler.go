@@ -3,13 +3,14 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/mapper"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/service"
-	"net/http"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
@@ -31,7 +32,7 @@ type BaseGetInstructionsService interface {
 }
 
 type BaseFreeMemorySpaceService interface {
-	Execute(ctx context.Context, request *contracts.FreeMemorySpaceRequest) (*contracts.FreeMemorySpaceResponse, error)
+	Execute(ctx context.Context, request *contracts.FreeMemorySpaceRequest) (*dto.BooleanResultDto, error)
 }
 
 type BaseGetPageTableService interface {
@@ -54,17 +55,23 @@ type BaseReadUserMemoryService interface {
 	Execute(ctx context.Context, pid, frameNumber, offset, size int) (string, errorhandler.ApiError)
 }
 
+type BaseDumpMemoryService interface {
+	Execute(ctx context.Context, pid int) errorhandler.ApiError
+}
+
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
 		service.ReserveMemorySpaceServiceFactory(),
 		service.GetMemorySpaceServiceFactory(),
 		service.GetInstructionsServiceFactory(),
+		service.FreeMemorySpaceServiceFactory(),
 		service.GetPageTableServiceFactory(),
 		service.SuspendProcessServiceFactory(),
 		service.ResumeProcessServiceFactory(),
 		service.WriteMemoryUserServiceFactory(),
 		service.ReadMemoryUserServiceFactory(),
+		service.DumpMemoryServiceFactory(),
 	)
 }
 
@@ -73,22 +80,26 @@ func newMemoryHandler(
 	reserveMemorySpaceService BaseReserveMemorySpaceService,
 	getMemorySpaceService BaseGetMemorySpaceService,
 	getInstructionsService BaseGetInstructionsService,
+	freeMemorySpaceService BaseFreeMemorySpaceService,
 	getPageTableService BaseGetPageTableService,
 	suspendProcessService BaseSuspendProcessService,
 	resumeProcessService BaseResumeProcessService,
 	writeUserMemorySpaceService BaseWriteUserMemoryService,
 	readMemorySpaceService BaseReadUserMemoryService,
+	dumpMemoryService BaseDumpMemoryService,
 ) *memoryHandler {
 	return &memoryHandler{
 		autoMapper:                mapper,
 		reserveMemorySpaceService: reserveMemorySpaceService,
 		getMemorySpaceService:     getMemorySpaceService,
 		getInstructionsService:    getInstructionsService,
+		freeMemorySpaceService:    freeMemorySpaceService,
 		getPageTableService:       getPageTableService,
 		suspendProcessService:     suspendProcessService,
 		resumeProcessService:      resumeProcessService,
 		writeUserMemoryService:    writeUserMemorySpaceService,
 		readUserMemoryService:     readMemorySpaceService,
+		dumpMemoryService:         dumpMemoryService,
 	}
 }
 
@@ -103,6 +114,7 @@ type memoryHandler struct {
 	resumeProcessService      BaseResumeProcessService
 	writeUserMemoryService    BaseWriteUserMemoryService
 	readUserMemoryService     BaseReadUserMemoryService
+	dumpMemoryService         BaseDumpMemoryService
 }
 
 func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
@@ -233,7 +245,10 @@ func (handler *memoryHandler) releaseSpaceOperation(w http.ResponseWriter, r *ht
 		return
 	}
 
-	_ = encoder.EncodeJSON(w, result, http.StatusOK)
+	response := contracts.FreeMemorySpaceResponse{
+		BooleanResultDto: result,
+	}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
 }
 
 func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http.Request) {
@@ -248,6 +263,11 @@ func (handler *memoryHandler) dumpMemoryOperation(w http.ResponseWriter, r *http
 		)
 		return
 	}
+
+	go func() {
+		routineContext := context.Background()
+		_ = handler.dumpMemoryService.Execute(routineContext, request.PID)
+	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -340,7 +360,7 @@ func (handler *memoryHandler) writeUserMemoryOperation(w http.ResponseWriter, r 
 		)
 	}
 
-	result, err := handler.writeUserMemoryService.Execute(ctx, request.PID, request.FrameNumber, request.Offset, request.Content)
+	result, err := handler.writeUserMemoryService.Execute(ctx, request.PID, request.Frame, request.Offset, request.Content)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, err, err.Status())
 		return
@@ -371,7 +391,7 @@ func (handler *memoryHandler) readUserMemoryOperation(w http.ResponseWriter, r *
 		return
 	}
 
-	result, err := handler.readUserMemoryService.Execute(ctx, request.PID, request.FrameNumber, request.Offset, request.Size)
+	result, err := handler.readUserMemoryService.Execute(ctx, request.PID, request.Frame, request.Offset, request.Size)
 	if err != nil {
 		_ = encoder.EncodeJSON(w, err, err.Status())
 		return

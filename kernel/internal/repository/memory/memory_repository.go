@@ -110,7 +110,7 @@ func (repository *MemoryRepository) FreeMemorySpace(ctx context.Context, request
 	return freeMemorySpaceResponse, nil
 }
 
-func (repository *MemoryRepository) InformProcessSuspended(ctx context.Context, request *dto.PidProcessNotification) errorhandler.ApiError {
+func (repository *MemoryRepository) InformProcessSuspended(ctx context.Context, request *dto.PidDto) errorhandler.ApiError {
 
 	body, bodyErr := json.Marshal(request)
 	if bodyErr != nil {
@@ -125,7 +125,7 @@ func (repository *MemoryRepository) InformProcessSuspended(ctx context.Context, 
 	return nil
 }
 
-func (repository *MemoryRepository) DumpOperation(ctx context.Context, request *dto.PidProcessNotification) errorhandler.ApiError {
+func (repository *MemoryRepository) DumpOperation(ctx context.Context, request *dto.PidDto) errorhandler.ApiError {
 	body, bodyErr := json.Marshal(request)
 	if bodyErr != nil {
 		return errorhandler.NewInternalServerApiError(ctx, memoryRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)

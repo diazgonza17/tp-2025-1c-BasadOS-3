@@ -36,7 +36,7 @@ func (service *GetPageTableService) Execute(ctx context.Context, pid int) (*dto.
 
 	memoryConfig := shared.GetMemoryConfig()
 
-	levelPath := make([]int, memoryConfig.NumberOfLevels)
+	levelPath := make([]int, 0, memoryConfig.NumberOfLevels)
 	pageEntries := service.extractPageEntries(pcb.PageTable, levelPath, memoryConfig.NumberOfLevels)
 
 	response := &dto.PageTableDto{
