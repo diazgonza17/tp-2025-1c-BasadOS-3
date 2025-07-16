@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/helpers"
 )
@@ -37,6 +38,11 @@ func (service *GetInstructionsService) GetInstructions(ctx context.Context, req 
 }
 
 func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError) {
+	realMemory := shared.GetRealMemory()
+	pcb, exists := realMemory.GetPCB(req.PID)
+	if !exists {
+		return nil, errorhandler.NewNotFoundApiError(ctx, "process not found", getInstructionsByLineServiceClassName, fmt.Errorf("PID %d not found", req.PID))
+	}
 
 	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)
 	if err != nil {
@@ -44,6 +50,12 @@ func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context,
 	}
 	if len(instructions)-1 < req.Line {
 		return nil, errorhandler.NewBadRequestApiError(ctx, "invalid line", getInstructionsByLineServiceClassName, fmt.Errorf("line %d not found in file %s", req.Line, req.InstructionsFileName))
+	}
+
+	if pcb.Metrics != nil {
+		pcb.Metrics.IncrementInstructionsFetched()
+		shared.Logger().Debug("PID %d - Incrementado InstructionsFetched (total: %d)",
+			req.PID, pcb.Metrics.InstructionsFetched())
 	}
 
 	instructionLineResponse := &contracts.InstructionResponse{

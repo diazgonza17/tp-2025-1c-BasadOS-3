@@ -34,6 +34,11 @@ func (service *GetPageTableService) Execute(ctx context.Context, pid int) (*dto.
 		return nil, errorhandler.NewNotFoundApiError(ctx, "page table", err.Error(), getPageTableServiceClassName)
 	}
 
+	if pcb.Metrics != nil {
+		pcb.Metrics.IncrementPageTableAccesses()
+		shared.Logger().Debug("PID %d - Incrementado PageTableAccesses (total: %d)", pid, pcb.Metrics.PageTableAccesses())
+	}
+
 	memoryConfig := shared.GetMemoryConfig()
 
 	levelPath := make([]int, 0, memoryConfig.NumberOfLevels)
