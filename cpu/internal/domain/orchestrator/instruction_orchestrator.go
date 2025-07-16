@@ -10,7 +10,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
-	"log/slog"
 )
 
 func FactoryOrchestrator(interruptQueue *queue.InterruptQueue) *Orchestrator {
@@ -47,18 +46,13 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 	for {
 		instruction, err := orchestrator.fetcher.FetchNextInstruction(ctx, basicExecData, instructionFileName)
 		if err != nil {
-			shared.Logger().Error("Error fetching instruction",
-				slog.Int("PID", basicExecData.PID),
-				slog.Int("PC", basicExecData.PC),
-				slog.Any("error", err))
+			shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error fetching instruction PID: %d, PC: %d, error: %s", dispatchRequest.PID, dispatchRequest.PC, err.Error()))
 			return
 		}
 
 		err = orchestrator.instructionExecutor.ExecuteInstruction(ctx, basicExecData, instruction)
 		if err != nil {
-			shared.Logger().Error("Error executing instruction",
-				slog.String("operation", instruction.Operation),
-				slog.Any("error", err))
+			shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error executing instruction operation: %s, error: %s", instruction.Operation, err.Error()))
 			return
 		}
 
@@ -70,11 +64,11 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 			orchestrator.interruptQueue.DequeueFirst()
 
 			shared.Logger().Info(
-				fmt.Sprintf("## Interruption received by orchestrator. Reason: %s", interrupt.Reason),
+				fmt.Sprintf("## Llega interrupción al puerto Interrupt reason: %s", interrupt.Reason),
 			)
 
 			if err = orchestrator.instructionExecutor.ConfirmInterrupt(ctx, basicExecData, interrupt.Reason); err != nil {
-				shared.Logger().Error("Error confirming interrupt", slog.Any("error", err))
+				shared.Logger().ScreenLogger().Error(fmt.Sprintf("error confirming interrupt, error detail: %s", err.Error()))
 			}
 
 			return

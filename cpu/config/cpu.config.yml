@@ -9,4 +9,4 @@ tlb_replacement: "LRU"
 cache_entries: 64
 cache_replacement: "FIFO"
 cache_delay: 5
-log_level: "DEBUG"
+log_level: "INFO"
