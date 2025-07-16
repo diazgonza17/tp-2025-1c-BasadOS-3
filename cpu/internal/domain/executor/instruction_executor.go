@@ -6,7 +6,9 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/mmu"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -15,18 +17,15 @@ import (
 type InstructionExecutor struct {
 	memoryRepository *repository.MemoryRepository
 	kernelRepository *repository.KernelRepository
-	updatedPC        int
+	mmu              *mmu.MemoryManagementUnit
 }
 
-func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo *repository.KernelRepository) *InstructionExecutor {
+func NewInstructionExecutor(memoryRepo *repository.MemoryRepository, kernelRepo *repository.KernelRepository, mmu *mmu.MemoryManagementUnit) *InstructionExecutor {
 	return &InstructionExecutor{
 		memoryRepository: memoryRepo,
 		kernelRepository: kernelRepo,
+		mmu:              mmu,
 	}
-}
-
-func (executor *InstructionExecutor) GetUpdatedPC() int {
-	return executor.updatedPC
 }
 
 func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
@@ -95,27 +94,66 @@ func (executor *InstructionExecutor) handleGoto(execData *dto.ExecutionBasicData
 }
 
 func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
-	if instruction.FirstOperand == "" {
-		return fmt.Errorf("missing address for READ")
+	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
+		return fmt.Errorf("missing logic address or size for READ")
+	}
+
+	slog.Info("READ request", slog.Int("pid", execData.PID), slog.String("address", instruction.FirstOperand))
+
+	size, err := strconv.Atoi(instruction.SecondOperand)
+	if err != nil {
+		slog.Error("Invalid Size", slog.String("size", instruction.SecondOperand))
+		return fmt.Errorf("invalid Size: %v", err)
+	}
+
+	logicalDirection, logicDirErr := strconv.Atoi(instruction.FirstOperand)
+	if logicDirErr != nil {
+		shared.Logger().Error(fmt.Sprintf("Invalid Logic direction %s", instruction.FirstOperand))
+		return logicDirErr
+	}
+
+	frame, offset, readByte := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
+	if readByte != "" {
+		shared.Logger().Info(
+			fmt.Sprintf("## PID: %d - Accion: LEER - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, readByte),
+		)
+		return nil
 	}
 
 	req := &contracts.ReadMemoryRequest{
-		Address: instruction.FirstOperand,
+		PidDto: &dto.PidDto{
+			PID: execData.PID,
+		},
+		Frame:  frame,
+		Offset: offset,
+		Size:   size,
 	}
-	_, err := executor.memoryRepository.ReadMemory(ctx, req)
+	content, err := executor.memoryRepository.ReadMemory(ctx, req)
+	slog.Info(fmt.Sprintf("Contenido leido: %s", content.Content))
 	return err
 }
 
 func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
 	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
-		return fmt.Errorf("missing address or value for WRITE")
+		return fmt.Errorf("missing logic address or value for WRITE")
 	}
 
-	req := &contracts.WriteMemoryRequest{
-		Address: instruction.FirstOperand,
-		Value:   instruction.SecondOperand,
+	slog.Info("WRITE request", slog.Int("pid", execData.PID), slog.String("address", instruction.FirstOperand), slog.String("value", instruction.SecondOperand))
+
+	logicalDirection, logicDirErr := strconv.Atoi(instruction.FirstOperand)
+	if logicDirErr != nil {
+		shared.Logger().Error(fmt.Sprintf("Invalid Logic direction %s", instruction.FirstOperand))
+		return logicDirErr
 	}
-	return executor.memoryRepository.WriteMemory(ctx, req)
+
+	frame, offset, writeErr := executor.mmu.WriteByteByDirection(ctx, execData.PID, logicalDirection, instruction.SecondOperand)
+	if writeErr == nil {
+		shared.Logger().Info(
+			fmt.Sprintf("## PID: %d - Accion: Escribir - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, instruction.SecondOperand),
+		)
+	}
+
+	return writeErr
 }
 
 func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, execData *dto.ExecutionBasicData) error {

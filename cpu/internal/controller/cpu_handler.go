@@ -10,6 +10,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/entity"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/mmu"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/orchestrator"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
@@ -40,6 +41,7 @@ func (handler *cpuHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping-kernel", handler.pingKernelOperation)
 	router.Mux.Post(basePath+"/dispatch", handler.dispatchOperation)
 	router.Mux.Post(basePath+"/interrupt", handler.receiveInterruptOperation)
+	router.Mux.Post(basePath+"/delete-process-info", handler.deleteProcessInformationOperation)
 }
 
 func (handler *cpuHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -112,4 +114,19 @@ func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, r *h
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 
+}
+
+func (handler *cpuHandler) deleteProcessInformationOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var suspendProcessRequest *contracts.SuspendProcessRequest
+	if err := json.NewDecoder(r.Body).Decode(&suspendProcessRequest); err != nil {
+		apiErr := errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err)
+		_ = encoder.EncodeJSON(w, apiErr, apiErr.Status())
+	}
+
+	go func() {
+		globalMmu := mmu.RetrieveMMU()
+		globalMmu.FlushCaches(suspendProcessRequest.PID)
+	}()
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
