@@ -92,16 +92,16 @@ func (m *ProcessMetrics) LastUpdated() time.Time {
 	return m.lastUpdated
 }
 
-func (m *ProcessMetrics) IncrementSwapOutsBy(count int) {
+func (m *ProcessMetrics) IncrementSwapOuts() {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
-	m.swapOuts += count
+	m.swapOuts++
 	m.lastUpdated = time.Now()
 }
 
-func (m *ProcessMetrics) IncrementSwapInsBy(count int) {
+func (m *ProcessMetrics) IncrementSwapIns() {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
-	m.swapIns += count
+	m.swapIns++
 	m.lastUpdated = time.Now()
 }

@@ -44,9 +44,7 @@ func (service *SuspendProcessService) Execute(ctx context.Context, pid int) erro
 	}
 
 	shared.Logger().Info("Starting suspension of process PID %d", pid)
-
-	presentPages := service.findPresentPages(pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
-
+	
 	// 3. Envia todas las páginas presentes a swap
 	if err := service.moveProcessToSwap(pcb); err != nil {
 		shared.Logger().Error("Error moving process %d to swap: %v", pid, err)
@@ -54,9 +52,9 @@ func (service *SuspendProcessService) Execute(ctx context.Context, pid int) erro
 	}
 
 	if pcb.Metrics != nil {
-		pcb.Metrics.IncrementSwapOutsBy(len(presentPages))
-		shared.Logger().ScreenLogger().Debug("PID %d - Páginas movidas a SWAP: %d (total SwapOuts: %d)",
-			pid, len(presentPages), pcb.Metrics.SwapOuts())
+		pcb.Metrics.IncrementSwapOuts()
+		shared.Logger().ScreenLogger().Debug("PID %d - Páginas movidas a SWAP: %d)",
+			pid, pcb.Metrics.SwapOuts())
 	}
 
 	// 4. Libera todos los frames físicos del proceso
