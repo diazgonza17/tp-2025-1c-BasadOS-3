@@ -133,10 +133,6 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
 
 	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
-	scheduler.shortTermSchedulerNews <- dto.SchedulerNew{
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-	}
 
 	if !memoryResponse.Success {
 		shared.Logger().ScreenLogger().Error("longTermScheduler error", "memory app has return a negative reponse while finishin pid: "+strconv.Itoa(processToTerminate.PID))

@@ -203,8 +203,6 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	handler.newProcessQueue.Enqueue(newProcess)
 	handler.newProcessQueue.Mu.Unlock()
 
-	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")
-
 	longTermNew := dto.SchedulerNew{
 		PID:          newPID,
 		ActualStatus: enum.ProcessStatusNew,
