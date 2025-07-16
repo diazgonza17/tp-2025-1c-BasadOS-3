@@ -119,21 +119,19 @@ func (cache *PageCache) replaceByClockM(newEntry *PageCacheEntry) {
 			}
 
 			if !(*entry).UseBit && (*entry).ModifiedBit { //no esta usada
-				//writeFrameRequest := &dto.WriteFrameRequest{}
-				//cache.writeFrame(ctx, writeFrameRequest)
 				cache.WritePageInMemory(cache.entries[idx])
 				cache.entries[idx] = newEntry
 				cache.clockHand = (idx + 1) % entries
 				return
 			}
 
-			if (*entry).UseBit && !(*entry).ModifiedBit { //no esta modificada y por eso no se escribe en memoria
+			if (*entry).UseBit && !(*entry).ModifiedBit { // No esta modificada y por eso no se escribe en memoria
 				cache.entries[idx] = newEntry
 				cache.clockHand = (idx + 1) % entries
 				return
 			}
 
-			if (*entry).UseBit && (*entry).ModifiedBit { //usada y modificada
+			if (*entry).UseBit && (*entry).ModifiedBit { // Usada y modificada
 				cache.WritePageInMemory(cache.entries[idx])
 				cache.entries[idx] = newEntry
 				cache.clockHand = (idx + 1) % entries
@@ -160,7 +158,7 @@ func (cache *PageCache) WritePageInMemory(entry *PageCacheEntry) {
 	writeRequest := &dto.WriteMemoryRequest{
 		PidDto:  &dto.PidDto{PID: entry.PID},
 		Frame:   entry.FrameNumber,
-		Content: strings.Join(entry.Data, ""),
+		Content: entry.Data,
 	}
 	_ = cache.memoryRepository.WriteMemory(ctx, writeRequest)
 }

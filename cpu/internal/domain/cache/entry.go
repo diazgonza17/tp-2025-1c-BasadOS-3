@@ -6,7 +6,7 @@ type PageCacheEntry struct {
 	PID         int
 	PageNumber  int
 	FrameNumber int
-	Data        []string //todo: quitar la lista y que sea solo string
+	Data        string
 	UseBit      bool
 	ModifiedBit bool
 	LeastUsed   time.Time
@@ -14,7 +14,8 @@ type PageCacheEntry struct {
 }
 
 func (entry *PageCacheEntry) Update(content string, offset int) {
-	entry.Data[offset] = content
+	aux := entry.Data[offset:] + content + entry.Data[:offset]
+	entry.Data = aux
 	entry.ModifiedBit = true
 	entry.LeastUsed = time.Now()
 }

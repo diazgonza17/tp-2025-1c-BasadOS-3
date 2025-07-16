@@ -55,7 +55,7 @@ func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid in
 		PageNumber: pageNumber,
 	}
 	if cacheResult, cacheEntry := mmu.cache.RetrievePage(retrievePageCacheData); cacheResult == enum.CacheHitResult {
-		readByte := cacheEntry.Data[offset]
+		readByte := cacheEntry.Data[:offset]
 		return cacheEntry.FrameNumber, offset, readByte, cacheResult
 	}
 
@@ -87,14 +87,13 @@ func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid in
 	mmu.tlb.ReceiveEntry(newTlbEntry)
 
 	// Actualiza la Cache
-	// TODO: Implementar
 	req := &contracts.ReadMemoryRequest{
 		PidDto: &dto.PidDto{
 			PID: pid,
 		},
 		Frame:  frame,
 		Offset: offset,
-		Size:   64, //todo: averiguar size
+		Size:   shared.GetCpuConfig().PageSize,
 	}
 
 	readResponse, err := mmu.memoryRepository.ReadMemory(ctx, req)
@@ -102,16 +101,11 @@ func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid in
 		return frame, offset, "", enum.CacheMissResult
 	}
 
-	dataValue := make([]string, len(readResponse.Content))
-	for i, content := range readResponse.Content {
-		dataValue[i] = string(content)
-	}
-
 	newCacheEntry := &cache.PageCacheEntry{
 		PID:         pid,
 		PageNumber:  pageNumber,
 		FrameNumber: frame,
-		Data:        dataValue,
+		Data:        readResponse.Content,
 		UseBit:      true,
 		ModifiedBit: false,
 		LeastUsed:   time.Time{},
@@ -119,7 +113,6 @@ func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid in
 	}
 
 	mmu.cache.ReceiveEntry(newCacheEntry)
-	//newCacheEntry := cache.PageCacheEntry{}
 	return frame, offset, "", enum.CacheMissResult
 }
 
@@ -152,6 +145,42 @@ func (mmu *MemoryManagementUnit) WriteByteByDirection(ctx context.Context, pid i
 		Entries:    entries,
 	}
 	frame := mmu.getFrame(ctx, getFrameRequest)
+
+	newTlbEntry := &tlb.TranslationLookAsideBufferEntry{
+		PID:         pid,
+		PageNumber:  pageNumber,
+		FrameNumber: frame,
+		LeastUsed:   time.Now(),
+		InsertedAt:  time.Now(),
+	}
+	mmu.tlb.ReceiveEntry(newTlbEntry)
+
+	req := &contracts.ReadMemoryRequest{
+		PidDto: &dto.PidDto{
+			PID: pid,
+		},
+		Frame:  frame,
+		Offset: offset,
+		Size:   shared.GetCpuConfig().PageSize,
+	}
+
+	readResponse, err := mmu.memoryRepository.ReadMemory(ctx, req)
+	if err != nil {
+		return frame, offset, enum.CacheMissResult, nil
+	}
+
+	newCacheEntry := &cache.PageCacheEntry{
+		PID:         pid,
+		PageNumber:  pageNumber,
+		FrameNumber: frame,
+		Data:        readResponse.Content,
+		UseBit:      true,
+		ModifiedBit: false,
+		LeastUsed:   time.Time{},
+		Inserted:    time.Time{},
+	}
+
+	mmu.cache.ReceiveEntry(newCacheEntry)
 
 	return frame, offset, enum.CacheMissResult, nil
 }
