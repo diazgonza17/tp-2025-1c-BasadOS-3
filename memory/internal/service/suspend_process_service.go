@@ -55,7 +55,7 @@ func (service *SuspendProcessService) Execute(ctx context.Context, pid int) erro
 
 	if pcb.Metrics != nil {
 		pcb.Metrics.IncrementSwapOutsBy(len(presentPages))
-		shared.Logger().Debug("PID %d - Páginas movidas a SWAP: %d (total SwapOuts: %d)",
+		shared.Logger().ScreenLogger().Debug("PID %d - Páginas movidas a SWAP: %d (total SwapOuts: %d)",
 			pid, len(presentPages), pcb.Metrics.SwapOuts())
 	}
 

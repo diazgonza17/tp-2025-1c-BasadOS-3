@@ -66,7 +66,7 @@ func (service *WriteMemoryUserService) Execute(ctx context.Context, pid int, fra
 
 	if pcb.Metrics != nil {
 		pcb.Metrics.IncrementMemoryWrites()
-		shared.Logger().Debug("PID %d - Incrementado MemoryWrites (total: %d)", pid, pcb.Metrics.MemoryWrites())
+		shared.Logger().ScreenLogger().Debug("PID %d - Incrementado MemoryWrites (total: %d)", pid, pcb.Metrics.MemoryWrites())
 	}
 
 	shared.Logger().Info(fmt.Sprintf("SuccessFully wrote frame %d bytes to frame %d (offset %d) for PID %d: %s", len(contentBytes), frameNumber, offset, frameNumber, content))

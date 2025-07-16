@@ -54,7 +54,7 @@ func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context,
 
 	if pcb.Metrics != nil {
 		pcb.Metrics.IncrementInstructionsFetched()
-		shared.Logger().Debug("PID %d - Incrementado InstructionsFetched (total: %d)",
+		shared.Logger().ScreenLogger().Debug("PID %d - Incrementado InstructionsFetched (total: %d)",
 			req.PID, pcb.Metrics.InstructionsFetched())
 	}
 
