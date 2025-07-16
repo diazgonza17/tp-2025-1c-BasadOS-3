@@ -12,6 +12,7 @@ type PcbInMemory struct {
 	SwapPositions map[int]int // Page --> offset in swap -- En desuso por ahora
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	Metrics       *ProcessMetrics
 }
 
 func NewPcbInMemory(pid int, size int) *PcbInMemory {
@@ -21,5 +22,6 @@ func NewPcbInMemory(pid int, size int) *PcbInMemory {
 		PageTable:     nil,
 		SwapPositions: make(map[int]int),
 		CreatedAt:     time.Now(),
+		Metrics:       NewProcessMetrics(),
 	}
 }

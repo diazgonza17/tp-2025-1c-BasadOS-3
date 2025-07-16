@@ -37,6 +37,21 @@ func (service *FreeMemorySpaceService) Execute(ctx context.Context, request *con
 		return &dto.BooleanResultDto{Success: false}, nil
 	}
 
+	if pcb.Metrics != nil {
+		shared.Logger().Debug(
+			"## PID: %d - Proceso Destruido - Métricas - "+
+				"Acc.T.Pag: %d | Inst.Sol: %d | SwapOut: %d | "+
+				"SwapIn: %d | Lecturas: %d | Escrituras: %d",
+			pcb.PID,
+			pcb.Metrics.PageTableAccesses(),
+			pcb.Metrics.InstructionsFetched(),
+			pcb.Metrics.SwapOuts(),
+			pcb.Metrics.SwapIns(),
+			pcb.Metrics.MemoryReads(),
+			pcb.Metrics.MemoryWrites(),
+		)
+	}
+
 	shared.Logger().Info("Starting memory deallocation for process PID %d", pid)
 
 	// 2. Liberar el espacio en swap (si existe)
