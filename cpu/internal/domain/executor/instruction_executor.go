@@ -3,10 +3,10 @@ package executor
 import (
 	"context"
 	"fmt"
+	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
-	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -38,9 +38,8 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, exe
 		}
 	}()
 
-	slog.Debug("Executing instruction", slog.String("operation", instruction.Operation), slog.Int("pid", execData.PID), slog.Int("pc", execData.PC))
-
-	switch strings.ToLower(instruction.Operation) {
+	instructionToExecute := strings.ToLower(instruction.Operation)
+	switch instructionToExecute {
 	case "noop":
 		instructionErr = executor.handleNoop()
 		break
@@ -68,11 +67,11 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, exe
 		break
 	case "":
 		instructionErr = fmt.Errorf("empty instruction")
-		slog.Error(instructionErr.Error())
+		shared.Logger().ScreenLogger().Error(instructionErr.Error())
 		break
 	default:
 		instructionErr = fmt.Errorf("unknown instruction: %s", instruction.Operation)
-		slog.Error(instructionErr.Error())
+		shared.Logger().ScreenLogger().Error(instructionErr.Error())
 		break
 	}
 
@@ -86,11 +85,11 @@ func (executor *InstructionExecutor) handleGoto(execData *dto.ExecutionBasicData
 
 	targetPC, err := strconv.Atoi(instruction.FirstOperand)
 	if err != nil {
-		slog.Error("Invalid GOTO target", slog.String("target", instruction.FirstOperand))
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Invalid GOTO target %s", instruction.FirstOperand))
 		return fmt.Errorf("invalid GOTO target: %v", err)
 	}
 
-	slog.Info("Executing GOTO", slog.Int("new_pc", targetPC))
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Executing GOTO %d", targetPC))
 	execData.PC = targetPC
 	return nil
 }
@@ -99,8 +98,6 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *d
 	if instruction.FirstOperand == "" {
 		return fmt.Errorf("missing address for READ")
 	}
-
-	slog.Info("READ request", slog.Int("pid", execData.PID), slog.String("address", instruction.FirstOperand))
 
 	req := &contracts.ReadMemoryRequest{
 		Address: instruction.FirstOperand,
@@ -114,8 +111,6 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *
 		return fmt.Errorf("missing address or value for WRITE")
 	}
 
-	slog.Info("WRITE request", slog.Int("pid", execData.PID), slog.String("address", instruction.FirstOperand), slog.String("value", instruction.SecondOperand))
-
 	req := &contracts.WriteMemoryRequest{
 		Address: instruction.FirstOperand,
 		Value:   instruction.SecondOperand,
@@ -124,7 +119,6 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *
 }
 
 func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, execData *dto.ExecutionBasicData) error {
-	slog.Info("EXIT syscall", slog.Int("pid", execData.PID), slog.Int("pc", execData.PC))
 
 	request := &dto.SyscallRequest{
 		PID:     execData.PID,
@@ -142,11 +136,9 @@ func (executor *InstructionExecutor) handleIoSyscall(ctx context.Context, execDa
 
 	timeInMillis, err := strconv.ParseInt(instruction.SecondOperand, 10, 64)
 	if err != nil {
-		slog.Error("Invalid IO duration", slog.String("value", instruction.SecondOperand))
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Invalid IO duration, value: %s", instruction.SecondOperand))
 		return fmt.Errorf("invalid IO time: %v", err)
 	}
-
-	slog.Info("IO syscall", slog.Int("pid", execData.PID), slog.String("device", instruction.FirstOperand), slog.Int64("duration", timeInMillis))
 
 	request := &dto.SyscallRequest{
 		PID:     execData.PID,
@@ -168,11 +160,8 @@ func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, 
 
 	processSize, err := strconv.Atoi(instruction.SecondOperand)
 	if err != nil {
-		slog.Error("Invalid INIT_PROC size", slog.String("value", instruction.SecondOperand))
 		return fmt.Errorf("invalid INIT_PROC size: %v", err)
 	}
-
-	slog.Info("INIT_PROC syscall", slog.Int("pid", execData.PID), slog.String("file", instruction.FirstOperand), slog.Int("size", processSize))
 
 	request := &dto.SyscallRequest{
 		PID:     execData.PID,
@@ -187,8 +176,6 @@ func (executor *InstructionExecutor) handleInitProcSyscall(ctx context.Context, 
 }
 
 func (executor *InstructionExecutor) handleDumpMemorySyscall(ctx context.Context, execData *dto.ExecutionBasicData) error {
-	slog.Info("DUMP_MEMORY syscall", slog.Int("pid", execData.PID))
-
 	request := &dto.SyscallRequest{
 		PID:     execData.PID,
 		PC:      execData.PC + 1,
@@ -199,7 +186,7 @@ func (executor *InstructionExecutor) handleDumpMemorySyscall(ctx context.Context
 }
 
 func (executor *InstructionExecutor) handleNoop() error {
-	slog.Info("Executing NOOP")
+	shared.Logger().ScreenLogger().Debug("Executing NOOP")
 	time.Sleep(1 * time.Second)
 	return nil
 }
