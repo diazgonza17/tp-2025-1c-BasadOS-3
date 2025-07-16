@@ -69,7 +69,8 @@ func (service *WriteMemoryUserService) Execute(ctx context.Context, pid int, fra
 		shared.Logger().ScreenLogger().Debug("PID %d - Incrementado MemoryWrites (total: %d)", pid, pcb.Metrics.MemoryWrites())
 	}
 
-	shared.Logger().Info(fmt.Sprintf("SuccessFully wrote frame %d bytes to frame %d (offset %d) for PID %d: %s", len(contentBytes), frameNumber, offset, frameNumber, content))
+	physicalAddress := frameNumber*shared.GetMemoryConfig().PageSize + offset
+	shared.Logger().Info("## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, physicalAddress, len(contentBytes))
 
 	pcb.UpdatedAt = time.Now()
 
