@@ -38,6 +38,7 @@ func (executor *InstructionExecutor) ExecuteInstruction(ctx context.Context, exe
 		}
 	}()
 
+	shared.Logger().Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s - %s", execData.PID, instruction.Operation, instruction.FirstOperand, instruction.SecondOperand))
 	instructionToExecute := strings.ToLower(instruction.Operation)
 	switch instructionToExecute {
 	case "noop":

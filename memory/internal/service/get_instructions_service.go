@@ -41,7 +41,7 @@ func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context,
 	realMemory := shared.GetRealMemory()
 	pcb, exists := realMemory.GetPCB(req.PID)
 	if !exists {
-		return nil, errorhandler.NewNotFoundApiError(ctx, "process not found", getInstructionsByLineServiceClassName, fmt.Errorf("PID %d not found", req.PID))
+		return nil, errorhandler.NewNotFoundApiError(ctx, "process not found", getInstructionsByLineServiceClassName, fmt.Errorf("PID %d not found", req.PID).Error())
 	}
 
 	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)

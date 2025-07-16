@@ -63,9 +63,7 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 		if interrupt := orchestrator.interruptQueue.Peek(); interrupt != nil {
 			orchestrator.interruptQueue.DequeueFirst()
 
-			shared.Logger().Info(
-				fmt.Sprintf("## Llega interrupción al puerto Interrupt reason: %s", interrupt.Reason),
-			)
+			shared.Logger().Info(fmt.Sprintf("## Llega interrupción al puerto Interrupt reason: %s", interrupt.Reason))
 
 			if err = orchestrator.instructionExecutor.ConfirmInterrupt(ctx, basicExecData, interrupt.Reason); err != nil {
 				shared.Logger().ScreenLogger().Error(fmt.Sprintf("error confirming interrupt, error detail: %s", err.Error()))
