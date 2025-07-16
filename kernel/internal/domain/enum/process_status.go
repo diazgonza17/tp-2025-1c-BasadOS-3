@@ -14,7 +14,7 @@ var (
 	ProcessStatusExec             = ProcessStatus{"EXEC"}
 	ProcessStatusExit             = ProcessStatus{"EXIT"}
 	ProcessStatusBlocked          = ProcessStatus{"BLOCKED"}
-	ProcessStatusSuspendedBlocked = ProcessStatus{"SUSP_BLOCKED"}
+	ProcessStatusSuspendedBlocked = ProcessStatus{"SUSPENDED_BLOCKED"}
 	ProcessStatusSuspendedReady   = ProcessStatus{"SUSPENDED_READY"}
 )
 
