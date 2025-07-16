@@ -67,6 +67,12 @@ func (service *ResumeProcessService) Execute(ctx context.Context, pid int) (bool
 		return false, errorhandler.NewInternalServerApiError(ctx, "resume process", "swap operation failed", "ResumeProcessService", err)
 	}
 
+	if pcb.Metrics != nil {
+		pcb.Metrics.IncrementSwapInsBy(len(suspendedPages))
+		shared.Logger().Debug("PID %d - Páginas restauradas desde SWAP: %d (total SwapIns: %d)",
+			pid, len(suspendedPages), pcb.Metrics.SwapIns())
+	}
+
 	shared.Logger().Info(fmt.Sprintf("Process PID %d successfully resumed from swap", pid))
 
 	return true, nil
