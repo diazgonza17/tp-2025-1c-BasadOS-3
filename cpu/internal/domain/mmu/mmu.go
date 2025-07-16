@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/cache"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
@@ -45,7 +46,7 @@ type MemoryManagementUnit struct {
 	tlb              *tlb.TranslationLookAsideBuffer
 }
 
-func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid int, logicalDirection int) (int, int, string) {
+func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid int, logicalDirection int) (int, int, string, enum.CacheResult) {
 	pageNumber, offset, entries := mmu.parseLogicalDirection(logicalDirection)
 
 	// 1. Verifica si la cache tiene la info
@@ -55,7 +56,7 @@ func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid in
 	}
 	if cacheResult, cacheEntry := mmu.cache.RetrievePage(retrievePageCacheData); cacheResult == enum.CacheHitResult {
 		readByte := cacheEntry.Data[offset]
-		return cacheEntry.FrameNumber, offset, readByte
+		return cacheEntry.FrameNumber, offset, readByte, cacheResult
 	}
 
 	// 2. Verifica si la tlb tiene la info de la tabla de proceso
@@ -64,7 +65,7 @@ func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid in
 		PageNumber: pageNumber,
 	}
 	if tlbResult, tlbFrame := mmu.tlb.RetrieveFrame(retrieveFrameTlbData); tlbResult == enum.TlbHitResult {
-		return tlbFrame, offset, ""
+		return tlbFrame, offset, "", enum.CacheMissResult
 	}
 
 	// 3. Va a la memoria a buscar toda la info y obtiene el frame
@@ -87,12 +88,42 @@ func (mmu *MemoryManagementUnit) ReadByteByDirection(ctx context.Context, pid in
 
 	// Actualiza la Cache
 	// TODO: Implementar
+	req := &contracts.ReadMemoryRequest{
+		PidDto: &dto.PidDto{
+			PID: pid,
+		},
+		Frame:  frame,
+		Offset: offset,
+		Size:   64, //todo: averiguar size
+	}
 
+	readResponse, err := mmu.memoryRepository.ReadMemory(ctx, req)
+	if err != nil {
+		return frame, offset, "", enum.CacheMissResult
+	}
+
+	dataValue := make([]string, len(readResponse.Content))
+	for i, content := range readResponse.Content {
+		dataValue[i] = string(content)
+	}
+
+	newCacheEntry := &cache.PageCacheEntry{
+		PID:         pid,
+		PageNumber:  pageNumber,
+		FrameNumber: frame,
+		Data:        dataValue,
+		UseBit:      true,
+		ModifiedBit: false,
+		LeastUsed:   time.Time{},
+		Inserted:    time.Time{},
+	}
+
+	mmu.cache.ReceiveEntry(newCacheEntry)
 	//newCacheEntry := cache.PageCacheEntry{}
-	return frame, offset, ""
+	return frame, offset, "", enum.CacheMissResult
 }
 
-func (mmu *MemoryManagementUnit) WriteByteByDirection(ctx context.Context, pid int, logicalDirection int, content string) (int, int, error) {
+func (mmu *MemoryManagementUnit) WriteByteByDirection(ctx context.Context, pid int, logicalDirection int, content string) (int, int, enum.CacheResult, error) {
 	pageNumber, offset, entries := mmu.parseLogicalDirection(logicalDirection)
 
 	// 1. Verifica si la info esta en la cache
@@ -102,7 +133,7 @@ func (mmu *MemoryManagementUnit) WriteByteByDirection(ctx context.Context, pid i
 	}
 	if cacheResult, cacheEntry := mmu.cache.RetrievePage(retrievePageCacheData); cacheResult == enum.CacheHitResult {
 		cacheEntry.Update(content, offset)
-		return cacheEntry.FrameNumber, offset, nil
+		return cacheEntry.FrameNumber, offset, cacheResult, nil
 	}
 
 	// 2. Verifica si la tlb tiene la info de la tabla de proceso
@@ -111,7 +142,7 @@ func (mmu *MemoryManagementUnit) WriteByteByDirection(ctx context.Context, pid i
 		PageNumber: pageNumber,
 	}
 	if tlbResult, tlbFrame := mmu.tlb.RetrieveFrame(retrieveFrameTlbData); tlbResult == enum.TlbHitResult {
-		return tlbFrame, offset, nil
+		return tlbFrame, offset, enum.CacheMissResult, nil
 	}
 
 	// 3. Obtiene la info de frame a la memoria
@@ -122,7 +153,7 @@ func (mmu *MemoryManagementUnit) WriteByteByDirection(ctx context.Context, pid i
 	}
 	frame := mmu.getFrame(ctx, getFrameRequest)
 
-	return frame, offset, nil
+	return frame, offset, enum.CacheMissResult, nil
 }
 
 func (mmu *MemoryManagementUnit) parseLogicalDirection(logicalDirection int) (pageNum int, offset int, entries []int) {
@@ -161,6 +192,10 @@ func (mmu *MemoryManagementUnit) getFrame(ctx context.Context, req *dto.GetFrame
 
 	shared.Logger().Error("Page not found for PID %d, path %v", req.PID, req.Entries)
 	return memoryResult.Frame
+}
+
+func (mmu *MemoryManagementUnit) SaveCacheData(pid int) {
+	mmu.cache.FlushByPID(pid)
 }
 
 func (mmu *MemoryManagementUnit) FlushCaches(pid int) {
