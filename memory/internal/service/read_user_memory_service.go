@@ -72,7 +72,7 @@ func (service *ReadMemoryUserService) Execute(ctx context.Context, pid int, fram
 
 	if pcb.Metrics != nil {
 		pcb.Metrics.IncrementMemoryReads()
-		shared.Logger().Debug("PID %d - Incrementado MemoryReads (total: %d)", pid, pcb.Metrics.MemoryReads())
+		shared.Logger().ScreenLogger().Debug("PID %d - Incrementado MemoryReads (total: %d)", pid, pcb.Metrics.MemoryReads())
 	}
 
 	// 7. Actualizar timestamp del PCB
