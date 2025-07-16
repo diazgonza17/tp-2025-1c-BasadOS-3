@@ -1,5 +1,8 @@
 package dto
 
+type FrameDto struct {
+	Frame int `json:"frame"`
+}
 type PageTableDto struct {
 	*PidDto
 	Levels          int                 `json:"levels"`

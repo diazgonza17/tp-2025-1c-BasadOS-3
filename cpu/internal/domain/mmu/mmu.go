@@ -153,42 +153,14 @@ func (mmu *MemoryManagementUnit) buildEntryByLevel(entriesPerPage, numberOfLevel
 }
 
 func (mmu *MemoryManagementUnit) getFrame(ctx context.Context, req *dto.GetFrameRequest) int {
-	request := &dto.PidDto{PID: req.PID}
-	pageTableInfo, err := mmu.memoryRepository.GetPagesInfo(ctx, request)
+	memoryResult, err := mmu.memoryRepository.GetFrame(ctx, req)
 	if err != nil {
 		shared.Logger().Error(fmt.Sprintf("Error retrieving page table info for PID: %d", req.PID))
 		return -1
 	}
 
-	for _, pageEntry := range pageTableInfo.PageEntries {
-		if mmu.pathMatches(pageEntry.Path, req.Entries) {
-			// Verificar que la página esté presente en memoria
-			if !pageEntry.Present {
-				shared.Logger().Warn("Page fault: Page not present in memory for PID %d, path %v", req.PID, req.Entries)
-				return -1 // Page fault - la página no está en memoria
-			}
-
-			shared.Logger().Debug("Found frame %d for PID %d, path %v", pageEntry.Frame, req.PID, req.Entries)
-			return pageEntry.Frame
-		}
-	}
-
-	// Si no se encontró la página, es un error
 	shared.Logger().Error("Page not found for PID %d, path %v", req.PID, req.Entries)
-	return -1
-}
-
-func (mmu *MemoryManagementUnit) pathMatches(path1, path2 []int) bool {
-	if len(path1) != len(path2) {
-		return false
-	}
-
-	for i := range path1 {
-		if path1[i] != path2[i] {
-			return false
-		}
-	}
-	return true
+	return memoryResult.Frame
 }
 
 func (mmu *MemoryManagementUnit) FlushCaches(pid int) {

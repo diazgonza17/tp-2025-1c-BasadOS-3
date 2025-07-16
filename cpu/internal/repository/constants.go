@@ -7,6 +7,6 @@ const (
 
 // URLs
 const (
-	getProcessPagesInfo = "/pid/pages"
+	getProcessPagesInfo = "/pid/frame"
 	readUserMemoryUrl   = "/user-memory/read"
 )

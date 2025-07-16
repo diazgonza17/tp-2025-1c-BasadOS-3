@@ -8,6 +8,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/mmu"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"

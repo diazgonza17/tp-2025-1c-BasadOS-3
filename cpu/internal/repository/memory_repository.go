@@ -9,6 +9,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"strconv"
 	"strings"
+	"time"
 
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
@@ -156,21 +157,24 @@ func (repository *MemoryRepository) mapInstruction(rawInstruction string, instru
 	}
 }
 
-func (repository *MemoryRepository) GetPagesInfo(ctx context.Context, request *dto.PidDto) (*dto.PageTableDto, errorhandler.ApiError) {
+func (repository *MemoryRepository) GetFrame(ctx context.Context, request *dto.GetFrameRequest) (*dto.FrameDto, errorhandler.ApiError) {
+	newCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
 	jsonBody, err := json.Marshal(request)
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for getPageFrame", memoryRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, getProcessPagesInfo, gohttpclient.WithBody(jsonBody))
+	response, err := repository.httpClient.Post(newCtx, getProcessPagesInfo, gohttpclient.WithBody(jsonBody))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling getPageFrame", memoryRepositoryClass, err)
 	}
 
-	var pageTable dto.PageTableDto
-	if err = json.Unmarshal(response.Body(), &pageTable); err != nil {
+	var frame dto.FrameDto
+	if err = json.Unmarshal(response.Body(), &frame); err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize read response", memoryRepositoryClass, err)
 	}
 
-	return &pageTable, nil
+	return &frame, nil
 }
