@@ -12,3 +12,9 @@ type PageCacheEntry struct {
 	LeastUsed   time.Time
 	Inserted    time.Time
 }
+
+func (entry *PageCacheEntry) Update(content string, offset int) {
+	entry.Data[offset] = content
+	entry.modifiedBit = true
+	entry.LeastUsed = time.Now()
+}

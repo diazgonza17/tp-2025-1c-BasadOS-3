@@ -10,7 +10,7 @@ const defaultSecondsTimeout = 5 * time.Second
 const (
 	cpuDispatchUrl         = "/dispatch"
 	cpuInterruptUrl        = "/interrupt"
-	cpuSuspendedProcessUrl = "/process-suspended"
+	cpuSuspendedProcessUrl = "/delete-process-info"
 )
 
 // Errors

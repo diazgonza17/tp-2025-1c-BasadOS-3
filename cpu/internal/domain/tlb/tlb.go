@@ -16,14 +16,14 @@ type RetrieveFrameTlbData struct {
 func TranslationLookAsideBufferFactory() *TranslationLookAsideBuffer {
 	config := shared.GetCpuConfig()
 
-	entries := make([]TranslationLookAsideBufferEntry, 0, config.TlbEntries)
+	entries := make([]*TranslationLookAsideBufferEntry, 0, config.TlbEntries)
 	capacity := config.TlbEntries
 	replacement := strings.ToUpper(config.TlbReplacement)
 
 	return newTlb(entries, capacity, replacement)
 }
 
-func newTlb(entries []TranslationLookAsideBufferEntry, capacity int, replacement string) *TranslationLookAsideBuffer {
+func newTlb(entries []*TranslationLookAsideBufferEntry, capacity int, replacement string) *TranslationLookAsideBuffer {
 
 	return &TranslationLookAsideBuffer{
 		entries:              entries,
@@ -33,7 +33,7 @@ func newTlb(entries []TranslationLookAsideBufferEntry, capacity int, replacement
 }
 
 type TranslationLookAsideBuffer struct {
-	entries              []TranslationLookAsideBufferEntry
+	entries              []*TranslationLookAsideBufferEntry
 	capacity             int
 	replacementAlgorithm string
 }
@@ -45,12 +45,12 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 
 	for i := range tlb.entries {
 		entry := &tlb.entries[i]
-		if entry.PID == reqData.Pid && entry.PageNumber == reqData.PageNumber {
+		if (*entry).PID == reqData.Pid && (*entry).PageNumber == reqData.PageNumber {
 			shared.Logger().Info(
-				fmt.Sprintf("## PID: %d - TLB Hit - Pagina: %d", entry.PID, entry.PageNumber),
+				fmt.Sprintf("## PID: %d - TLB Hit - Pagina: %d", (*entry).PID, (*entry).PageNumber),
 			)
-			entry.LeastUsed = time.Now()
-			return enum.TlbHitResult, entry.FrameNumber
+			(*entry).LeastUsed = time.Now()
+			return enum.TlbHitResult, (*entry).FrameNumber
 		}
 	}
 
@@ -61,7 +61,7 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 	return enum.TlbHitResult, 0
 }
 
-func (tlb *TranslationLookAsideBuffer) ReceiveEntry(newEntry TranslationLookAsideBufferEntry) {
+func (tlb *TranslationLookAsideBuffer) ReceiveEntry(newEntry *TranslationLookAsideBufferEntry) {
 	if len(tlb.entries) < tlb.capacity {
 		tlb.entries = append(tlb.entries, newEntry)
 	} else {
@@ -69,7 +69,7 @@ func (tlb *TranslationLookAsideBuffer) ReceiveEntry(newEntry TranslationLookAsid
 	}
 }
 
-func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry TranslationLookAsideBufferEntry) {
+func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry *TranslationLookAsideBufferEntry) {
 	if tlb.isDisabled() {
 		return
 	}
@@ -87,7 +87,7 @@ func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry TranslationLookAsid
 	}
 }
 
-func (tlb *TranslationLookAsideBuffer) replaceLRU(newEntry TranslationLookAsideBufferEntry) {
+func (tlb *TranslationLookAsideBuffer) replaceLRU(newEntry *TranslationLookAsideBufferEntry) {
 	var lruIndex int
 	oldest := tlb.entries[0].LeastUsed
 
@@ -100,10 +100,18 @@ func (tlb *TranslationLookAsideBuffer) replaceLRU(newEntry TranslationLookAsideB
 	tlb.entries[lruIndex] = newEntry
 }
 
-func (tlb *TranslationLookAsideBuffer) replaceFIFO(newEntry TranslationLookAsideBufferEntry) {
+func (tlb *TranslationLookAsideBuffer) replaceFIFO(newEntry *TranslationLookAsideBufferEntry) {
 	tlb.entries = append(tlb.entries[1:], newEntry)
 }
 
 func (tlb *TranslationLookAsideBuffer) isDisabled() bool {
 	return shared.GetCpuConfig().TlbEntries <= 0
+}
+
+func (tlb *TranslationLookAsideBuffer) FlushByPID(pid int) {
+	for i := range tlb.entries {
+		if tlb.entries[i].PID == pid {
+			tlb.entries[i] = nil
+		}
+	}
 }

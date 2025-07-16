@@ -17,7 +17,7 @@ import (
 func FactoryOrchestrator(interruptQueue *queue.InterruptQueue) *Orchestrator {
 	memoryRepo := repository.MemoryRepositoryFactory()
 	kernelRepo := repository.KernelRepositoryFactory()
-	memoryManageUnit := mmu.MemoryManagementUnitFactory()
+	memoryManageUnit := mmu.RetrieveMMU()
 	fetcherInstruction := fetcher.NewInstructionFetcher(memoryRepo)
 	executorInstruction := executor.NewInstructionExecutor(memoryRepo, kernelRepo, memoryManageUnit)
 	return newOrchestrator(fetcherInstruction, executorInstruction, interruptQueue)
@@ -41,9 +41,9 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 	ctx := context.Background()
 
 	basicExecData := &dto.ExecutionBasicData{
-		PID: dispatchRequest.PID,
-		PC:  dispatchRequest.PC,
+		PC: dispatchRequest.PC,
 	}
+	basicExecData.PidDto = &dto.PidDto{PID: dispatchRequest.PID}
 	instructionFileName := dispatchRequest.InstructionFileName
 
 	for {

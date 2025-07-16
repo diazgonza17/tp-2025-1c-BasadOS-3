@@ -147,16 +147,14 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *
 		return logicDirErr
 	}
 
-	//TODO: implementar
-	frame, offset, _ := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
-
-	req := &contracts.WriteMemoryRequest{
-		Frame:   frame,
-		Offset:  offset,
-		Content: instruction.SecondOperand,
+	frame, offset, writeErr := executor.mmu.WriteByteByDirection(ctx, execData.PID, logicalDirection, instruction.SecondOperand)
+	if writeErr == nil {
+		shared.Logger().Info(
+			fmt.Sprintf("## PID: %d - Accion: Escribir - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, instruction.SecondOperand),
+		)
 	}
 
-	return executor.memoryRepository.WriteMemory(ctx, req)
+	return writeErr
 }
 
 func (executor *InstructionExecutor) handleExitSyscall(ctx context.Context, execData *dto.ExecutionBasicData) error {
