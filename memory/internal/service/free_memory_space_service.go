@@ -38,7 +38,7 @@ func (service *FreeMemorySpaceService) Execute(ctx context.Context, request *con
 	}
 
 	if pcb.Metrics != nil {
-		shared.Logger().Debug(
+		shared.Logger().Info(
 			"## PID: %d - Proceso Destruido - Métricas - "+
 				"Acc.T.Pag: %d | Inst.Sol: %d | SwapOut: %d | "+
 				"SwapIn: %d | Lecturas: %d | Escrituras: %d",

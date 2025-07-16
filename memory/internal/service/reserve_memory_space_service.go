@@ -68,7 +68,6 @@ func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *
 
 	// Genera la entidad PCB en memoria
 	pcbInMemory := service.generatePcbAdminStructures(request, allocatedFrames)
-
 	// Registrar el PCB creado en memoria
 	realMemory.RegisterPCB(pcbInMemory)
 
@@ -113,7 +112,6 @@ func (service *ReserveMemorySpaceService) reserveRealMemory(ctx context.Context,
 func (service *ReserveMemorySpaceService) generatePcbAdminStructures(request *dto.ReserveMemorySpaceRequest, allocatedFrames []int) *entity.PcbInMemory {
 	// Crear la entidad representante del PCB en la memoria
 	pcb := entity.NewPcbInMemory(request.PID, request.PcbSize)
-
 	// Construye las tablas de paginas vacias
 	service.pagesBuilder.BuildMultiLevelTable(pcb)
 
