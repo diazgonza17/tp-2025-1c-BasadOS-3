@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
@@ -39,16 +40,16 @@ func (service *FreeMemorySpaceService) Execute(ctx context.Context, request *con
 
 	if pcb.Metrics != nil {
 		shared.Logger().Info(
-			"## PID: %d - Proceso Destruido - Métricas - "+
-				"Acc.T.Pag: %d | Inst.Sol: %d | SwapOut: %d | "+
-				"SwapIn: %d | Lecturas: %d | Escrituras: %d",
-			pcb.PID,
-			pcb.Metrics.PageTableAccesses(),
-			pcb.Metrics.InstructionsFetched(),
-			pcb.Metrics.SwapOuts(),
-			pcb.Metrics.SwapIns(),
-			pcb.Metrics.MemoryReads(),
-			pcb.Metrics.MemoryWrites(),
+			fmt.Sprintf(
+				"## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d | Inst.Sol: %d | SwapOut: %d | SwapIn: %d | Lecturas: %d | Escrituras: %d",
+				pcb.PID,
+				pcb.Metrics.PageTableAccesses(),
+				pcb.Metrics.InstructionsFetched(),
+				pcb.Metrics.SwapOuts(),
+				pcb.Metrics.SwapIns(),
+				pcb.Metrics.MemoryReads(),
+				pcb.Metrics.MemoryWrites(),
+			),
 		)
 	}
 
