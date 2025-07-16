@@ -11,7 +11,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 
-	"log/slog"
 	"strconv"
 )
 
@@ -55,7 +54,7 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		slog.Info("ShortTermScheduler --> received message: ", schedulerNew.ToString())
+		shared.Logger().ScreenLogger().Debug("ShortTermScheduler --> received message: ", schedulerNew.ToString())
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusReady: // Ready --> Exec

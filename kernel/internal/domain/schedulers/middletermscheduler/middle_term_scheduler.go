@@ -2,11 +2,11 @@ package middletermscheduler
 
 import (
 	"fmt"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/monitors"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
-	"log/slog"
 	"time"
 )
 
@@ -54,7 +54,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 	go scheduler.blockedProcessMonitor.CheckQueue()
 
 	for schedulerNew := range scheduler.newsChannel {
-		slog.Debug(fmt.Sprintf("MiddleTermScheduler - New message received: %v\n", schedulerNew.ToString()))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("MiddleTermScheduler - New message received: %v", schedulerNew.ToString()))
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusBlocked:

@@ -1,5 +1,5 @@
 NOOP
 NOOP
-READ 0 64
+IO impresora 10000
 NOOP
 EXIT

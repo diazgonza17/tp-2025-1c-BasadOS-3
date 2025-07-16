@@ -10,7 +10,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
-	"log/slog"
 	"strconv"
 	"time"
 )
@@ -58,7 +57,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		slog.Info(fmt.Sprintf("LongTermScheduler - New message received: %v\n", schedulerNew.ToString()))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("LongTermScheduler - New message received: %v", schedulerNew.ToString()))
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusNew: // NEW --> READY
@@ -115,7 +114,7 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 
 	processToTerminate := scheduler.execProcessQueue.FindByPID(PID)
 	if processToTerminate == nil {
-		slog.Info("There is not a process with PID: " + strconv.Itoa(PID) + " in EXEC queue")
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("There is not a process with PID: %d in EXEC queue", PID))
 		return
 	}
 
@@ -125,7 +124,7 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	}
 	memoryResponse, err := scheduler.memoryRepository.InformProcessTermination(ctx, memoryRequest)
 	if err != nil {
-		shared.Logger().Error("Error informing process termination with memory", "PID: "+strconv.Itoa(memoryRequest.PID), err)
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error informing process termination with memory, PID: %d, error: %s", memoryRequest.PID, err))
 		return
 	}
 
@@ -140,12 +139,11 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	}
 
 	if !memoryResponse.Success {
-		shared.Logger().Error("longTermScheduler error", "memory app has return a negative reponse while finishin pid: "+strconv.Itoa(processToTerminate.PID))
+		shared.Logger().ScreenLogger().Error("longTermScheduler error", "memory app has return a negative reponse while finishin pid: "+strconv.Itoa(processToTerminate.PID))
 		scheduler.exitProcessQueue.Enqueue(processToTerminate)
 		return
 	}
 
-	slog.Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	processToTerminate.LogMetrics()
 

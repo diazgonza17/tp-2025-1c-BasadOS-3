@@ -1,11 +1,11 @@
 package shorttermscheduler
 
 import (
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
-	"log/slog"
 	"strconv"
 )
 
@@ -50,7 +50,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	serviceLocator := servicelocator.GetServiceLocator()
 	cpuRepository := serviceLocator.RetrieveCpuInstance(nextProcess.PID)
 	if cpuRepository == nil {
-		slog.Info("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
+		shared.Logger().Info("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
 		fifo.readyProcessQueue.Mu.Unlock()
 		fifo.readyProcessQueue.ItemReleased()
 		return
@@ -62,7 +62,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		InstructionsFileName: nextProcess.InstructionsFileName,
 	}
 	if err := cpuRepository.DispatchProcess(dispatchProcessRequest); err != nil {
-		slog.Error("Error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
+		shared.Logger().ScreenLogger().Debug("Error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
 		fifo.readyProcessQueue.Mu.Unlock()
 		return
 	}

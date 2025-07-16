@@ -18,7 +18,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/service"
-	"log/slog"
 	"net/http"
 	"strconv"
 )
@@ -122,7 +121,7 @@ func (handler *KernelHandler) pingMemoryOperation(w http.ResponseWriter, r *http
 
 	memoryMessage, err := memoryRepository.PingMemory(ctx)
 	if err != nil {
-		slog.Error("Error on ping memory operation:", err)
+		shared.Logger().ScreenLogger().Error("Error on ping memory operation:", err)
 	}
 
 	memoryMessage.To = shared.ModuleName

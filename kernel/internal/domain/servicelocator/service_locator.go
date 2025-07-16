@@ -111,7 +111,7 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 		return repo
 	}
 
-	shared.Logger().Error("ServiceLocator: There is no io device registered with name: " + ioName)
+	shared.Logger().Error("service_locator: There is no io device registered with name: " + ioName)
 	return nil
 }
 

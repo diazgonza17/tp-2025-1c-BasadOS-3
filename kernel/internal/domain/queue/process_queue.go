@@ -1,8 +1,8 @@
 package queue
 
 import (
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
-	"log/slog"
 	"strconv"
 	"sync"
 )
@@ -24,7 +24,6 @@ func NewProcessQueue(queueName string) *ProcessQueue {
 
 func (pq *ProcessQueue) WaitForItems() {
 	for range pq.availableItemsChannel {
-		slog.Debug("item taken from queue: " + pq.queueName)
 		pq.Mu.Lock()
 		return
 	}
@@ -32,7 +31,6 @@ func (pq *ProcessQueue) WaitForItems() {
 
 func (pq *ProcessQueue) ItemReleased() {
 	go func() {
-		slog.Debug("item released from queue: " + pq.queueName)
 		pq.availableItemsChannel <- struct{}{}
 	}()
 }
@@ -92,7 +90,7 @@ func (pq *ProcessQueue) Len() int {
 
 func (pq *ProcessQueue) PrintQueue() {
 	for i := range pq.items {
-		slog.Info(
+		shared.Logger().ScreenLogger().Debug(
 			"Item [ "+strconv.Itoa(i)+" ] ==> ",
 			"PID: "+strconv.Itoa(pq.items[i].PID),
 			"STATUS: "+pq.items[i].Status.String(),

@@ -10,14 +10,13 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
-	"log/slog"
 	"strconv"
 )
 
 func SjfWithRemovalShortTermStrategyFactory() *SjfWithRemovalShortTermStrategy {
 	alfa, err := strconv.ParseFloat(shared.GetKernelConfig().Alpha, 64)
 	if err != nil {
-		slog.Error("Invalid alpha value in config: " + shared.GetKernelConfig().Alpha)
+		shared.Logger().ScreenLogger().Error("Invalid alpha value in config: " + shared.GetKernelConfig().Alpha)
 		return nil
 	}
 	estimationHelper := helpers.NewEstimationHelper(alfa)

@@ -2,12 +2,12 @@ package longtermscheduler
 
 import (
 	"context"
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
-	"log/slog"
 )
 
 func FifoLongTermSchedulerStrategyFactory() *FifoLongTermSchedulerStrategy {
@@ -41,7 +41,7 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 
 	nextProcess := fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
-		slog.Debug("No se encontraron procesos en la cola NEW")
+		shared.Logger().ScreenLogger().Debug("No se encontraron procesos en la cola NEW")
 		fifo.newProcessQueue.Mu.Unlock()
 		return
 	}
@@ -55,7 +55,7 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 
 	err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest)
 	if err != nil {
-		slog.Error("Error requesting new process availability with memory app", err)
+		shared.Logger().ScreenLogger().Error("Error requesting new process availability with memory app", err)
 		fifo.newProcessQueue.Mu.Unlock()
 		return
 	}
