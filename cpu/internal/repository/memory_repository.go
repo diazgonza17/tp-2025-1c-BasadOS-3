@@ -55,7 +55,7 @@ func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid 
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, "/pid/instructions", gohttpclient.WithBody(body))
+	response, err := repository.httpClient.Post(ctx, instructionUrl, gohttpclient.WithBody(body))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
@@ -88,7 +88,7 @@ func (repository *MemoryRepository) GetInstructionByPC(ctx context.Context, pid,
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, "/pid/instruction-line", gohttpclient.WithBody(body))
+	response, err := repository.httpClient.Post(ctx, instructionLineUrl, gohttpclient.WithBody(body))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
@@ -125,13 +125,13 @@ func (repository *MemoryRepository) ReadMemory(ctx context.Context, request *con
 	return readResponse, nil
 }
 
-func (repository *MemoryRepository) WriteMemory(ctx context.Context, request *contracts.WriteMemoryRequest) errorhandler.ApiError {
+func (repository *MemoryRepository) WriteMemory(ctx context.Context, request *dto.WriteMemoryRequest) errorhandler.ApiError {
 	jsonBody, err := json.Marshal(request)
 	if err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for write", memoryRepositoryClass, err)
 	}
 
-	_, err = repository.httpClient.Post(ctx, "/write", gohttpclient.WithBody(jsonBody))
+	_, err = repository.httpClient.Post(ctx, writeUserMemoryUrl, gohttpclient.WithBody(jsonBody))
 	if err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling write", memoryRepositoryClass, err)
 	}

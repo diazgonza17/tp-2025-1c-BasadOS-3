@@ -14,10 +14,7 @@ type ReadMemoryResponse struct {
 }
 
 type WriteMemoryRequest struct {
-	*dto.PidDto
-	Frame   int    `json:"frame"`
-	Offset  int    `json:"offset"`
-	Content string `json:"content"`
+	*dto.WriteMemoryRequest
 }
 
 type GetFrameRequest struct {

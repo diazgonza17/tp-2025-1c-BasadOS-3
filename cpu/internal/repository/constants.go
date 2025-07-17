@@ -9,4 +9,7 @@ const (
 const (
 	getProcessPagesInfo = "/pid/frame"
 	readUserMemoryUrl   = "/user-memory/read"
+	writeUserMemoryUrl  = "/user-memory/write"
+	instructionUrl      = "/pid/instructions"
+	instructionLineUrl  = "/pid/instruction-line"
 )

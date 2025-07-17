@@ -1,8 +1,10 @@
 package cache
 
 import (
+	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"strings"
@@ -49,7 +51,7 @@ func (cache *PageCache) RetrievePage(reqData *RetrievePageCacheData) (enum.Cache
 	for i := range cache.entries {
 		entry := cache.entries[i]
 		if (*entry).PID == reqData.Pid && (*entry).PageNumber == reqData.PageNumber {
-			(*entry).useBit = true
+			(*entry).UseBit = true
 			shared.Logger().Info(
 				fmt.Sprintf("## PID: %d - Cache Hit - Pagina: %d", (*entry).PID, (*entry).PageNumber),
 			)
@@ -64,7 +66,7 @@ func (cache *PageCache) RetrievePage(reqData *RetrievePageCacheData) (enum.Cache
 }
 
 func (cache *PageCache) ReceiveEntry(newEntry *PageCacheEntry) {
-	newEntry.useBit = true
+	newEntry.UseBit = true
 	newEntry.Inserted = time.Now()
 
 	if len(cache.entries) < cache.capacity {
@@ -85,15 +87,15 @@ func (cache *PageCache) replaceByClock(newEntry *PageCacheEntry) {
 	entries := len(cache.entries)
 	for {
 		idx := cache.clockHand % entries
-		if !cache.entries[idx].useBit {
-			if cache.entries[idx].modifiedBit {
-				// TODO: Implementar ir a la memoria para guardar el contenido antes de remplazar la pagina
+		if !cache.entries[idx].UseBit {
+			if cache.entries[idx].ModifiedBit {
+				cache.WritePageInMemory(cache.entries[idx])
 			}
 			cache.entries[idx] = newEntry
 			cache.clockHand = (idx + 1) % entries
 			return
 		}
-		cache.entries[idx].useBit = false
+		cache.entries[idx].UseBit = false
 		cache.clockHand = (idx + 1) % entries
 	}
 }
@@ -106,25 +108,35 @@ func (cache *PageCache) replaceByClockM(newEntry *PageCacheEntry) {
 			entry := &cache.entries[idx]
 
 			if pass == 0 {
-				if !(*entry).useBit && !(*entry).modifiedBit { // no esta usada ni modificada
+				if !(*entry).UseBit && !(*entry).ModifiedBit { // no esta usada ni modificada
 					cache.entries[idx] = newEntry
 					cache.clockHand = (idx + 1) % entries
 					return
 				}
 
-				(*entry).useBit = false
+				(*entry).UseBit = false
 				continue
 			}
 
-			if !(*entry).useBit && (*entry).modifiedBit { //no esta usada
-				//writeFrameRequest := &dto.WriteFrameRequest{}
-				//cache.writeFrame(ctx, writeFrameRequest)
-				// TODO: antes de reemplazar, escribir la pagina modificada en memoria
+			if !(*entry).UseBit && (*entry).ModifiedBit { //no esta usada
+				cache.WritePageInMemory(cache.entries[idx])
 				cache.entries[idx] = newEntry
 				cache.clockHand = (idx + 1) % entries
 				return
 			}
 
+			if (*entry).UseBit && !(*entry).ModifiedBit { // No esta modificada y por eso no se escribe en memoria
+				cache.entries[idx] = newEntry
+				cache.clockHand = (idx + 1) % entries
+				return
+			}
+
+			if (*entry).UseBit && (*entry).ModifiedBit { // Usada y modificada
+				cache.WritePageInMemory(cache.entries[idx])
+				cache.entries[idx] = newEntry
+				cache.clockHand = (idx + 1) % entries
+				return
+			}
 		}
 	}
 }
@@ -132,13 +144,23 @@ func (cache *PageCache) replaceByClockM(newEntry *PageCacheEntry) {
 func (cache *PageCache) FlushByPID(pid int) {
 	for i := range cache.entries {
 		if cache.entries[i].PID == pid {
+			// Si esta modificada, se persiste en memoria fisica
+			if cache.entries[i].ModifiedBit {
+				cache.WritePageInMemory(cache.entries[i])
+			}
 			cache.entries[i] = nil
 		}
 	}
 }
 
-//func (cache *PageCache) writeFrame(ctx context.Context, req *dto.WriteFrameRequest) {
-//	cache.memoryRepository.
-//}
+func (cache *PageCache) WritePageInMemory(entry *PageCacheEntry) {
+	ctx := context.Background()
+	writeRequest := &dto.WriteMemoryRequest{
+		PidDto:  &dto.PidDto{PID: entry.PID},
+		Frame:   entry.FrameNumber,
+		Content: entry.Data,
+	}
+	_ = cache.memoryRepository.WriteMemory(ctx, writeRequest)
+}
 
 //todo: implementar algoritmos desde mmu
