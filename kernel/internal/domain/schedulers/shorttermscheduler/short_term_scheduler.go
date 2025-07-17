@@ -170,6 +170,8 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 	scheduler.blockedProcessQueue.Mu.Unlock()
 	scheduler.blockedProcessQueue.ItemReleased()
 
+	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Bloqueado por dump memory")
+
 	request := &dto.PidDto{PID: PID}
 	if err := scheduler.memoryRepository.DumpOperation(context.Background(), request); err != nil {
 		shared.Logger().Error("Failed to dump memory operation: " + err.Error())
