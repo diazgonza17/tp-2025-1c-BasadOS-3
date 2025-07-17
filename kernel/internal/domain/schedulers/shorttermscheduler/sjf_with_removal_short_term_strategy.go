@@ -69,7 +69,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		// 2.5 Lo despacho y lo muevo ese proceso a ejecucion
 		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
 		if cpuInstance == nil {
-			shared.Logger().Info("there is no cpu available to dispatch process with PID: ", bestEstimationProcess.PID)
+			shared.Logger().ScreenLogger().Debug("there is no cpu available to dispatch process with PID: ", bestEstimationProcess.PID)
 			return
 		}
 
@@ -106,7 +106,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	usedCpuInstance := serviceLocator.RetrieveUsedCpuByPid(processInExecution.PID)
 
 	if err := usedCpuInstance.SendInterrupt(interruptRequest); err != nil {
-		shared.Logger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
+		shared.Logger().ScreenLogger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
 		sjf.readyProcessQueue.Mu.Unlock()
 		sjf.newsChannel <- dto.SchedulerNew{
 			PID:          bestEstimationProcess.PID,
@@ -119,6 +119,8 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 	// 4.1 Espera la confirmacion de cpu de que desalojo correctamente
 	sjf.WaitForInterruptConfirmation()
+
+	shared.Logger().Info(fmt.Sprintf("## (PID %d) - Desalojado por algoritmo SJF", processInExecution.PID))
 
 	// 4.2 Remplazo el pid que usa el cpu del que fue interrumpido
 	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
@@ -136,7 +138,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 	// 6. Cuando el cpu conteste exitosamente, despacho el proceso nuevo.
 	if dispatchErr := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); dispatchErr != nil {
-		shared.Logger().Error(fmt.Sprintf("error dispatching a process with pid %s after remove another from cpu", strconv.Itoa(bestEstimationProcess.PID)))
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error dispatching a process with pid %s after remove another from cpu", strconv.Itoa(bestEstimationProcess.PID)))
 		sjf.newsChannel <- dto.SchedulerNew{
 			PID:          bestEstimationProcess.PID,
 			ActualStatus: enum.ProcessStatusReady,
