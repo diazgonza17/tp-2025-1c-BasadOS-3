@@ -6,9 +6,9 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/mmu"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
-	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -95,29 +95,35 @@ func (executor *InstructionExecutor) handleGoto(execData *dto.ExecutionBasicData
 }
 
 func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
+	var bytesRead string
+	var frame, offset int
+
+	defer func() {
+		shared.Logger().Info(
+			fmt.Sprintf("## PID: %d - Accion: LEER - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, bytesRead),
+		)
+	}()
+
 	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
 		return fmt.Errorf("missing logic address or size for READ")
 	}
 
-	slog.Info("READ request", slog.Int("pid", execData.PID), slog.String("address", instruction.FirstOperand))
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("READ request, PID: %d, ADDRESS: %s", execData.PID, instruction.FirstOperand))
 
 	size, err := strconv.Atoi(instruction.SecondOperand)
 	if err != nil {
-		slog.Error("Invalid Size", slog.String("size", instruction.SecondOperand))
-		return fmt.Errorf("invalid Size: %v", err)
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Invalid Size, size: %s", instruction.SecondOperand))
+		return fmt.Errorf("invalid size: %v", err)
 	}
 
 	logicalDirection, logicDirErr := strconv.Atoi(instruction.FirstOperand)
 	if logicDirErr != nil {
-		shared.Logger().Error(fmt.Sprintf("Invalid Logic direction %s", instruction.FirstOperand))
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Invalid Logic direction %s", instruction.FirstOperand))
 		return logicDirErr
 	}
 
-	frame, offset, readByte := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
-	if readByte != "" {
-		shared.Logger().Info(
-			fmt.Sprintf("## PID: %d - Accion: LEER - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, readByte),
-		)
+	frame, offset, bytesRead, cacheResult := executor.mmu.ReadByteByDirection(ctx, execData.PID, logicalDirection)
+	if cacheResult == enum.CacheHitResult {
 		return nil
 	}
 
@@ -130,16 +136,31 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *d
 		Size:   size,
 	}
 	content, err := executor.memoryRepository.ReadMemory(ctx, req)
-	slog.Info(fmt.Sprintf("Contenido leido: %s", content.Content))
+	if err != nil {
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error reading in memory err: %s", err.Error()))
+	}
+
+	bytesRead = content.Content
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Contenido leido: %s", bytesRead))
 	return err
 }
 
 func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
+	var frame, offset int
+	var writeErr error
+	defer func() {
+		if writeErr == nil {
+			shared.Logger().Info(
+				fmt.Sprintf("## PID: %d - Accion: Escribir - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, instruction.SecondOperand),
+			)
+		}
+	}()
+
 	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
 		return fmt.Errorf("missing logic address or value for WRITE")
 	}
 
-	slog.Info("WRITE request", slog.Int("pid", execData.PID), slog.String("address", instruction.FirstOperand), slog.String("value", instruction.SecondOperand))
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("WRITE request, PID: %d, LOGICAL_ADDRESS: %s, VALUE: %s", execData.PID, instruction.FirstOperand, instruction.SecondOperand))
 
 	logicalDirection, logicDirErr := strconv.Atoi(instruction.FirstOperand)
 	if logicDirErr != nil {
@@ -147,13 +168,22 @@ func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *
 		return logicDirErr
 	}
 
-	frame, offset, writeErr := executor.mmu.WriteByteByDirection(ctx, execData.PID, logicalDirection, instruction.SecondOperand)
-	if writeErr == nil {
-		shared.Logger().Info(
-			fmt.Sprintf("## PID: %d - Accion: Escribir - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, instruction.SecondOperand),
-		)
+	frame, offset, cacheResult, writeErr := executor.mmu.WriteByteByDirection(ctx, execData.PID, logicalDirection, instruction.SecondOperand)
+	if cacheResult == enum.CacheHitResult {
+		return writeErr
 	}
 
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("cache page not found, writing directly in memory, PID: %d, Content: %s", execData.PID, instruction.SecondOperand))
+	req := &dto.WriteMemoryRequest{
+		PidDto:  &dto.PidDto{PID: execData.PID},
+		Frame:   frame,
+		Offset:  offset,
+		Content: instruction.SecondOperand,
+	}
+	writeErr = executor.memoryRepository.WriteMemory(ctx, req)
+	if writeErr != nil {
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("error writing in memory, error: %s, content: %s", writeErr.Error(), instruction.SecondOperand))
+	}
 	return writeErr
 }
 
@@ -236,6 +266,7 @@ func (executor *InstructionExecutor) ConfirmInterrupt(ctx context.Context, execD
 		PC:     execData.PC + 1,
 		Reason: reason,
 	}
-
+	// Persiste las paginas modificadas en cache
+	executor.mmu.SaveCacheData(execData.PID)
 	return executor.kernelRepository.SendInterruptConfirmation(ctx, request)
 }

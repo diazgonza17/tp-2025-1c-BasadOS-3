@@ -64,7 +64,6 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 
 		if interrupt := orchestrator.interruptQueue.Peek(); interrupt != nil {
 			orchestrator.interruptQueue.DequeueFirst()
-			// TODO: Implementar escribir paginas de la cache modificadas en memoria
 
 			shared.Logger().Info(fmt.Sprintf("## Llega interrupción al puerto Interrupt reason: %s", interrupt.Reason))
 
