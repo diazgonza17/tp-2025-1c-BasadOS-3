@@ -139,6 +139,22 @@ func (repository *MemoryRepository) InformProcessSuspended(ctx context.Context, 
 	return nil
 }
 
+func (repository *MemoryRepository) InformProcessResumed(ctx context.Context, request *dto.PidDto) errorhandler.ApiError {
+	newCtx, cancel := context.WithTimeout(ctx, generalTimeOut)
+	defer cancel()
+
+	body, bodyErr := json.Marshal(request)
+	if bodyErr != nil {
+		return errorhandler.NewInternalServerApiError(newCtx, memoryRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)
+	}
+
+	_, err := repository.httpClient.Post(newCtx, resumeProcessUrl, gohttpclient.WithBody(body))
+	if err != nil {
+		return errorhandler.NewInternalServerApiError(newCtx, memoryRepositoryErrorTitle, repo2.InformeSuspendProcessError, className, err)
+	}
+	return nil
+}
+
 func (repository *MemoryRepository) DumpOperation(ctx context.Context, request *dto.PidDto) errorhandler.ApiError {
 	newCtx, cancel := context.WithTimeout(ctx, generalTimeOut)
 	defer cancel()

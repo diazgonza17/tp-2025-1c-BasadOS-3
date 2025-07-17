@@ -11,6 +11,7 @@ const (
 	releaseSpaceUrl     = "/release-space"
 	reserveSpaceUrl     = "/reserve-space"
 	suspendedProcessUrl = "/suspended-process"
+	resumeProcessUrl    = "/resume-process"
 	dumpMemoryUrl       = "/dump"
 )
 

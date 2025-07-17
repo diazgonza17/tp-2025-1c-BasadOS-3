@@ -13,5 +13,6 @@ type BaseMemoryRepository interface {
 	InformProcessTermination(ctx context.Context, request *dto.MemoryProcessTerminationRequest) (*dto.MemoryProcessTerminationResponse, errorhandler.ApiError)
 	FreeMemorySpace(ctx context.Context, request *dto.FreeMemorySpaceRequest) (*dto.FreeMemorySpaceResponse, errorhandler.ApiError)
 	InformProcessSuspended(ctx context.Context, request *dto.PidDto) errorhandler.ApiError
+	InformProcessResumed(ctx context.Context, request *dto.PidDto) errorhandler.ApiError
 	DumpOperation(ctx context.Context, request *dto.PidDto) errorhandler.ApiError
 }
