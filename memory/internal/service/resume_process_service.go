@@ -158,7 +158,7 @@ func (service *ResumeProcessService) moveProcessFromSwap(pcb *entity.PcbInMemory
 		pageInfo.Entry.Present = true
 		pageInfo.Entry.Frame = assignedFrame
 
-		shared.Logger().Debug("Page %v moved from swap to frame %d for PID %d", pageInfo.Path, assignedFrame, pcb.PID)
+		shared.Logger().Debug(fmt.Sprintf("Page %v moved from swap to frame %d for PID %d", pageInfo.Path, assignedFrame, pcb.PID))
 	}
 
 	return nil
