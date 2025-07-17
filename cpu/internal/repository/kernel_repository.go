@@ -54,12 +54,6 @@ func (repository *KernelRepository) HandShakeKernel(ctx context.Context, request
 	return nil
 }
 
-func (repository *KernelRepository) NotifyKernel(_ context.Context, _ int, _ any) error {
-	// TODO: Completar
-
-	return nil
-}
-
 func (repository *KernelRepository) SendExitSyscall(ctx context.Context, request *dto.SyscallRequest) error {
 	return repository.sendSyscall(ctx, request, "/exit")
 }
