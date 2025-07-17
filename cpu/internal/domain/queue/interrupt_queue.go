@@ -1,6 +1,8 @@
 package queue
 
 import (
+	"fmt"
+	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/entity"
 	"sync"
 )
@@ -12,6 +14,7 @@ type InterruptQueue struct {
 
 func NewInterruptQueue() *InterruptQueue {
 	items := make([]*entity.Interruption, 0)
+	shared.Logger().Info(fmt.Sprintf("## Interrupción Recibida - Llega interrupción al puerto Interrupt"))
 	mu := &sync.Mutex{}
 	return &InterruptQueue{
 		items: items,
