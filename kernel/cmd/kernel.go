@@ -144,6 +144,7 @@ func main() {
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 
 	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
+	mainProcess.LastExecutionDetails.LastEstDuration = float64(shared.GetKernelConfig().InitialEstimate)
 	mainProcess.InstructionsFileName = processInstructionsFile
 
 	newProcessQueue.Mu.Lock()
