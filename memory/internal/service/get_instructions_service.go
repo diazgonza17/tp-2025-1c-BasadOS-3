@@ -3,7 +3,10 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
+
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/helpers"
 )
@@ -24,6 +27,8 @@ type GetInstructionsService struct {
 }
 
 func (service *GetInstructionsService) GetInstructions(ctx context.Context, req *contracts.PIDRequest) (*contracts.InstructionsResponse, error) {
+	service.applyMemoryDelay()
+
 	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsServiceClassName, err)
@@ -37,6 +42,13 @@ func (service *GetInstructionsService) GetInstructions(ctx context.Context, req 
 }
 
 func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError) {
+	service.applyMemoryDelay()
+
+	realMemory := shared.GetRealMemory()
+	pcb, exists := realMemory.GetPCB(req.PID)
+	if !exists {
+		return nil, errorhandler.NewNotFoundApiError(ctx, "process not found", getInstructionsByLineServiceClassName, fmt.Errorf("PID %d not found", req.PID).Error())
+	}
 
 	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)
 	if err != nil {
@@ -46,9 +58,25 @@ func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context,
 		return nil, errorhandler.NewBadRequestApiError(ctx, "invalid line", getInstructionsByLineServiceClassName, fmt.Errorf("line %d not found in file %s", req.Line, req.InstructionsFileName))
 	}
 
+	if pcb.Metrics != nil {
+		pcb.Metrics.IncrementInstructionsFetched()
+		shared.Logger().ScreenLogger().Debug("PID %d - Incrementado InstructionsFetched (total: %d)",
+			req.PID, pcb.Metrics.InstructionsFetched())
+	}
+
+	shared.Logger().ScreenLogger().Info("## PID: %d - Obtener instrucción: %d - Instrucción: %s", req.PID, req.Line, instructions[req.Line])
+
 	instructionLineResponse := &contracts.InstructionResponse{
 		Instruction: instructions[req.Line],
 	}
 
 	return instructionLineResponse, nil
+}
+
+func (service *GetInstructionsService) applyMemoryDelay() {
+	delayMs := shared.GetMemoryConfig().MemoryDelay
+	if delayMs > 0 {
+		shared.Logger().Debug("Applying memory delay for instruction fetch: %d ms", delayMs)
+		time.Sleep(time.Duration(delayMs) * time.Millisecond)
+	}
 }

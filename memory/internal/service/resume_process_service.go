@@ -67,6 +67,12 @@ func (service *ResumeProcessService) Execute(ctx context.Context, pid int) (bool
 		return false, errorhandler.NewInternalServerApiError(ctx, "resume process", "swap operation failed", "ResumeProcessService", err)
 	}
 
+	if pcb.Metrics != nil {
+		pcb.Metrics.IncrementSwapIns()
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID %d - Páginas restauradas desde SWAP: %d",
+			pid, pcb.Metrics.SwapIns()))
+	}
+
 	shared.Logger().Info(fmt.Sprintf("Process PID %d successfully resumed from swap", pid))
 
 	return true, nil
@@ -152,7 +158,7 @@ func (service *ResumeProcessService) moveProcessFromSwap(pcb *entity.PcbInMemory
 		pageInfo.Entry.Present = true
 		pageInfo.Entry.Frame = assignedFrame
 
-		shared.Logger().Debug("Page %v moved from swap to frame %d for PID %d", pageInfo.Path, assignedFrame, pcb.PID)
+		shared.Logger().Debug(fmt.Sprintf("Page %v moved from swap to frame %d for PID %d", pageInfo.Path, assignedFrame, pcb.PID))
 	}
 
 	return nil

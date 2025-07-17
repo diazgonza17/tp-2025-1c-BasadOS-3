@@ -3,11 +3,12 @@ package service
 import (
 	"context"
 	"fmt"
-	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/memory/internal/repository"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/repository"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
@@ -41,7 +42,7 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 		}
 		networkErr := service.kernelRepository.InformDumpFinalizationStatus(ctx, request)
 		if networkErr != nil {
-			shared.Logger().Error("error trying to inform dump finalization status", networkErr)
+			shared.Logger().ScreenLogger().Error("error trying to inform dump finalization status", networkErr)
 		}
 	}()
 
@@ -59,13 +60,15 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 		return errorhandler.NewNotFoundApiError(ctx, "dump memory", err.Error(), dumpMemoryClassName)
 	}
 
-	shared.Logger().Info(fmt.Sprintf("Starting memory dump for process PID %d", pid))
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Starting memory dump for process PID %d", pid))
+
+	shared.Logger().Info(fmt.Sprintf("## PID: %d - Memory Dump solicitado", pid))
 
 	// 2. Encontrar todas las páginas presentes en memoria
 	presentPages := service.findPresentPages(pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
 
 	if len(presentPages) == 0 {
-		shared.Logger().Info("Process PID %d has no pages present in memory", pid)
+		shared.Logger().ScreenLogger().Debug("Process PID %d has no pages present in memory", pid)
 		err := fmt.Errorf("no pages present in memory for PID %d", pid)
 		return errorhandler.NewBadRequestApiError(ctx, "dump memory", dumpMemoryClassName, err)
 	}
@@ -76,17 +79,17 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 
 	// Crear directorio si no existe
 	if err := os.MkdirAll(shared.GetMemoryConfig().DumpPath, 0755); err != nil {
-		shared.Logger().Error("Error creating dump directory: %v", err)
+		shared.Logger().ScreenLogger().Error("Error creating dump directory: %v", err)
 		return errorhandler.NewInternalServerApiError(ctx, "dump memory", "failed to create dump directory", dumpMemoryClassName, err)
 	}
 
 	// 4. Escribir el contenido de la memoria al archivo
 	if err := service.writeMemoryToFile(dumpFilePath, presentPages, pcb.Size); err != nil {
-		shared.Logger().Error("Error writing memory dump for PID %d: %v", pid, err)
+		shared.Logger().ScreenLogger().Error("Error writing memory dump for PID %d: %v", pid, err)
 		return errorhandler.NewInternalServerApiError(ctx, "dump memory", "failed to write memory dump", dumpMemoryClassName, err)
 	}
 
-	shared.Logger().Info(fmt.Sprintf("Memory dump completed for PID %d: %s", pid, dumpFileName))
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Memory dump completed for PID %d: %s", pid, dumpFileName))
 	operationResult = true
 
 	return nil
@@ -179,7 +182,7 @@ func (service *DumpMemoryService) writeMemoryToFile(filePath string, presentPage
 			return fmt.Errorf("failed to write page %d to dump file: %w", pageNumber, writeErr)
 		}
 
-		shared.Logger().Info(fmt.Sprintf("Dumped page %d (frame %d) to offset %d", pageNumber, pageInfo.Frame, fileOffset))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Dumped page %d (frame %d) to offset %d", pageNumber, pageInfo.Frame, fileOffset))
 	}
 
 	return nil

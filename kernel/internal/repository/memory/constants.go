@@ -1,5 +1,7 @@
 package repository
 
+import "time"
+
 const (
 	className                  = "MemoryRepository"
 	memoryRepositoryErrorTitle = "Memory repository error"
@@ -10,4 +12,8 @@ const (
 	reserveSpaceUrl     = "/reserve-space"
 	suspendedProcessUrl = "/suspended-process"
 	dumpMemoryUrl       = "/dump"
+)
+
+const (
+	generalTimeOut = 60 * time.Second
 )

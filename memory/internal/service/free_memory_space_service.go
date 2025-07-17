@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller/contracts"
@@ -35,6 +36,21 @@ func (service *FreeMemorySpaceService) Execute(ctx context.Context, request *con
 	if !exists {
 		shared.Logger().Warn("Process with PID %d not found in memory during free operation", pid)
 		return &dto.BooleanResultDto{Success: false}, nil
+	}
+
+	if pcb.Metrics != nil {
+		shared.Logger().Info(
+			fmt.Sprintf(
+				"## PID: %d - Proceso Destruido - Métricas - Accesos Tabla Páginas: %d; Instrucciones Solicitadas: %d; SWAP: %d; Memoria Principal: %d; Lecturas Memoria: %d; Escrituras Memoria: %d",
+				pcb.PID,
+				pcb.Metrics.PageTableAccesses(),
+				pcb.Metrics.InstructionsFetched(),
+				pcb.Metrics.SwapOuts(),
+				pcb.Metrics.SwapIns(),
+				pcb.Metrics.MemoryReads(),
+				pcb.Metrics.MemoryWrites(),
+			),
+		)
 	}
 
 	shared.Logger().Info("Starting memory deallocation for process PID %d", pid)

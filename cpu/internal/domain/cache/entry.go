@@ -6,15 +6,16 @@ type PageCacheEntry struct {
 	PID         int
 	PageNumber  int
 	FrameNumber int
-	Data        []string
-	useBit      bool
-	modifiedBit bool
+	Data        string
+	UseBit      bool
+	ModifiedBit bool
 	LeastUsed   time.Time
 	Inserted    time.Time
 }
 
 func (entry *PageCacheEntry) Update(content string, offset int) {
-	entry.Data[offset] = content
-	entry.modifiedBit = true
+	aux := entry.Data[offset:] + content + entry.Data[:offset]
+	entry.Data = aux
+	entry.ModifiedBit = true
 	entry.LeastUsed = time.Now()
 }
