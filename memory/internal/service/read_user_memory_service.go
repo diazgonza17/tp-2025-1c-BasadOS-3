@@ -68,11 +68,14 @@ func (service *ReadMemoryUserService) Execute(ctx context.Context, pid int, fram
 	// 6. Extraer el contenido solicitado
 	content := string(frameData[offset : offset+size])
 
+	physicalAddress := frameNumber*shared.GetMemoryConfig().PageSize + offset
+	shared.Logger().ScreenLogger().Info("## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, physicalAddress, size)
+
 	shared.Logger().Info(fmt.Sprintf("Successfully read %d bytes from frame %d (offset %d) for PID %d: %s", size, frameNumber, offset, pid, content))
 
 	if pcb.Metrics != nil {
 		pcb.Metrics.IncrementMemoryReads()
-		shared.Logger().ScreenLogger().Debug("PID %d - Incrementado MemoryReads (total: %d)", pid, pcb.Metrics.MemoryReads())
+		shared.Logger().Info("PID %d - Incrementado MemoryReads (total: %d)", pid, pcb.Metrics.MemoryReads())
 	}
 
 	// 7. Actualizar timestamp del PCB

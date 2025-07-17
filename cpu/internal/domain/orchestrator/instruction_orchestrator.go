@@ -8,6 +8,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/executor"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/fetcher"
+	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/mmu"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 )
@@ -15,8 +16,9 @@ import (
 func FactoryOrchestrator(interruptQueue *queue.InterruptQueue) *Orchestrator {
 	memoryRepo := repository.MemoryRepositoryFactory()
 	kernelRepo := repository.KernelRepositoryFactory()
+	memoryManageUnit := mmu.RetrieveMMU()
 	fetcherInstruction := fetcher.NewInstructionFetcher(memoryRepo)
-	executorInstruction := executor.NewInstructionExecutor(memoryRepo, kernelRepo)
+	executorInstruction := executor.NewInstructionExecutor(memoryRepo, kernelRepo, memoryManageUnit)
 	return newOrchestrator(fetcherInstruction, executorInstruction, interruptQueue)
 }
 
@@ -38,9 +40,9 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 	ctx := context.Background()
 
 	basicExecData := &dto.ExecutionBasicData{
-		PID: dispatchRequest.PID,
-		PC:  dispatchRequest.PC,
+		PC: dispatchRequest.PC,
 	}
+	basicExecData.PidDto = &dto.PidDto{PID: dispatchRequest.PID}
 	instructionFileName := dispatchRequest.InstructionFileName
 
 	for {
@@ -62,6 +64,7 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 
 		if interrupt := orchestrator.interruptQueue.Peek(); interrupt != nil {
 			orchestrator.interruptQueue.DequeueFirst()
+			// TODO: Implementar escribir paginas de la cache modificadas en memoria
 
 			shared.Logger().Info(fmt.Sprintf("## Llega interrupción al puerto Interrupt reason: %s", interrupt.Reason))
 

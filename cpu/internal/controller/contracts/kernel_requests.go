@@ -16,3 +16,7 @@ type InterruptRequest struct {
 	*dto.ExecutionBasicData
 	Message string `json:"interrupt_message"`
 }
+
+type SuspendProcessRequest struct {
+	*dto.PidDto
+}

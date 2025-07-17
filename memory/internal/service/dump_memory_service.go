@@ -3,11 +3,12 @@ package service
 import (
 	"context"
 	"fmt"
-	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
-	"github.com/sisoputnfrba/tp-golang/memory/internal/repository"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/memory/internal/repository"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
@@ -60,6 +61,8 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 	}
 
 	shared.Logger().Info(fmt.Sprintf("Starting memory dump for process PID %d", pid))
+
+	shared.Logger().Info("## PID: %d - Memory Dump solicitado", pid)
 
 	// 2. Encontrar todas las páginas presentes en memoria
 	presentPages := service.findPresentPages(pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)

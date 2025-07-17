@@ -41,7 +41,7 @@ func (service *FreeMemorySpaceService) Execute(ctx context.Context, request *con
 	if pcb.Metrics != nil {
 		shared.Logger().Info(
 			fmt.Sprintf(
-				"## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d | Inst.Sol: %d | SwapOut: %d | SwapIn: %d | Lecturas: %d | Escrituras: %d",
+				"## PID: %d - Proceso Destruido - Métricas - Accesos Tabla Páginas: %d; Instrucciones Solicitadas: %d; SWAP: %d; Memoria Principal: %d; Lecturas Memoria: %d; Escrituras Memoria: %d",
 				pcb.PID,
 				pcb.Metrics.PageTableAccesses(),
 				pcb.Metrics.InstructionsFetched(),

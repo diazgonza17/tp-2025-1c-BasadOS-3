@@ -3,13 +3,14 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
+	"net/http"
+	"time"
+
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/allocators"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/builders"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
-	"math"
-	"net/http"
-	"time"
 
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
@@ -70,6 +71,8 @@ func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *
 	pcbInMemory := service.generatePcbAdminStructures(request, allocatedFrames)
 	// Registrar el PCB creado en memoria
 	realMemory.RegisterPCB(pcbInMemory)
+
+	shared.Logger().Info("## PID: %d - Proceso Creado - Tamaño: %d", request.PID, request.PcbSize)
 
 	shared.Logger().Info("PCB for PID %d successfully created and registered", request.PID)
 

@@ -18,47 +18,6 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 )
 
-type BaseReserveMemorySpaceService interface {
-	Execute(ctx context.Context, request *dto.ReserveMemorySpaceRequest) errorhandler.ApiError
-}
-
-type BaseGetMemorySpaceService interface {
-	Execute(ctx context.Context) (*contracts.MemoryAvailableSpaceResponse, error)
-}
-
-type BaseGetInstructionsService interface {
-	GetInstructions(ctx context.Context, request *contracts.PIDRequest) (*contracts.InstructionsResponse, error)
-	GetInstructionByLine(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError)
-}
-
-type BaseFreeMemorySpaceService interface {
-	Execute(ctx context.Context, request *contracts.FreeMemorySpaceRequest) (*dto.BooleanResultDto, error)
-}
-
-type BaseGetPageTableService interface {
-	Execute(ctx context.Context, pid int) (*dto.PageTableDto, errorhandler.ApiError)
-}
-
-type BaseSuspendProcessService interface {
-	Execute(ctx context.Context, pid int) errorhandler.ApiError
-}
-
-type BaseResumeProcessService interface {
-	Execute(ctx context.Context, pid int) (bool, errorhandler.ApiError)
-}
-
-type BaseWriteUserMemoryService interface {
-	Execute(ctx context.Context, pid, frameNumber, offset int, content string) (bool, errorhandler.ApiError)
-}
-
-type BaseReadUserMemoryService interface {
-	Execute(ctx context.Context, pid, frameNumber, offset, size int) (string, errorhandler.ApiError)
-}
-
-type BaseDumpMemoryService interface {
-	Execute(ctx context.Context, pid int) errorhandler.ApiError
-}
-
 func MemoryHandlerFactory() baserest.Handler {
 	return newMemoryHandler(
 		mapper.MapperFactory(),
@@ -67,6 +26,7 @@ func MemoryHandlerFactory() baserest.Handler {
 		service.GetInstructionsServiceFactory(),
 		service.FreeMemorySpaceServiceFactory(),
 		service.GetPageTableServiceFactory(),
+		service.GetFrameServiceFactory(),
 		service.SuspendProcessServiceFactory(),
 		service.ResumeProcessServiceFactory(),
 		service.WriteMemoryUserServiceFactory(),
@@ -82,6 +42,7 @@ func newMemoryHandler(
 	getInstructionsService BaseGetInstructionsService,
 	freeMemorySpaceService BaseFreeMemorySpaceService,
 	getPageTableService BaseGetPageTableService,
+	getFrameService BaseGetFrameService,
 	suspendProcessService BaseSuspendProcessService,
 	resumeProcessService BaseResumeProcessService,
 	writeUserMemorySpaceService BaseWriteUserMemoryService,
@@ -95,6 +56,7 @@ func newMemoryHandler(
 		getInstructionsService:    getInstructionsService,
 		freeMemorySpaceService:    freeMemorySpaceService,
 		getPageTableService:       getPageTableService,
+		getFrameService:           getFrameService,
 		suspendProcessService:     suspendProcessService,
 		resumeProcessService:      resumeProcessService,
 		writeUserMemoryService:    writeUserMemorySpaceService,
@@ -110,6 +72,7 @@ type memoryHandler struct {
 	getInstructionsService    BaseGetInstructionsService
 	freeMemorySpaceService    BaseFreeMemorySpaceService
 	getPageTableService       BaseGetPageTableService
+	getFrameService           BaseGetFrameService
 	suspendProcessService     BaseSuspendProcessService
 	resumeProcessService      BaseResumeProcessService
 	writeUserMemoryService    BaseWriteUserMemoryService
@@ -124,7 +87,8 @@ func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/reserve-space", handler.reserveSpaceOperation)
 	router.Mux.Post(basePath+"/pid/instructions", handler.getInstructionsOperation)
 	router.Mux.Post(basePath+"/pid/instruction-line", handler.getInstructionByLineOperation)
-	router.Mux.Post(basePath+"/pid/pages", handler.getPageTableOperation)
+	router.Mux.Post(basePath+"/pid/pages", handler.getPageTableOperation) // Testing
+	router.Mux.Post(basePath+"/pid/frame", handler.getFrameOperation)
 	router.Mux.Post(basePath+"/release-space", handler.releaseSpaceOperation)
 	router.Mux.Post(basePath+"/suspended-process", handler.suspendProcessOperation)
 	router.Mux.Post(basePath+"/resume-process", handler.resumeProcessOperation)
@@ -293,6 +257,29 @@ func (handler *memoryHandler) getPageTableOperation(w http.ResponseWriter, r *ht
 
 	response := &contracts.PageTableResponse{
 		PageTableDto: result,
+	}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
+}
+
+func (handler *memoryHandler) getFrameOperation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var request contracts.GetFrameRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(ctx, badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	frameResult, err := handler.getFrameService.Execute(ctx, request.GetFrameDto)
+	if err != nil {
+		_ = encoder.EncodeJSON(w, err, err.Status())
+	}
+
+	response := &contracts.GetFrameResponse{
+		FrameDto: frameResult,
 	}
 	_ = encoder.EncodeJSON(w, response, http.StatusOK)
 }

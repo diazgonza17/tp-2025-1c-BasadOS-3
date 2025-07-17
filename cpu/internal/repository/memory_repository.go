@@ -9,6 +9,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"strconv"
 	"strings"
+	"time"
 
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
@@ -111,7 +112,7 @@ func (repository *MemoryRepository) ReadMemory(ctx context.Context, request *con
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for read", memoryRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, "/read", gohttpclient.WithBody(jsonBody))
+	response, err := repository.httpClient.Post(ctx, readUserMemoryUrl, gohttpclient.WithBody(jsonBody))
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling read", memoryRepositoryClass, err)
 	}
@@ -154,4 +155,26 @@ func (repository *MemoryRepository) mapInstruction(rawInstruction string, instru
 	if len(splitedInstructions) > 2 {
 		instruction.SecondOperand = splitedInstructions[2]
 	}
+}
+
+func (repository *MemoryRepository) GetFrame(ctx context.Context, request *dto.GetFrameRequest) (*dto.FrameDto, errorhandler.ApiError) {
+	newCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	jsonBody, err := json.Marshal(request)
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for getPageFrame", memoryRepositoryClass, err)
+	}
+
+	response, err := repository.httpClient.Post(newCtx, getProcessPagesInfo, gohttpclient.WithBody(jsonBody))
+	if err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "there was an error calling getPageFrame", memoryRepositoryClass, err)
+	}
+
+	var frame dto.FrameDto
+	if err = json.Unmarshal(response.Body(), &frame); err != nil {
+		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize read response", memoryRepositoryClass, err)
+	}
+
+	return &frame, nil
 }
