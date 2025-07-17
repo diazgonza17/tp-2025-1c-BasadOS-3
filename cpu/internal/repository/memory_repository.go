@@ -3,16 +3,14 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	gohttpclient "github.com/bozd4g/go-http-client"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	http "github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"strconv"
 	"strings"
-	"time"
-
-	gohttpclient "github.com/bozd4g/go-http-client"
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 )
 
 func MemoryRepositoryFactory() *MemoryRepository {
@@ -46,23 +44,26 @@ func (repository *MemoryRepository) PingMemory(ctx context.Context) (*http.PingM
 }
 
 func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid int, instructionFileName string) ([]dto.InstructionConfig, errorhandler.ApiError) {
+	newCtx, cancel := context.WithTimeout(ctx, memoryGeneralTimeOut)
+	defer cancel()
+
 	payload := dto.RetrieveInstructionsRequest{
 		PID:                 pid,
 		InstructionFileName: instructionFileName,
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(newCtx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, instructionUrl, gohttpclient.WithBody(body))
+	response, err := repository.httpClient.Post(newCtx, instructionUrl, gohttpclient.WithBody(body))
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(newCtx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
 
 	var rawInstructions dto.MemoryInstructionsResponse
 	if err = json.Unmarshal(response.Body(), &rawInstructions); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize rawInstructions", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(newCtx, "Memory repository error", "failed to deserialize rawInstructions", memoryRepositoryClass, err)
 	}
 
 	var instructions []dto.InstructionConfig
@@ -78,6 +79,9 @@ func (repository *MemoryRepository) GetAllInstructions(ctx context.Context, pid 
 }
 
 func (repository *MemoryRepository) GetInstructionByPC(ctx context.Context, pid, pc int, instructionsFileName string) (*dto.InstructionConfig, errorhandler.ApiError) {
+	newCtx, cancel := context.WithTimeout(ctx, memoryGeneralTimeOut)
+	defer cancel()
+
 	payload := dto.RetrieveInstructionsRequest{
 		PID:                 pid,
 		Line:                pc,
@@ -85,17 +89,17 @@ func (repository *MemoryRepository) GetInstructionByPC(ctx context.Context, pid,
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(newCtx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
 	}
 
-	response, err := repository.httpClient.Post(ctx, instructionLineUrl, gohttpclient.WithBody(body))
+	response, err := repository.httpClient.Post(newCtx, instructionLineUrl, gohttpclient.WithBody(body))
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(newCtx, "Memory repository error", "failed to fetch next instruction", memoryRepositoryClass, err)
 	}
 
 	var rawInstruction dto.MemoryRawInstructionResponse
 	if err = json.Unmarshal(response.Body(), &rawInstruction); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to deserialize instruction", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(newCtx, "Memory repository error", "failed to deserialize instruction", memoryRepositoryClass, err)
 	}
 
 	var instruction dto.InstructionConfig
@@ -107,9 +111,12 @@ func (repository *MemoryRepository) GetInstructionByPC(ctx context.Context, pid,
 }
 
 func (repository *MemoryRepository) ReadMemory(ctx context.Context, request *contracts.ReadMemoryRequest) (*contracts.ReadMemoryResponse, errorhandler.ApiError) {
+	newCtx, cancel := context.WithTimeout(ctx, memoryGeneralTimeOut)
+	defer cancel()
+
 	jsonBody, err := json.Marshal(request)
 	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for read", memoryRepositoryClass, err)
+		return nil, errorhandler.NewInternalServerApiError(newCtx, "Memory repository error", "failed to encode JSON for read", memoryRepositoryClass, err)
 	}
 
 	response, err := repository.httpClient.Post(ctx, readUserMemoryUrl, gohttpclient.WithBody(jsonBody))
@@ -126,9 +133,12 @@ func (repository *MemoryRepository) ReadMemory(ctx context.Context, request *con
 }
 
 func (repository *MemoryRepository) WriteMemory(ctx context.Context, request *dto.WriteMemoryRequest) errorhandler.ApiError {
+	newCtx, cancel := context.WithTimeout(ctx, memoryGeneralTimeOut)
+	defer cancel()
+
 	jsonBody, err := json.Marshal(request)
 	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to encode JSON for write", memoryRepositoryClass, err)
+		return errorhandler.NewInternalServerApiError(newCtx, "Memory repository error", "failed to encode JSON for write", memoryRepositoryClass, err)
 	}
 
 	_, err = repository.httpClient.Post(ctx, writeUserMemoryUrl, gohttpclient.WithBody(jsonBody))
@@ -158,7 +168,7 @@ func (repository *MemoryRepository) mapInstruction(rawInstruction string, instru
 }
 
 func (repository *MemoryRepository) GetFrame(ctx context.Context, request *dto.GetFrameRequest) (*dto.FrameDto, errorhandler.ApiError) {
-	newCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	newCtx, cancel := context.WithTimeout(ctx, memoryGeneralTimeOut)
 	defer cancel()
 
 	jsonBody, err := json.Marshal(request)

@@ -1,5 +1,7 @@
 package repository
 
+import "time"
+
 const (
 	kernelRepositoryClass = "KernelRepository"
 	memoryRepositoryClass = "MemoryRepository"
@@ -12,4 +14,9 @@ const (
 	writeUserMemoryUrl  = "/user-memory/write"
 	instructionUrl      = "/pid/instructions"
 	instructionLineUrl  = "/pid/instruction-line"
+)
+
+// TimeOuts
+const (
+	memoryGeneralTimeOut = 60 * time.Second
 )

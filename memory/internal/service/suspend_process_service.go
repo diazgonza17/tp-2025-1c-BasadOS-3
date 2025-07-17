@@ -47,8 +47,13 @@ func (service *SuspendProcessService) Execute(ctx context.Context, pid int) erro
 
 	// 3. Envia todas las páginas presentes a swap
 	if err := service.moveProcessToSwap(pcb); err != nil {
-		shared.Logger().Error("Error moving process %d to swap: %v", pid, err)
+		shared.Logger().Error(fmt.Sprintf("Error moving process %d to swap: %v", pid, err))
 		return errorhandler.NewInternalServerApiError(ctx, "suspend process", "swap operation failed", "SuspendProcessService", err)
+	}
+
+	if pcb.Metrics != nil {
+		pcb.Metrics.IncrementSwapOuts()
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID %d - Páginas movidas a SWAP: %d", pid, pcb.Metrics.SwapOuts()))
 	}
 
 	// 4. Libera todos los frames físicos del proceso
@@ -83,7 +88,7 @@ func (service *SuspendProcessService) moveProcessToSwap(pcb *entity.PcbInMemory)
 		pageInfo.Entry.Present = false
 		pageInfo.Entry.Frame = -1
 
-		shared.Logger().Debug("Page %v (frame %d) moved to swap for PID %d", pageInfo.Path, pageInfo.Frame, pcb.PID)
+		shared.Logger().Debug(fmt.Sprintf("Page %v (frame %d) moved to swap for PID %d", pageInfo.Path, pageInfo.Frame, pcb.PID))
 	}
 
 	return nil
