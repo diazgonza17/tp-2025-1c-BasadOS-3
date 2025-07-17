@@ -69,8 +69,8 @@ func (service *ResumeProcessService) Execute(ctx context.Context, pid int) (bool
 
 	if pcb.Metrics != nil {
 		pcb.Metrics.IncrementSwapIns()
-		shared.Logger().ScreenLogger().Debug("PID %d - Páginas restauradas desde SWAP: %d",
-			pid, pcb.Metrics.SwapIns())
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID %d - Páginas restauradas desde SWAP: %d",
+			pid, pcb.Metrics.SwapIns()))
 	}
 
 	shared.Logger().Info(fmt.Sprintf("Process PID %d successfully resumed from swap", pid))

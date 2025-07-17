@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
@@ -26,6 +27,8 @@ type GetInstructionsService struct {
 }
 
 func (service *GetInstructionsService) GetInstructions(ctx context.Context, req *contracts.PIDRequest) (*contracts.InstructionsResponse, error) {
+	service.applyMemoryDelay()
+
 	instructions, err := service.instructionsLoader.Load(req.InstructionsFileName)
 	if err != nil {
 		return nil, errorhandler.NewInternalServerApiError(ctx, "Unexpected error", "error loading instruction file", getInstructionsServiceClassName, err)
@@ -39,6 +42,8 @@ func (service *GetInstructionsService) GetInstructions(ctx context.Context, req 
 }
 
 func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context, req *contracts.PIDLineRequest) (*contracts.InstructionResponse, errorhandler.ApiError) {
+	service.applyMemoryDelay()
+
 	realMemory := shared.GetRealMemory()
 	pcb, exists := realMemory.GetPCB(req.PID)
 	if !exists {
@@ -66,4 +71,12 @@ func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context,
 	}
 
 	return instructionLineResponse, nil
+}
+
+func (service *GetInstructionsService) applyMemoryDelay() {
+	delayMs := shared.GetMemoryConfig().MemoryDelay
+	if delayMs > 0 {
+		shared.Logger().Debug("Applying memory delay for instruction fetch: %d ms", delayMs)
+		time.Sleep(time.Duration(delayMs) * time.Millisecond)
+	}
 }

@@ -31,19 +31,10 @@ func (service *GetFrameService) Execute(ctx context.Context, request *dto.GetFra
 	var frameWanted int
 	for _, pageEntry := range pageTableInfo.PageEntries {
 		if service.pathMatches(pageEntry.Path, request.Entries) {
-			pcb, exists := shared.GetRealMemory().GetPCB(request.PID)
-			if exists && pcb.Metrics != nil {
-				pcb.Metrics.IncrementPageTableAccesses()
-			}
 
 			// Verificar que la página esté presente en memoria
 			if !pageEntry.Present {
 				shared.Logger().Warn("Page fault: Page not present in memory for PID %d, path %v", request.PID, request.Entries)
-
-				if exists && pcb.Metrics != nil {
-					pcb.Metrics.IncrementSwapIns()
-				}
-
 				frameWanted = -1 // Page fault - la página no está en memoria
 			}
 

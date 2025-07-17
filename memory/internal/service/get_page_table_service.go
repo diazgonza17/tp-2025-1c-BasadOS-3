@@ -7,6 +7,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/entity"
+	"time"
 )
 
 func GetPageTableServiceFactory() *GetPageTableService {
@@ -42,7 +43,7 @@ func (service *GetPageTableService) Execute(ctx context.Context, pid int) (*dto.
 	memoryConfig := shared.GetMemoryConfig()
 
 	levelPath := make([]int, 0, memoryConfig.NumberOfLevels)
-	pageEntries := service.extractPageEntries(pcb.PageTable, levelPath, memoryConfig.NumberOfLevels)
+	pageEntries := service.extractPageEntries(pid, pcb.PageTable, levelPath, memoryConfig.NumberOfLevels)
 
 	response := &dto.PageTableDto{
 		PidDto:          &dto.PidDto{PID: pid},
@@ -54,9 +55,10 @@ func (service *GetPageTableService) Execute(ctx context.Context, pid int) (*dto.
 	return response, nil
 }
 
-func (service *GetPageTableService) extractPageEntries(table *entity.PageTable, path []int, totalLevels int) []dto.PageTableEntryDto {
+func (service *GetPageTableService) extractPageEntries(pid int, table *entity.PageTable, path []int, totalLevels int) []dto.PageTableEntryDto {
 	var entries []dto.PageTableEntryDto
 
+	processedLevels := make(map[int]bool)
 	queue := []tableState{{table: table, path: path}}
 
 	for len(queue) > 0 {
@@ -66,6 +68,17 @@ func (service *GetPageTableService) extractPageEntries(table *entity.PageTable, 
 
 		currentTable := current.table
 		currentPath := current.path
+
+		// Aplicar delay solo una vez por nivel accedido
+		if !processedLevels[currentTable.Level] {
+			service.applyMemoryDelay()
+			processedLevels[currentTable.Level] = true
+
+			pcb, exists := shared.GetRealMemory().GetPCB(pid)
+			if exists && pcb.Metrics != nil {
+				pcb.Metrics.IncrementPageTableAccesses()
+			}
+		}
 
 		if currentTable.Level == totalLevels-1 {
 			for i := 0; i < currentTable.EntriesPerLevel; i++ {
@@ -104,4 +117,12 @@ func (service *GetPageTableService) extractPageEntries(table *entity.PageTable, 
 		}
 	}
 	return entries
+}
+
+func (service *GetPageTableService) applyMemoryDelay() {
+	delayMs := shared.GetMemoryConfig().MemoryDelay
+	if delayMs > 0 {
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Applying memory delay for page table access: %d ms", delayMs))
+		time.Sleep(time.Duration(delayMs) * time.Millisecond)
+	}
 }
