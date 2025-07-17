@@ -61,7 +61,7 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 		return
 	}
 
-	shared.Logger().Info("Suspending process due to prolonged time in BLOCKED",
+	shared.Logger().ScreenLogger().Debug("Suspending process due to prolonged time in BLOCKED",
 		"PID: "+strconv.Itoa(pcb.PID),
 		"blocked_duration: "+time.Since(*pcb.UpdatedAt).String(),
 	)
@@ -81,6 +81,9 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 			"error", err,
 		)
 	}
+	go func() {
+		// TODO: Agregar pegada a cpu para borrar chaches
+	}()
 }
 
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(PID int) {
