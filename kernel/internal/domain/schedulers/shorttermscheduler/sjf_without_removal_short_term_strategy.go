@@ -7,14 +7,13 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
-	"log/slog"
 	"strconv"
 )
 
 func SjfWithoutRemovalShortTermStrategyFactory() *SjfWithoutRemovalShortTermStrategy {
 	alfa, err := strconv.ParseFloat(shared.GetKernelConfig().Alpha, 64)
 	if err != nil {
-		slog.Error("Invalid alpha value in config: " + shared.GetKernelConfig().Alpha)
+		shared.Logger().ScreenLogger().Error("Invalid alpha value in config: " + shared.GetKernelConfig().Alpha)
 		return nil
 	}
 	estimationHelper := helpers.NewEstimationHelper(alfa)
@@ -60,7 +59,7 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 	serviceLocator := servicelocator.GetServiceLocator()
 	cpuRepository := serviceLocator.RetrieveCpuInstance(nextProcess.PID)
 	if cpuRepository == nil {
-		slog.Info("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
+		shared.Logger().Info("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
 		sjf.newsChannel <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
 			ActualStatus: nextProcess.Status,
@@ -77,7 +76,7 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 		InstructionsFileName: nextProcess.InstructionsFileName,
 	}
 	if err := cpuRepository.DispatchProcess(dispatchProcessRequest); err != nil {
-		slog.Error("Error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
+		shared.Logger().ScreenLogger().Error("Error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
 		sjf.readyProcessQueue.Mu.Unlock()
 		return
 	}

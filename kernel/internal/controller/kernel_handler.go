@@ -18,7 +18,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/service"
-	"log/slog"
 	"net/http"
 	"strconv"
 )
@@ -89,7 +88,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/register/io", handler.registerIoOperation)
 	router.Mux.Post(basePath+"/register/cpu", handler.registerCpuOperation)
 	router.Mux.Post(basePath+"/receive-execution-new", handler.receiveInterruptionConfirmation)
-	router.Mux.Post(basePath+"/io/finish", handler.informIoFinalizationOperation)
+	router.Mux.Post(basePath+"/io/finish", handler.receiveIoFinalizationOperation)
 	router.Mux.Post(basePath+"/syscall/init-proc", handler.initProcSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/exit", handler.exitSyscallOperation)
@@ -122,7 +121,7 @@ func (handler *KernelHandler) pingMemoryOperation(w http.ResponseWriter, r *http
 
 	memoryMessage, err := memoryRepository.PingMemory(ctx)
 	if err != nil {
-		slog.Error("Error on ping memory operation:", err)
+		shared.Logger().ScreenLogger().Error("Error on ping memory operation:", err)
 	}
 
 	memoryMessage.To = shared.ModuleName
@@ -203,8 +202,6 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	handler.newProcessQueue.Mu.Lock()
 	handler.newProcessQueue.Enqueue(newProcess)
 	handler.newProcessQueue.Mu.Unlock()
-
-	shared.Logger().Info("## PID: " + strconv.Itoa(newPID) + " - Estado: NEW")
 
 	longTermNew := dto.SchedulerNew{
 		PID:          newPID,
@@ -352,7 +349,7 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
-func (handler *KernelHandler) informIoFinalizationOperation(w http.ResponseWriter, r *http.Request) {
+func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWriter, r *http.Request) {
 	var request syscallsContracts.IoFinishProcessRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		_ = encoder.EncodeJSON(

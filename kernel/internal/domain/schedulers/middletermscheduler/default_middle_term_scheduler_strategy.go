@@ -2,6 +2,7 @@ package middletermscheduler
 
 import (
 	"context"
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
@@ -88,9 +89,7 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(
 		return
 	}
 
-	shared.Logger().Info("Suspending ready process due to IO finished",
-		"PID", pcb.PID,
-	)
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Suspending ready process due to IO finished PID: %d", pcb.PID))
 
 	strategy.susBlockedProcessQueue.Mu.Lock()
 	strategy.susBlockedProcessQueue.Dequeue(pcb)

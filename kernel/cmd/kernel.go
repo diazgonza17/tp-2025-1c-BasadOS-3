@@ -15,7 +15,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/middletermscheduler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/schedulers/shorttermscheduler"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
-	"log/slog"
 	"os"
 	"strconv"
 	"sync"
@@ -25,7 +24,7 @@ import (
 func main() {
 	// Load and map configs
 	if err := shared.InitKernelConfig("kernel.config.yml"); err != nil {
-		slog.Error("Error mapping config", err)
+		shared.Logger().ScreenLogger().Error("Error mapping config", err)
 		return
 	}
 
@@ -35,13 +34,13 @@ func main() {
 
 	// Load program args
 	if len(os.Args) < 3 {
-		slog.Error("Missing required arguments: FileName, ProcessSize. Usage: kernel <file_name> <process_size>")
+		shared.Logger().ScreenLogger().Error("Missing required arguments: FileName, ProcessSize. Usage: kernel <file_name> <process_size>")
 		return
 	}
 	processInstructionsFile := os.Args[1]
 	processSize, argsErr := strconv.Atoi(os.Args[2])
 	if argsErr != nil {
-		slog.Error("Error parsing process size: %s\n", argsErr.Error())
+		shared.Logger().ScreenLogger().Error("Error parsing process size: %s\n", argsErr.Error())
 		return
 	}
 
@@ -98,12 +97,12 @@ func main() {
 	// Inicio de los schedulers
 	var longTermStrategy enum.SchedulerAlgorithm
 	if err := longTermStrategy.Parse(shared.GetKernelConfig().LongTermSchedulerAlgorithm); err != nil {
-		slog.Error(err.Error())
+		shared.Logger().ScreenLogger().Error(err.Error())
 	}
 
 	var shortTermStrategy enum.SchedulerAlgorithm
 	if err := shortTermStrategy.Parse(shared.GetKernelConfig().ShortTermSchedulerAlgorithm); err != nil {
-		slog.Error(err.Error())
+		shared.Logger().ScreenLogger().Error(err.Error())
 	}
 
 	go ltScheduler.StartScheduler(longTermStrategy)

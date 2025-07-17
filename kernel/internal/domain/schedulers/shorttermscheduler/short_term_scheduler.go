@@ -11,7 +11,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 
-	"log/slog"
 	"strconv"
 )
 
@@ -55,7 +54,7 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		slog.Info("ShortTermScheduler --> received message: ", schedulerNew.ToString())
+		shared.Logger().ScreenLogger().Debug("ShortTermScheduler --> received message: ", schedulerNew.ToString())
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusReady: // Ready --> Exec
@@ -170,6 +169,8 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 	scheduler.blockedProcessQueue.Enqueue(processToBlock)
 	scheduler.blockedProcessQueue.Mu.Unlock()
 	scheduler.blockedProcessQueue.ItemReleased()
+
+	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Bloqueado por dump memory")
 
 	request := &dto.PidDto{PID: PID}
 	if err := scheduler.memoryRepository.DumpOperation(context.Background(), request); err != nil {
