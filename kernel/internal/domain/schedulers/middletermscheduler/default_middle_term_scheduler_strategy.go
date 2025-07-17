@@ -7,6 +7,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"strconv"
@@ -71,18 +72,23 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 	strategy.susBlockedProcessQueue.Enqueue(pcb)
 
 	ctx := context.Background()
-	req := &dto.FreeMemorySpaceRequest{
+	req := &dto.PidDto{
 		PID: pcb.PID,
 	}
 
-	if _, err := strategy.memoryRepository.FreeMemorySpace(ctx, req); err != nil {
-		shared.Logger().Error("Failed to free memory for process",
-			"PID", pcb.PID,
-			"error", err,
-		)
+	if err := strategy.memoryRepository.InformProcessSuspended(ctx, req); err != nil {
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("failed to free suspend process in memory PID: %d, error: %s", pcb.PID, err))
 	}
 	go func() {
-		// TODO: Agregar pegada a cpu para borrar chaches
+		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(pcb.PID)
+		if cpuInstance == nil {
+			shared.Logger().ScreenLogger().Error(fmt.Sprintf("failed to find cpu instance with PID: %d to inform suspend", req.PID))
+			return
+		}
+		if err := cpuInstance.RequestProcessInfoDeletion(req); err != nil {
+			shared.Logger().ScreenLogger().Error(fmt.Sprintf("failed to request cpu process deletion PID: %d, error: %s", req.PID, err))
+			return
+		}
 	}()
 }
 
