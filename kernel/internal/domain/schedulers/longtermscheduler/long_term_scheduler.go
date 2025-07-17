@@ -155,6 +155,8 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 }
 
 func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
+	ctx := context.Background()
+
 	nextProcess := scheduler.susReadyProcessQueue.Peek()
 	if nextProcess != nil {
 		scheduler.susReadyProcessQueue.Mu.Lock()
@@ -165,6 +167,15 @@ func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
 		scheduler.readyProcessQueue.Mu.Lock()
 		scheduler.readyProcessQueue.Enqueue(nextProcess)
 		scheduler.readyProcessQueue.Mu.Unlock()
+
+		request := &dto.PidDto{
+			PID: nextProcess.PID,
+		}
+		err := scheduler.memoryRepository.InformProcessResumed(ctx, request)
+		if err != nil {
+			shared.Logger().ScreenLogger().Error(fmt.Sprintf("error resuming process in memory, error: %s", err.Error()))
+			return
+		}
 
 		scheduler.shortTermSchedulerNews <- dto.SchedulerNew{
 			PID:          nextProcess.PID,
