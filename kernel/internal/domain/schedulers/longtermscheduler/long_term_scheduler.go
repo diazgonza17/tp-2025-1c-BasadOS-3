@@ -66,7 +66,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 			} else {
 				scheduler.StartSuspendedReadyProcess()
 			}
-		case enum.ProcessStatusSuspendedReady: // SUS_READY --> READY
+		case enum.ProcessStatusSuspendedReady: // SUSPENDED_READY --> READY
 			scheduler.StartSuspendedReadyProcess()
 		case enum.ProcessStatusExec: // EXEC --> EXIT
 			if schedulerNew.NewStatus == enum.ProcessStatusExit {
@@ -118,15 +118,22 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 		return
 	}
 
-	ctx := context.Background()
-	memoryRequest := &dto.MemoryProcessTerminationRequest{
-		PID: processToTerminate.PID,
-	}
-	memoryResponse, err := scheduler.memoryRepository.InformProcessTermination(ctx, memoryRequest)
-	if err != nil {
-		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error informing process termination with memory, PID: %d, error: %s", memoryRequest.PID, err))
-		return
-	}
+	go func() {
+		ctx := context.Background()
+		memoryRequest := &dto.MemoryProcessTerminationRequest{
+			PID: processToTerminate.PID,
+		}
+
+		memoryResponse, err := scheduler.memoryRepository.InformProcessTermination(ctx, memoryRequest)
+		if err != nil {
+			shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error informing process termination with memory, PID: %d, error: %s", memoryRequest.PID, err))
+			return
+		}
+
+		if !memoryResponse.Success {
+			shared.Logger().ScreenLogger().Error("longTermScheduler error", "memory app has return a negative reponse while finishin pid: "+strconv.Itoa(processToTerminate.PID))
+		}
+	}()
 
 	scheduler.execProcessQueue.Dequeue(processToTerminate)
 	scheduler.execProcessQueue.Mu.Unlock()
@@ -134,11 +141,10 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 
 	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
 
-	if !memoryResponse.Success {
-		shared.Logger().ScreenLogger().Error("longTermScheduler error", "memory app has return a negative reponse while finishin pid: "+strconv.Itoa(processToTerminate.PID))
-		scheduler.exitProcessQueue.Enqueue(processToTerminate)
-		return
-	}
+	scheduler.exitProcessQueue.Mu.Lock()
+	scheduler.exitProcessQueue.Enqueue(processToTerminate)
+	scheduler.exitProcessQueue.Mu.Unlock()
+	scheduler.exitProcessQueue.ItemReleased()
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	processToTerminate.LogMetrics()

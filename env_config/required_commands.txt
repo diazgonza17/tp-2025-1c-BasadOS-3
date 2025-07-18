@@ -1,0 +1,7 @@
+# Entrar en el deploy
+./deploy.sh tp-2025-1c-BasadOS/
+
+# Tener estas variables de entorno y configuraciones
+export GOPRIVATE=github.com/sisoputnfrba/*
+git config --global url."https://<token>@github.com/".insteadOf "https://github.com/"
+

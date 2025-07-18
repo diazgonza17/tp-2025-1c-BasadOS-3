@@ -1,4 +1,0 @@
-./deploy.sh tp-2025-1c-BasadOS/
-
-export GOPRIVATE=github.com/sisoputnfrba/*
-git config --global url."https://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@github.com/".insteadOf "https://github.com/"

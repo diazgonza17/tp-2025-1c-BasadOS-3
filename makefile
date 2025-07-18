@@ -1,6 +1,3 @@
-tidy:
-	go mod tidy
-
 sync-dependencies:
 	go get -u ./..
 
@@ -12,3 +9,15 @@ format:
 
 delete-logs:
 	rm -f ./cpu/cmd/*.log ./io/cmd/*.log ./kernel/cmd/*.log ./memory/cmd/*.log
+
+io-logs:
+	nano ./io/cmd/*.log
+
+cpu-logs:
+	nano ./cpu/cmd/*.log
+
+kernel-logs:
+	nano ./kernel/cmd/*.log
+
+memory-logs:
+	nano ./memory/cmd/*.log

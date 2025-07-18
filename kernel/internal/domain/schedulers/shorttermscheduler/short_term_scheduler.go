@@ -19,6 +19,7 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 		memoryRepository:             repo.MemoryRepositoryFactory(),
 		interruptConfirmationChannel: data.InterruptConfirmationChan,
 		newsChannel:                  data.NewsChannel,
+		longTermSchedulerNewsChannel: data.LongTermSchedulerNewsChannel,
 		readyProcessQueue:            data.ReadyProcessQueue,
 		blockedProcessQueue:          data.BlockedProcessQueue,
 		execProcessQueue:             data.ExecProcessQueue,
@@ -34,6 +35,8 @@ type ShortTermScheduler struct {
 	blockedProcessQueue          *queue.ProcessQueue
 	execProcessQueue             *queue.ProcessQueue
 	exitBlockedProcessQueue      *queue.ProcessQueue
+
+	longTermSchedulerNewsChannel chan dto.SchedulerNew
 
 	// Procesos bloqueados por dispositivo io
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
@@ -64,9 +67,6 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 		case enum.ProcessStatusBlocked: // Blocked -->
 			if schedulerNew.NewStatus == enum.ProcessStatusReady { // --> Ready
 				scheduler.unblockProcess(schedulerNew.PID)
-			}
-			if schedulerNew.NewStatus == enum.ProcessStatusExit { // --> Exit
-				shared.Logger().Info(fmt.Sprintf("PID: %d was moved to EXIT", schedulerNew.PID))
 			}
 		case enum.ProcessStatusExec: // Exec --> Blocked
 			if schedulerNew.IoRequest != nil {
@@ -101,6 +101,29 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 		scheduler.execProcessQueue.Mu.Unlock()
 		return
 	}
+
+	ctx := context.Background()
+	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
+	if ioRepository == nil {
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("error retrieving io instance: %s", ioRequest.DeviceName))
+		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.execProcessQueue.ItemReleased()
+		scheduler.forceExitProcess(ioRequest.PID)
+		return
+	}
+
+	if err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds); err != nil {
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("error requesting io operation, PID: %d, IO_DEVICE: %s", ioRequest.PID, ioRequest.DeviceName))
+		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.execProcessQueue.ItemReleased()
+		scheduler.forceExitProcess(ioRequest.PID)
+		return
+	}
+	servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
+
+	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
+	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
+
 	scheduler.execProcessQueue.Dequeue(processToBlock)
 	scheduler.execProcessQueue.Mu.Unlock()
 
@@ -109,18 +132,6 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	scheduler.blockedProcessQueue.Enqueue(processToBlock)
 	scheduler.blockedProcessQueue.Mu.Unlock()
 	scheduler.blockedProcessQueue.ItemReleased()
-
-	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
-	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
-
-	ctx := context.Background()
-	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
-	if ioRepository == nil {
-		return
-	}
-	if err := ioRepository.RequestIoOperation(ctx, ioRequest.PID, ioRequest.TimeInMilliseconds); err != nil {
-		servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
-	}
 }
 
 func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
@@ -160,25 +171,30 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 		return
 	}
 
+	request := &dto.PidDto{PID: PID}
+	if err := scheduler.memoryRepository.DumpOperation(context.Background(), request); err != nil {
+		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.execProcessQueue.ItemReleased()
+		scheduler.forceExitProcess(request.PID)
+		shared.Logger().ScreenLogger().Error("failed to dump memory operation: " + err.Error())
+	}
+
 	scheduler.execProcessQueue.Dequeue(processToBlock)
 	scheduler.execProcessQueue.Mu.Unlock()
 	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
 
+	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Bloqueado por dump memory")
 	processToBlock.ChangeStatus(enum.ProcessStatusBlocked)
 	scheduler.blockedProcessQueue.Mu.Lock()
 	scheduler.blockedProcessQueue.Enqueue(processToBlock)
 	scheduler.blockedProcessQueue.Mu.Unlock()
 	scheduler.blockedProcessQueue.ItemReleased()
+}
 
-	shared.Logger().Info("## PID: " + strconv.Itoa(PID) + " - Bloqueado por dump memory")
-
-	request := &dto.PidDto{PID: PID}
-	if err := scheduler.memoryRepository.DumpOperation(context.Background(), request); err != nil {
-		shared.Logger().Error("Failed to dump memory operation: " + err.Error())
-		scheduler.newsChannel <- dto.SchedulerNew{
-			PID:          PID,
-			ActualStatus: enum.ProcessStatusBlocked,
-			NewStatus:    enum.ProcessStatusExit,
-		}
+func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
+	scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
+		PID:          PID,
+		ActualStatus: enum.ProcessStatusBlocked,
+		NewStatus:    enum.ProcessStatusExit,
 	}
 }
