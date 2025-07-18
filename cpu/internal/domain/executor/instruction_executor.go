@@ -98,11 +98,7 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *d
 	var bytesRead string
 	var frame, offset int
 
-	defer func() {
-		shared.Logger().Info(
-			fmt.Sprintf("## PID: %d - Accion: LEER - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, bytesRead),
-		)
-	}()
+	shared.Logger().Info(fmt.Sprintf("## PID: %d - Accion: LEER - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, bytesRead))
 
 	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
 		return fmt.Errorf("missing logic address or size for READ")
@@ -148,13 +144,8 @@ func (executor *InstructionExecutor) handleRead(ctx context.Context, execData *d
 func (executor *InstructionExecutor) handleWrite(ctx context.Context, execData *dto.ExecutionBasicData, instruction *dto.InstructionConfig) error {
 	var frame, offset int
 	var writeErr error
-	defer func() {
-		if writeErr == nil {
-			shared.Logger().Info(
-				fmt.Sprintf("## PID: %d - Accion: Escribir - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, instruction.SecondOperand),
-			)
-		}
-	}()
+
+	shared.Logger().Info(fmt.Sprintf("## PID: %d - Accion: Escribir - Dirección Física: %d-%d - Valor: %s", execData.PID, frame, offset, instruction.SecondOperand))
 
 	if instruction.FirstOperand == "" || instruction.SecondOperand == "" {
 		return fmt.Errorf("missing logic address or value for WRITE")
