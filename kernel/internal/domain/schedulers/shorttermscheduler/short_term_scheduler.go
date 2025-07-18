@@ -196,7 +196,7 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
 	scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
 		PID:          PID,
-		ActualStatus: enum.ProcessStatusBlocked,
+		ActualStatus: enum.ProcessStatusExec,
 		NewStatus:    enum.ProcessStatusExit,
 	}
 }
