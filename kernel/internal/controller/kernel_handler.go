@@ -16,6 +16,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/service"
 	"net/http"
@@ -376,6 +377,8 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 		ActualStatus: enum.ProcessStatusSuspendedBlocked,
 		NewStatus:    enum.ProcessStatusSuspendedReady,
 	}
+
+	servicelocator.GetServiceLocator().EnableIoInstance(request.DeviceName)
 
 	processBlocked := handler.blockedProcessQueue.FindByPID(request.PID)
 	if processBlocked != nil {

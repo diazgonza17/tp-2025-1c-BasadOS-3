@@ -57,7 +57,7 @@ func (repository *KernelRepository) RegisterWithKernel(ctx context.Context, hand
 }
 
 func (repository *KernelRepository) InformIoFinish(ctx context.Context, PID int) errorhandler.ApiError {
-	payload := map[string]any{"io_name": shared.GetIoConfig().DeviceName, "PID": PID}
+	payload := map[string]any{"device_name": shared.GetIoConfig().DeviceName, "PID": PID}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize kernel response", kernelRepositoryClass, err)
