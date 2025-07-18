@@ -99,6 +99,9 @@ func (pq *ProcessQueue) RetrieveByIndex(index int) *entity.PCB {
 	if len(pq.items) == 0 {
 		return nil
 	}
+	if index < 0 || index >= len(pq.items) {
+		return nil
+	}
 	return pq.items[index]
 }
 
