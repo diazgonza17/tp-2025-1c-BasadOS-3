@@ -64,7 +64,7 @@ func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context,
 			req.PID, pcb.Metrics.InstructionsFetched())
 	}
 
-	shared.Logger().ScreenLogger().Debug("## PID: %d - Obtener instrucción: %d - Instrucción: %s", req.PID, req.Line, instructions[req.Line])
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("## PID: %d - Obtener instrucción: %d - Instrucción: %s", req.PID, req.Line, instructions[req.Line]))
 
 	instructionLineResponse := &contracts.InstructionResponse{
 		Instruction: instructions[req.Line],

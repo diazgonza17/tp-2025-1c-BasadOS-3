@@ -193,4 +193,14 @@ func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
 		return
 	}
 	scheduler.susReadyProcessQueue.Mu.Unlock()
+
+	nextProcess = scheduler.readyProcessQueue.Peek()
+	if nextProcess != nil {
+		scheduler.shortTermSchedulerNews <- dto.SchedulerNew{
+			PID:          nextProcess.PID,
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+			Receiver:     enum.SubModuleShortTermScheduler,
+		}
+	}
 }

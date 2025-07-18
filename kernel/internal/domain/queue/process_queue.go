@@ -91,7 +91,7 @@ func (pq *ProcessQueue) Len() int {
 func (pq *ProcessQueue) PrintQueue() {
 	shared.Logger().ScreenLogger().Debug("Showing queue: " + pq.queueName)
 	for i := range pq.items {
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Item [ %d ] ==> PID: %d STATUS: %s", i, pq.items[i].PID, pq.items[i].Status.String()))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("==> PID: %d STATUS: %s PC: %d", pq.items[i].PID, pq.items[i].Status.String(), pq.items[i].PC))
 	}
 }
 
@@ -117,6 +117,10 @@ func (pq *ProcessQueue) RetrieveSmallerPCB() *entity.PCB {
 	return pq.items[minIdx]
 }
 
-func (pq *ProcessQueue) RetrieveAll() []*entity.PCB {
-	return pq.items
+func (pq *ProcessQueue) RetrieveAll() map[int]string {
+	result := make(map[int]string)
+	for _, pcb := range pq.items {
+		result[pcb.PID] = fmt.Sprintf("PID: %d, PC: %d, STATUS: %s", pcb.PID, pcb.PC, pcb.Status.String())
+	}
+	return result
 }

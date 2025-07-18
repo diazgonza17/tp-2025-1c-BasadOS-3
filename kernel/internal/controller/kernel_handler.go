@@ -377,13 +377,13 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 		NewStatus:    enum.ProcessStatusSuspendedReady,
 	}
 
-	processInReady := handler.readyProcessQueue.FindByPID(request.PID)
-	if processInReady != nil {
-		processInReady.PC = request.PC
+	processBlocked := handler.blockedProcessQueue.FindByPID(request.PID)
+	if processBlocked != nil {
+		processBlocked.PC = request.PC
 	}
 	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
 
-	processInSuspendedReady := handler.susReadyProcessQueue.FindByPID(request.PID)
+	processInSuspendedReady := handler.susBlockedProcessQueue.FindByPID(request.PID)
 	if processInSuspendedReady != nil {
 		processInSuspendedReady.PC = request.PC
 	}
@@ -452,22 +452,14 @@ func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Re
 }
 
 func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) {
-	handler.newProcessQueue.PrintQueue()
-	handler.readyProcessQueue.PrintQueue()
-	handler.execProcessQueue.PrintQueue()
-	handler.blockedProcessQueue.PrintQueue()
-	handler.susReadyProcessQueue.PrintQueue()
-	handler.susBlockedProcessQueue.PrintQueue()
-	handler.exitProcessQueue.PrintQueue()
-
 	queues := map[string]any{
-		"new":        handler.newProcessQueue.RetrieveAll(),
-		"ready":      handler.readyProcessQueue.RetrieveAll(),
-		"exec":       handler.execProcessQueue.RetrieveAll(),
-		"blocked":    handler.blockedProcessQueue.RetrieveAll(),
-		"susReady":   handler.susReadyProcessQueue.RetrieveAll(),
-		"susBlocked": handler.susBlockedProcessQueue.RetrieveAll(),
-		"exit":       handler.exitProcessQueue.RetrieveAll(),
+		"new":         handler.newProcessQueue.RetrieveAll(),
+		"ready":       handler.readyProcessQueue.RetrieveAll(),
+		"exec":        handler.execProcessQueue.RetrieveAll(),
+		"blocked":     handler.blockedProcessQueue.RetrieveAll(),
+		"sus_ready":   handler.susReadyProcessQueue.RetrieveAll(),
+		"sus_blocked": handler.susBlockedProcessQueue.RetrieveAll(),
+		"exit":        handler.exitProcessQueue.RetrieveAll(),
 	}
 
 	_ = encoder.EncodeJSON(w, queues, http.StatusOK)
