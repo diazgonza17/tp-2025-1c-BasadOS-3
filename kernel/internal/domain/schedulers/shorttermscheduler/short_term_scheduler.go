@@ -57,7 +57,7 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		shared.Logger().ScreenLogger().Debug("ShortTermScheduler --> received message: ", schedulerNew.ToString())
+		shared.Logger().Debug("ShortTermScheduler --> received message: ", schedulerNew.ToString())
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusReady: // Ready --> Exec

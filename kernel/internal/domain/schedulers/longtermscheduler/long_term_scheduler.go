@@ -57,7 +57,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("LongTermScheduler - New message received: %v", schedulerNew.ToString()))
+		shared.Logger().Debug(fmt.Sprintf("LongTermScheduler - New message received: %v", schedulerNew.ToString()))
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusNew: // NEW --> READY
