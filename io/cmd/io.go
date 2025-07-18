@@ -3,15 +3,13 @@ package main
 import (
 	"context"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
+	"github.com/sisoputnfrba/tp-golang/io/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/io/internal/controller"
 	"github.com/sisoputnfrba/tp-golang/io/internal/controller/contracts"
 	"github.com/sisoputnfrba/tp-golang/io/internal/repository"
 	"log/slog"
 	"os"
-	"strconv"
-
-	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
-	"github.com/sisoputnfrba/tp-golang/io/cmd/shared"
-	"github.com/sisoputnfrba/tp-golang/io/internal/controller"
 )
 
 func main() {
@@ -34,7 +32,9 @@ func main() {
 	defer shared.Logger().CloseFile()
 
 	// Setup handler
-	r := router.NewRouter(strconv.Itoa(shared.GetIoConfig().PortIo))
+	ioIp := shared.GetIoConfig().IpIo
+	ioPort := shared.GetIoConfig().PortIo
+	r := router.NewRouter(ioIp, ioPort)
 	ioHandler := controller.IoHandlerFactory(ioName)
 	ioHandler.RegisterRoutes(r)
 	defer ioHandler.CloseSemChannel()

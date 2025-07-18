@@ -122,7 +122,9 @@ func main() {
 		LongTermSchedulerNews:     longtermSchedulerNews,
 		InterruptConfirmationChan: interruptConfirmationChannel,
 	}
-	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
+	kernelIp := shared.GetKernelConfig().IpKernel
+	kernelPort := shared.GetKernelConfig().PortKernel
+	r := router.NewRouter(kernelIp, kernelPort)
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
 	kernelHandler.SetupHandler(initialHandlerData)
