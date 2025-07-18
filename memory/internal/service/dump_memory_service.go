@@ -65,7 +65,7 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 	shared.Logger().Info(fmt.Sprintf("## PID: %d - Memory Dump solicitado", pid))
 
 	// 2. Encontrar todas las páginas presentes en memoria
-	presentPages := service.findPresentPages(pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
+	presentPages := service.findPresentPages(pcb.PID, pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
 
 	if len(presentPages) == 0 {
 		shared.Logger().ScreenLogger().Debug("Process PID %d has no pages present in memory", pid)
@@ -100,8 +100,9 @@ func (service *DumpMemoryService) generateDumpFileName(pid int) string {
 	return fmt.Sprintf("%d-%s.dmp", pid, timestamp)
 }
 
-func (service *DumpMemoryService) findPresentPages(table *entity.PageTable, path []int, totalLevels int) []swap.PageInfo {
+func (service *DumpMemoryService) findPresentPages(pid int, table *entity.PageTable, path []int, totalLevels int) []swap.PageInfo {
 	var presentPages []swap.PageInfo
+	processedLevels := make(map[int]bool)
 	queue := []tableState{{table: table, path: path}}
 
 	for len(queue) > 0 {
@@ -110,6 +111,17 @@ func (service *DumpMemoryService) findPresentPages(table *entity.PageTable, path
 
 		currentTable := current.table
 		currentPath := current.path
+
+		// Aplicar delay solo una vez por nivel accedido
+		if !processedLevels[currentTable.Level] {
+			service.applyMemoryDelay()
+			processedLevels[currentTable.Level] = true
+
+			pcb, exists := shared.GetRealMemory().GetPCB(pid)
+			if exists && pcb.Metrics != nil {
+				pcb.Metrics.IncrementPageTableAccesses()
+			}
+		}
 
 		// Si es el último nivel busca las páginas presentes
 		if currentTable.Level == totalLevels-1 {
@@ -217,4 +229,12 @@ func (service *DumpMemoryService) calculatePageNumber(path []int, entriesPerLeve
 	}
 
 	return pageNumber
+}
+
+func (service *DumpMemoryService) applyMemoryDelay() {
+	delayMs := shared.GetMemoryConfig().MemoryDelay
+	if delayMs > 0 {
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Applying memory delay for page table access: %d ms", delayMs))
+		time.Sleep(time.Duration(delayMs) * time.Millisecond)
+	}
 }
