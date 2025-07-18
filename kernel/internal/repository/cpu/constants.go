@@ -4,8 +4,6 @@ import "time"
 
 const className = "CpuRespository"
 
-const defaultSecondsTimeout = 5 * time.Second
-
 // Url
 const (
 	cpuDispatchUrl         = "/dispatch"
@@ -17,4 +15,8 @@ const (
 const (
 	cpuRepositoryErrorTitle    = "cpu repository error"
 	dispatchProcessErrorDetail = "failed to send process to cpu"
+)
+
+const (
+	generalTimeOut = 60 * time.Second
 )

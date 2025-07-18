@@ -33,7 +33,7 @@ func (repository *CpuRepository) GetID() string {
 }
 
 func (repository *CpuRepository) DispatchProcess(request *dto.DispatchProcessRequest) errorhandler.ApiError {
-	ctx, cancel := context.WithTimeout(context.Background(), defaultSecondsTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), generalTimeOut)
 	defer cancel()
 
 	body, err := json.Marshal(request)
@@ -48,7 +48,7 @@ func (repository *CpuRepository) DispatchProcess(request *dto.DispatchProcessReq
 }
 
 func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) errorhandler.ApiError {
-	ctx, cancel := context.WithTimeout(context.Background(), defaultSecondsTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), generalTimeOut)
 	defer cancel()
 
 	body, bodyErr := json.Marshal(request)
@@ -65,7 +65,8 @@ func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) er
 }
 
 func (repository *CpuRepository) RequestProcessInfoDeletion(request *dto.PidDto) errorhandler.ApiError {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), generalTimeOut)
+	defer cancel()
 
 	body, bodyErr := json.Marshal(request)
 	if bodyErr != nil {
