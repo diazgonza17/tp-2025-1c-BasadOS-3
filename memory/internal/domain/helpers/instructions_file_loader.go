@@ -18,7 +18,7 @@ type InstructionsFileLoader struct {
 
 func (loader *InstructionsFileLoader) Load(instructionsFileName string) ([]string, error) {
 	instructionList := make([]string, 0)
-	filePath := filepath.Join(loader.getInstructionsDirectory(), fmt.Sprintf("/%s.txt", instructionsFileName))
+	filePath := filepath.Join(loader.getInstructionsDirectory(), instructionsFileName)
 
 	file, err := os.Open(filePath)
 	if err != nil {

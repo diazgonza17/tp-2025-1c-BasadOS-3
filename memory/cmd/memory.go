@@ -2,12 +2,10 @@ package main
 
 import (
 	"fmt"
-	"log/slog"
-	"strconv"
-
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/controller"
+	"log/slog"
 )
 
 func main() {
@@ -26,7 +24,9 @@ func main() {
 	shared.InitSwapManager()
 
 	// Setup handler
-	r := router.NewRouter(strconv.Itoa(shared.GetMemoryConfig().PortMemory))
+	memoryIp := shared.GetMemoryConfig().IpMemory
+	memoryPort := shared.GetMemoryConfig().PortMemory
+	r := router.NewRouter(memoryIp, memoryPort)
 	memoriaHandler := controller.MemoryHandlerFactory()
 	memoriaHandler.RegisterRoutes(r)
 

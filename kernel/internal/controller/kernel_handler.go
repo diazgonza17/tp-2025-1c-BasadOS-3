@@ -34,6 +34,7 @@ type HandlerInitialData struct {
 	BlockedProcessQueue       *queue.ProcessQueue
 	ReadyProcessQueue         *queue.ProcessQueue
 	SusReadyProcessQueue      *queue.ProcessQueue
+	SusBlockedProcessQueue    *queue.ProcessQueue
 	ShortTermSchedulerNews    chan dto.SchedulerNew
 	MiddleTermSchedulerNews   chan dto.SchedulerNew
 	LongTermSchedulerNews     chan dto.SchedulerNew
@@ -63,6 +64,7 @@ type KernelHandler struct {
 	blockedProcessQueue       *queue.ProcessQueue
 	readyProcessQueue         *queue.ProcessQueue
 	susReadyProcessQueue      *queue.ProcessQueue
+	susBlockedProcessQueue    *queue.ProcessQueue
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
@@ -76,6 +78,7 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.blockedProcessQueue = data.BlockedProcessQueue
 	handler.readyProcessQueue = data.ReadyProcessQueue
 	handler.susReadyProcessQueue = data.SusReadyProcessQueue
+	handler.susBlockedProcessQueue = data.SusBlockedProcessQueue
 	handler.shortTermSchedulerNews = data.ShortTermSchedulerNews
 	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
 	handler.longTermSchedulerNews = data.LongTermSchedulerNews
@@ -98,6 +101,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	// Testing methods
 	router.Mux.Post(basePath+"/testing/inyect-new-process", handler.inyectNewProcess)
 	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
+	router.Mux.Get(basePath+"/testing/queues", handler.getQueues)
 }
 
 // pingOperation godoc
@@ -445,4 +449,26 @@ func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Re
 		ActualStatus: newPcb.Status,
 		NewStatus:    enum.ProcessStatusExec,
 	}
+}
+
+func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) {
+	handler.newProcessQueue.PrintQueue()
+	handler.readyProcessQueue.PrintQueue()
+	handler.execProcessQueue.PrintQueue()
+	handler.blockedProcessQueue.PrintQueue()
+	handler.susReadyProcessQueue.PrintQueue()
+	handler.susBlockedProcessQueue.PrintQueue()
+	handler.exitProcessQueue.PrintQueue()
+
+	queues := map[string]any{
+		"new":        handler.newProcessQueue.RetrieveAll(),
+		"ready":      handler.readyProcessQueue.RetrieveAll(),
+		"exec":       handler.execProcessQueue.RetrieveAll(),
+		"blocked":    handler.blockedProcessQueue.RetrieveAll(),
+		"susReady":   handler.susReadyProcessQueue.RetrieveAll(),
+		"susBlocked": handler.susBlockedProcessQueue.RetrieveAll(),
+		"exit":       handler.exitProcessQueue.RetrieveAll(),
+	}
+
+	_ = encoder.EncodeJSON(w, queues, http.StatusOK)
 }

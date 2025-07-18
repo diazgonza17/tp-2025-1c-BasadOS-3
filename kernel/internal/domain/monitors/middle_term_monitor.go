@@ -27,7 +27,7 @@ type MiddleTermMonitor struct {
 }
 
 func (monitor *MiddleTermMonitor) CheckQueue() {
-	threshold := time.Duration(shared.GetKernelConfig().ProcessBlockedThreshold) * time.Second
+	threshold := time.Duration(shared.GetKernelConfig().SuspensionTime) * time.Millisecond
 
 	i := 0
 	for !monitor.stop {

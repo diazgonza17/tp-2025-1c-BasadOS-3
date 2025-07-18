@@ -12,7 +12,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/repository"
 	"log/slog"
 	"os"
-	"strconv"
 )
 
 func main() {
@@ -38,8 +37,9 @@ func main() {
 	interruptQueue := queue.NewInterruptQueue()
 
 	// Setup handler
-	cpuPort := strconv.Itoa(shared.GetCpuConfig().PortCpu)
-	cpuRouter := router.NewRouter(cpuPort)
+	cpuIp := shared.GetCpuConfig().IpCpu
+	cpuPort := shared.GetCpuConfig().PortCpu
+	cpuRouter := router.NewRouter(cpuIp, cpuPort)
 	cpuHandler := controller.CpuHandlerFactory(interruptQueue)
 	cpuHandler.RegisterRoutes(cpuRouter)
 

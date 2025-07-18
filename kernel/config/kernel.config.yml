@@ -8,5 +8,4 @@ alpha: 0.5
 initial_estimate: 10000
 suspension_time: 4500
 log_level: "DEBUG"
-process_blocked_threshold: 20
 testing_mode: true

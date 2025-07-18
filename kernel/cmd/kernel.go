@@ -117,12 +117,15 @@ func main() {
 		BlockedProcessQueue:       blockedProcessQueue,
 		ReadyProcessQueue:         readyProcessQueue,
 		SusReadyProcessQueue:      susReadyProcessQueue,
+		SusBlockedProcessQueue:    susBlockedProcessQueue,
 		ShortTermSchedulerNews:    shortTermSchedulerNews,
 		MiddleTermSchedulerNews:   middleTermsSchedulerNews,
 		LongTermSchedulerNews:     longtermSchedulerNews,
 		InterruptConfirmationChan: interruptConfirmationChannel,
 	}
-	r := router.NewRouter(strconv.Itoa(shared.GetKernelConfig().PortKernel))
+	kernelIp := shared.GetKernelConfig().IpKernel
+	kernelPort := shared.GetKernelConfig().PortKernel
+	r := router.NewRouter(kernelIp, kernelPort)
 	kernelHandler := controller.KernelHandlerFactory()
 	kernelHandler.RegisterRoutes(r)
 	kernelHandler.SetupHandler(initialHandlerData)
@@ -144,6 +147,7 @@ func main() {
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 
 	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
+	mainProcess.LastExecutionDetails.LastEstDuration = float64(shared.GetKernelConfig().InitialEstimate)
 	mainProcess.InstructionsFileName = processInstructionsFile
 
 	newProcessQueue.Mu.Lock()
