@@ -95,6 +95,9 @@ func (scheduler *ShortTermScheduler) retrieveSchedulerStrategy(strategyType enum
 
 func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) {
 	scheduler.execProcessQueue.WaitForItems()
+	defer func() {
+		servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
+	}()
 
 	processToBlock := scheduler.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
@@ -122,7 +125,6 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	servicelocator.GetServiceLocator().EnqueueIoRequest(ioRequest)
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(ioRequest.PID) + " - Bloqueado por IO: " + ioRequest.DeviceName)
-	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
 
 	scheduler.execProcessQueue.Dequeue(processToBlock)
 	scheduler.execProcessQueue.Mu.Unlock()
