@@ -6,5 +6,8 @@ import (
 )
 
 type BaseIoRepository interface {
+	IsAvailable() bool
+	Use()
+	Release()
 	RequestIoOperation(ctx context.Context, PID, time int) errorhandler.ApiError
 }

@@ -19,7 +19,8 @@ func GetServiceLocator() *ServiceLocator {
 
 func ServiceLocatorFactory() *ServiceLocator {
 	cpuRepositories := make([]repository.BaseCpuRepository, 0)
-	ioRepositoryByName := make(map[string]repository.BaseIoRepository)
+	ioRepositoryByName := make(map[string][]repository.BaseIoRepository)
+
 	queuesByIo := make(map[string]*queue.IoRequestQueue)
 	pidByCpuInExecution := make(map[string]int)
 
@@ -33,7 +34,7 @@ func ServiceLocatorFactory() *ServiceLocator {
 
 func newServiceLocator(
 	cpuRepositories []repository.BaseCpuRepository,
-	ioRepositoriesByName map[string]repository.BaseIoRepository,
+	ioRepositoriesByName map[string][]repository.BaseIoRepository,
 	queuesByIo map[string]*queue.IoRequestQueue,
 	pidByCpuInExecution map[string]int,
 ) *ServiceLocator {
@@ -48,7 +49,7 @@ func newServiceLocator(
 type ServiceLocator struct {
 	cpuRepositories      []repository.BaseCpuRepository
 	pidByCpuInExecution  map[string]int
-	ioRepositoriesByName map[string]repository.BaseIoRepository
+	ioRepositoriesByName map[string][]repository.BaseIoRepository
 	queuesByIo           map[string]*queue.IoRequestQueue
 }
 
@@ -107,12 +108,29 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 		return nil
 	}
 
-	if repo, ok := sl.ioRepositoriesByName[ioName]; ok {
-		return repo
+	if repositories, ok := sl.ioRepositoriesByName[ioName]; ok {
+		for i := range repositories {
+			if repositories[i].IsAvailable() {
+				repositories[i].Use()
+				return repositories[i]
+			}
+		}
 	}
 
-	shared.Logger().Error("service_locator: There is no io device registered with name: " + ioName)
+	shared.Logger().Error("service locator: There is no io device registered with name: " + ioName)
 	return nil
+}
+
+func (sl *ServiceLocator) EnableIoInstance(ioName string) {
+	if repositories, ok := sl.ioRepositoriesByName[ioName]; ok {
+		for i := range repositories {
+			if !repositories[i].IsAvailable() {
+				repositories[i].Release()
+				return
+			}
+		}
+	}
+	shared.Logger().ScreenLogger().Debug("service locator: There is no io device available with name: " + ioName)
 }
 
 func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuRepository) {
@@ -120,7 +138,9 @@ func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuReposit
 }
 
 func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.BaseIoRepository) {
-	sl.ioRepositoriesByName[ioName] = ioRepository
+	ioRepository.Release()
+	sl.ioRepositoriesByName[ioName] = append(sl.ioRepositoriesByName[ioName], ioRepository)
+
 	if _, ok := sl.queuesByIo[ioName]; !ok {
 		sl.queuesByIo[ioName] = queue.NewIoRequestQueue()
 	}

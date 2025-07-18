@@ -17,6 +17,7 @@ func NewIoRepository(ip string, port int) *IoRepository {
 }
 
 type IoRepository struct {
+	available  bool
 	httpClient *gohttpclient.Client
 }
 
@@ -31,4 +32,16 @@ func (repository *IoRepository) RequestIoOperation(ctx context.Context, PID, tim
 		return errorhandler.NewInternalServerApiError(ctx, "Io operation", "there was an error in io operation", className, err)
 	}
 	return nil
+}
+
+func (repository *IoRepository) IsAvailable() bool {
+	return repository.available
+}
+
+func (repository *IoRepository) Use() {
+	repository.available = false
+}
+
+func (repository *IoRepository) Release() {
+	repository.available = true
 }
