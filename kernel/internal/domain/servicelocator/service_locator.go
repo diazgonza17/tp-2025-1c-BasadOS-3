@@ -115,9 +115,10 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 				return repositories[i]
 			}
 		}
+		shared.Logger().ScreenLogger().Error("service locator: there is no device name available with name: " + ioName)
+	} else {
+		shared.Logger().ScreenLogger().Error("service locator: There is no io device registered with name: " + ioName)
 	}
-
-	shared.Logger().Error("service locator: There is no io device registered with name: " + ioName)
 	return nil
 }
 
