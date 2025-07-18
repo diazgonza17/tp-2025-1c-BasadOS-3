@@ -117,6 +117,7 @@ func main() {
 		BlockedProcessQueue:       blockedProcessQueue,
 		ReadyProcessQueue:         readyProcessQueue,
 		SusReadyProcessQueue:      susReadyProcessQueue,
+		SusBlockedProcessQueue:    susBlockedProcessQueue,
 		ShortTermSchedulerNews:    shortTermSchedulerNews,
 		MiddleTermSchedulerNews:   middleTermsSchedulerNews,
 		LongTermSchedulerNews:     longtermSchedulerNews,

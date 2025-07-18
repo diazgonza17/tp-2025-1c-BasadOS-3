@@ -1,9 +1,9 @@
 package queue
 
 import (
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
-	"strconv"
 	"sync"
 )
 
@@ -89,12 +89,9 @@ func (pq *ProcessQueue) Len() int {
 }
 
 func (pq *ProcessQueue) PrintQueue() {
+	shared.Logger().ScreenLogger().Debug("Showing queue: " + pq.queueName)
 	for i := range pq.items {
-		shared.Logger().ScreenLogger().Debug(
-			"Item [ "+strconv.Itoa(i)+" ] ==> ",
-			"PID: "+strconv.Itoa(pq.items[i].PID),
-			"STATUS: "+pq.items[i].Status.String(),
-		)
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Item [ %d ] ==> PID: %d STATUS: %s", i, pq.items[i].PID, pq.items[i].Status.String()))
 	}
 }
 
@@ -118,4 +115,8 @@ func (pq *ProcessQueue) RetrieveSmallerPCB() *entity.PCB {
 	}
 
 	return pq.items[minIdx]
+}
+
+func (pq *ProcessQueue) RetrieveAll() []*entity.PCB {
+	return pq.items
 }
