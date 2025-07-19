@@ -102,6 +102,7 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	processToBlock := scheduler.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
 		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.execProcessQueue.WaitForItems()
 		return
 	}
 
@@ -134,6 +135,12 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	scheduler.blockedProcessQueue.Enqueue(processToBlock)
 	scheduler.blockedProcessQueue.Mu.Unlock()
 	scheduler.blockedProcessQueue.ItemReleased()
+
+	// Emite novedad para que siga con la ejecucion de otros procesos en ready
+	scheduler.newsChannel <- dto.SchedulerNew{
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+	}
 }
 
 func (scheduler *ShortTermScheduler) unblockProcess(PID int) {

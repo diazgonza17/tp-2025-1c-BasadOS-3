@@ -115,6 +115,8 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	processToTerminate := scheduler.execProcessQueue.FindByPID(PID)
 	if processToTerminate == nil {
 		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("There is not a process with PID: %d in EXEC queue", PID))
+		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.execProcessQueue.ItemReleased()
 		return
 	}
 
@@ -153,11 +155,23 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	if nextProcess == nil {
 		return
 	}
-	scheduler.newsChannel <- dto.SchedulerNew{
-		PID:          nextProcess.PID,
-		ActualStatus: enum.ProcessStatusSuspendedReady,
-		NewStatus:    enum.ProcessStatusReady,
-	}
+
+	// Aviso al scheduler de corto plazo que siga planificando
+	go func() {
+		scheduler.newsChannel <- dto.SchedulerNew{
+			PID:          nextProcess.PID,
+			ActualStatus: enum.ProcessStatusSuspendedReady,
+			NewStatus:    enum.ProcessStatusReady,
+		}
+	}()
+
+	// Aviso al scheduler de corto plazo que siga planificando
+	go func() {
+		scheduler.shortTermSchedulerNews <- dto.SchedulerNew{
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+		}
+	}()
 }
 
 func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
