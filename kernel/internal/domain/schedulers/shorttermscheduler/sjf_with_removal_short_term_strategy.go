@@ -97,7 +97,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	// 3. Comparar su ultima estimacion
 	bestEst := sjf.estimationHelper.BuildPcbEstimation(bestEstimationProcess)
 	currentEst := sjf.estimationHelper.BuildPcbEstimation(processInExecution)
-	if (bestEst >= currentEst) && !shared.GetKernelConfig().TestingMode {
+	if bestEst >= currentEst {
 		sjf.readyProcessQueue.ItemReleased()
 		return
 	}

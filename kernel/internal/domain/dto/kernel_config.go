@@ -11,5 +11,4 @@ type KernelConfig struct {
 	InitialEstimate             int    `yaml:"initial_estimate"`
 	SuspensionTime              int    `yaml:"suspension_time"`
 	LogLevel                    string `yaml:"log_level"`
-	TestingMode                 bool   `yaml:"testing_mode"`
 }
