@@ -4,7 +4,7 @@ ip_kernel: "127.0.0.1"
 port_kernel: 8001
 scheduler_algorithm: "SJF_DESALOJO" # Corto plazo
 ready_ingress_algorithm: "FIFO" # Largo plazo
-alpha: 0.5
-initial_estimate: 10000
-suspension_time: 4500
+alpha: 1
+initial_estimate: 1000
+suspension_time: 120000
 log_level: "DEBUG"
