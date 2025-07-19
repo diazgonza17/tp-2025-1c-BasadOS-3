@@ -14,7 +14,7 @@ type PageCacheEntry struct {
 }
 
 func (entry *PageCacheEntry) Update(content string, offset int) {
-	aux := entry.Data[offset:] + content + entry.Data[:offset]
+	aux := entry.Data[offset:] + content //+ entry.Data[:offset] //todo: agregar validacion de que lo pise
 	entry.Data = aux
 	entry.ModifiedBit = true
 	entry.LeastUsed = time.Now()
