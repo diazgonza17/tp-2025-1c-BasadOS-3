@@ -61,10 +61,10 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusNew: // NEW --> READY
-			if !scheduler.thereIsSuspendedReadyProcess() {
-				longTermSchedulerStrategy.StartNewProcess()
-			} else {
+			if scheduler.thereIsSuspendedReadyProcess() {
 				scheduler.StartSuspendedReadyProcess()
+			} else {
+				longTermSchedulerStrategy.StartNewProcess()
 			}
 		case enum.ProcessStatusSuspendedReady: // SUSPENDED_READY --> READY
 			scheduler.StartSuspendedReadyProcess()
@@ -151,15 +151,9 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - Finaliza el proceso")
 	processToTerminate.LogMetrics()
 
-	nextProcess := scheduler.susReadyProcessQueue.Peek()
-	if nextProcess == nil {
-		return
-	}
-
 	// Aviso al scheduler de corto plazo que siga planificando
 	go func() {
 		scheduler.newsChannel <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
 			ActualStatus: enum.ProcessStatusSuspendedReady,
 			NewStatus:    enum.ProcessStatusReady,
 		}
@@ -176,6 +170,7 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 
 func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
 	ctx := context.Background()
+	scheduler.susReadyProcessQueue.WaitForItems()
 
 	nextProcess := scheduler.susReadyProcessQueue.Peek()
 	if nextProcess != nil {

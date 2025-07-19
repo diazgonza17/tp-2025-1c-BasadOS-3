@@ -27,7 +27,7 @@ func (repository *IoRepository) RequestIoOperation(ctx context.Context, PID, tim
 		return errorhandler.NewInternalServerApiError(ctx, "Io repository error", "failed to serialize request body", className, err)
 	}
 
-	_, err = repository.httpClient.Post(ctx, "/operation", gohttpclient.WithBody(requestBody))
+	_, err = repository.httpClient.Post(ctx, ioOperationUrl, gohttpclient.WithBody(requestBody))
 	if err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, "Io operation", "there was an error in io operation", className, err)
 	}

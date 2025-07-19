@@ -102,7 +102,7 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	processToBlock := scheduler.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
 		scheduler.execProcessQueue.Mu.Unlock()
-		scheduler.execProcessQueue.WaitForItems()
+		scheduler.execProcessQueue.ItemReleased()
 		return
 	}
 
@@ -201,9 +201,12 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 }
 
 func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
-	scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
-		PID:          PID,
-		ActualStatus: enum.ProcessStatusExec,
-		NewStatus:    enum.ProcessStatusExit,
-	}
+	go func() {
+		scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
+			PID:          PID,
+			ActualStatus: enum.ProcessStatusExec,
+			NewStatus:    enum.ProcessStatusExit,
+		}
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("ForceExitProcess - PID: %d", PID))
+	}()
 }
