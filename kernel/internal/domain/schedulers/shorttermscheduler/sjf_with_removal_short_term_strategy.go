@@ -60,6 +60,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	bestEstimationProcess := sjf.readyProcessQueue.Peek()
 	sjf.readyProcessQueue.Mu.Unlock()
 	if bestEstimationProcess == nil {
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -70,10 +71,12 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
 		if cpuInstance == nil {
 			shared.Logger().ScreenLogger().Debug("there is no cpu available to dispatch process with PID: ", bestEstimationProcess.PID)
+			sjf.readyProcessQueue.ItemReleased()
 			return
 		}
 
 		if err := sjf.dispatchProcessToCpu(cpuInstance, bestEstimationProcess); err != nil {
+			sjf.readyProcessQueue.ItemReleased()
 			return
 		}
 
@@ -92,7 +95,10 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	}
 
 	// 3. Comparar su ultima estimacion
-	if (bestEstimationProcess.LastExecutionDetails.LastEstDuration >= processInExecution.LastExecutionDetails.LastEstDuration) && !shared.GetKernelConfig().TestingMode {
+	bestEst := sjf.estimationHelper.BuildPcbEstimation(bestEstimationProcess)
+	currentEst := sjf.estimationHelper.BuildPcbEstimation(processInExecution)
+	if (bestEst >= currentEst) && !shared.GetKernelConfig().TestingMode {
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -145,6 +151,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 			NewStatus:    enum.ProcessStatusExec,
 			Receiver:     enum.SubModuleShortTermScheduler,
 		}
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
