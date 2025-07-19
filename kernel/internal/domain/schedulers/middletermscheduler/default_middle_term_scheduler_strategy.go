@@ -51,6 +51,9 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) SetupStrategy(
 
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int) {
 	shared.Logger().Info("Suspending process", "PID", PID)
+	defer func() {
+		servicelocator.GetServiceLocator().EnableCpuInstance(PID) // Libera el cpu que fue notificado que se suspendio el pcb
+	}()
 
 	pcb := strategy.blockedProcessQueue.FindByPID(PID)
 	if pcb == nil {

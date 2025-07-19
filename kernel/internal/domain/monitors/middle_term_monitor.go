@@ -31,7 +31,9 @@ func (monitor *MiddleTermMonitor) CheckQueue() {
 
 	i := 0
 	for !monitor.stop {
+		monitor.queue.Mu.Lock()
 		pcb := monitor.queue.RetrieveByIndex(i)
+		monitor.queue.Mu.Unlock()
 		if pcb == nil {
 			continue
 		}

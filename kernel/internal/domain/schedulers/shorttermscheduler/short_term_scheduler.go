@@ -102,6 +102,7 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	processToBlock := scheduler.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
 		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.execProcessQueue.ItemReleased()
 		return
 	}
 
@@ -134,6 +135,12 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	scheduler.blockedProcessQueue.Enqueue(processToBlock)
 	scheduler.blockedProcessQueue.Mu.Unlock()
 	scheduler.blockedProcessQueue.ItemReleased()
+
+	// Emite novedad para que siga con la ejecucion de otros procesos en ready
+	scheduler.newsChannel <- dto.SchedulerNew{
+		ActualStatus: enum.ProcessStatusReady,
+		NewStatus:    enum.ProcessStatusExec,
+	}
 }
 
 func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
@@ -194,9 +201,12 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 }
 
 func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
-	scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
-		PID:          PID,
-		ActualStatus: enum.ProcessStatusExec,
-		NewStatus:    enum.ProcessStatusExit,
-	}
+	go func() {
+		scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
+			PID:          PID,
+			ActualStatus: enum.ProcessStatusExec,
+			NewStatus:    enum.ProcessStatusExit,
+		}
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("ForceExitProcess - PID: %d", PID))
+	}()
 }

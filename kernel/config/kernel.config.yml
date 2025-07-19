@@ -1,10 +1,10 @@
-ip_memory: "127.0.0.1"
+ip_memory: "192.168.100.113"
 port_memory: 8002
-ip_kernel: "127.0.0.1"
+ip_kernel: "192.168.100.9"
 port_kernel: 8001
-scheduler_algorithm: "SJF_DESALOJO" # Corto plazo
+scheduler_algorithm: "FIFO" # Corto plazo
 ready_ingress_algorithm: "FIFO" # Largo plazo
-alpha: 0.5
+alpha: 1
 initial_estimate: 10000
-suspension_time: 4500
+suspension_time: 1000
 log_level: "DEBUG"
