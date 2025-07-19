@@ -102,6 +102,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	// Testing methods
 	router.Mux.Post(basePath+"/testing/inyect-new-process", handler.inyectNewProcess)
 	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
+	router.Mux.Get(basePath+"/testing/force-schedule", handler.forceSchedule)
 	router.Mux.Get(basePath+"/testing/queues", handler.getQueues)
 }
 
