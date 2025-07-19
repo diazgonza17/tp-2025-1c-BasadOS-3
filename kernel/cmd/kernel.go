@@ -138,7 +138,7 @@ func main() {
 	go func() {
 		defer wgApi.Done()
 		if appErr := runWebApp(r); appErr != nil {
-			shared.Logger().Error("Error running server", fmt.Sprintf("cause: %s", appErr))
+			shared.Logger().ScreenLogger().Error("Error running server", fmt.Sprintf("cause: %s", appErr))
 		}
 	}()
 
