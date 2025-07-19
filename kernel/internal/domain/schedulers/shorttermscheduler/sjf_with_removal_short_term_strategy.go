@@ -67,7 +67,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	// 2. Tomar uno de los procesos en ejecucion
 	processInExecution := sjf.execProcessQueue.Peek()
 	if processInExecution == nil {
-		// 2.5 Lo despacho y lo muevo ese proceso a ejecucion
+		// 2.5 Lo despacho y muevo ese proceso a ejecucion
 		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
 		if cpuInstance == nil {
 			shared.Logger().ScreenLogger().Debug("there is no cpu available to dispatch process with PID: ", bestEstimationProcess.PID)
