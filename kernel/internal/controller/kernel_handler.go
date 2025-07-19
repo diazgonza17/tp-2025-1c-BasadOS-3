@@ -177,7 +177,7 @@ func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWri
 	go func() {
 		handler.execProcessQueue.Mu.Lock()
 		if process := handler.execProcessQueue.FindByPID(request.PID); process != nil {
-			process.PC = request.PC
+			(*process).PC = request.PC
 		}
 		handler.execProcessQueue.Mu.Unlock()
 
@@ -243,7 +243,7 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 
 	processInExec := handler.execProcessQueue.FindByPID(request.PID)
 	if processInExec != nil {
-		processInExec.PC = request.PC
+		(*processInExec).PC = request.PC
 	}
 
 	go func() {
@@ -267,7 +267,7 @@ func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, 
 	handler.logSyscallOperation(request.PID, enum.DumpMemorySyscall)
 	processInExec := handler.execProcessQueue.FindByPID(request.PID)
 	if processInExec != nil {
-		processInExec.PC = request.PC
+		(*processInExec).PC = request.PC
 	}
 
 	go func() {

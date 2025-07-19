@@ -156,10 +156,14 @@ func (sl *ServiceLocator) EnableIoInstance(ioName string) {
 }
 
 func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuRepository) {
+	sl.mu.Lock()
+	defer sl.mu.Unlock()
 	sl.cpuRepositories = append(sl.cpuRepositories, cpuRepository)
 }
 
 func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.BaseIoRepository) {
+	sl.mu.Lock()
+	defer sl.mu.Unlock()
 	ioRepository.Release()
 	sl.ioRepositoriesByName[ioName] = append(sl.ioRepositoriesByName[ioName], ioRepository)
 
@@ -169,10 +173,14 @@ func (sl *ServiceLocator) AddIoInstance(ioName string, ioRepository repository.B
 }
 
 func (sl *ServiceLocator) EnqueueIoRequest(ioReq *dto.IoRequest) {
+	sl.mu.Lock()
+	defer sl.mu.Unlock()
 	sl.queuesByIo[ioReq.DeviceName].Enqueue(ioReq)
 }
 
 func (sl *ServiceLocator) EnableCpuInstance(releasingPID int) {
+	sl.mu.Lock()
+	defer sl.mu.Unlock()
 	for cpuID, pid := range sl.pidByCpuInExecution {
 		if pid == releasingPID {
 			delete(sl.pidByCpuInExecution, cpuID)
