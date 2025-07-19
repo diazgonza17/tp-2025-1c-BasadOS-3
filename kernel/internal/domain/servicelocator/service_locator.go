@@ -62,7 +62,7 @@ type ServiceLocator struct {
 // RetrieveCpuInstance it returns a instance of cpuRepository
 // which is not executing any pid.
 // If there are not one available, it returns null.
-func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuRepository { //TODO: No devuelve cpu cuando un proceso pide cpu
+func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuRepository {
 	sl.mu.Lock()
 	defer sl.mu.Unlock()
 
@@ -187,4 +187,13 @@ func (sl *ServiceLocator) EnableCpuInstance(releasingPID int) {
 			return
 		}
 	}
+}
+
+func (sl *ServiceLocator) UnusedCpus() bool {
+	defer func() {
+		sl.EnableCpuInstance(-1)
+	}()
+
+	cpu := sl.RetrieveCpuInstance(-1)
+	return cpu != nil
 }
