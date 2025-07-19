@@ -462,6 +462,22 @@ func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Re
 	}
 }
 
+func (handler *KernelHandler) forceSchedule(w http.ResponseWriter, r *http.Request) {
+	go func() {
+		handler.shortTermSchedulerNews <- dto.SchedulerNew{
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+		}
+	}()
+	go func() {
+		handler.longTermSchedulerNews <- dto.SchedulerNew{
+			ActualStatus: enum.ProcessStatusNew,
+			NewStatus:    enum.ProcessStatusReady,
+		}
+	}()
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+}
+
 func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) {
 	queues := map[string]any{
 		"new":         handler.newProcessQueue.RetrieveAll(),
