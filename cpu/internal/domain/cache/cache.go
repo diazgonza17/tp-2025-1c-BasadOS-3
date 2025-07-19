@@ -85,6 +85,9 @@ func (cache *PageCache) ReceiveEntry(newEntry *PageCacheEntry) {
 
 func (cache *PageCache) replaceByClock(newEntry *PageCacheEntry) {
 	entries := len(cache.entries)
+	if entries == 0 {
+		return
+	}
 	for {
 		idx := cache.clockHand % entries
 		if !cache.entries[idx].UseBit {
