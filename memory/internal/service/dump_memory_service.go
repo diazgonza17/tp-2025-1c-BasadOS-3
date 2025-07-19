@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"time"
 
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
@@ -65,7 +66,7 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 	shared.Logger().Info(fmt.Sprintf("## PID: %d - Memory Dump solicitado", pid))
 
 	// 2. Encontrar todas las páginas presentes en memoria
-	presentPages := service.findPresentPages(pcb.PID, pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
+	presentPages := service.findPresentPages(pid, pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
 
 	if len(presentPages) == 0 {
 		shared.Logger().ScreenLogger().Debug("Process PID %d has no pages present in memory", pid)
@@ -103,91 +104,99 @@ func (service *DumpMemoryService) generateDumpFileName(pid int) string {
 func (service *DumpMemoryService) findPresentPages(pid int, table *entity.PageTable, path []int, totalLevels int) []swap.PageInfo {
 	var presentPages []swap.PageInfo
 	processedLevels := make(map[int]bool)
-	queue := []tableState{{table: table, path: path}}
 
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
+	// Usar una función recursiva en lugar de BFS para garantizar orden consistente
+	service.findPresentPagesRecursive(pid, table, path, totalLevels, &presentPages, processedLevels)
 
-		currentTable := current.table
-		currentPath := current.path
+	return presentPages
+}
 
-		// Aplicar delay solo una vez por nivel accedido
-		if !processedLevels[currentTable.Level] {
-			service.applyMemoryDelay()
-			processedLevels[currentTable.Level] = true
+func (service *DumpMemoryService) findPresentPagesRecursive(pid int, table *entity.PageTable, path []int, totalLevels int, presentPages *[]swap.PageInfo, processedLevels map[int]bool) {
+	// Aplicar delay solo una vez por nivel accedido
+	if !processedLevels[table.Level] {
+		service.applyMemoryDelay()
+		processedLevels[table.Level] = true
 
-			pcb, exists := shared.GetRealMemory().GetPCB(pid)
-			if exists && pcb.Metrics != nil {
-				pcb.Metrics.IncrementPageTableAccesses()
-			}
-		}
-
-		// Si es el último nivel busca las páginas presentes
-		if currentTable.Level == totalLevels-1 {
-			for i := 0; i < currentTable.EntriesPerLevel; i++ {
-				if entry, exists := currentTable.Entries[i]; exists && entry.Present {
-					fullPath := make([]int, len(currentPath)+1)
-					copy(fullPath, currentPath)
-					fullPath[len(currentPath)] = i
-
-					presentPages = append(presentPages, swap.PageInfo{
-						Path:  fullPath,
-						Entry: entry,
-						Frame: entry.Frame,
-					})
-				}
-			}
-		} else {
-			// En niveles intermedios, agrega las sub-tablas a la cola para procesarlas
-			for i := 0; i < currentTable.EntriesPerLevel; i++ {
-				if entry, exists := currentTable.Entries[i]; exists && entry.PageTable != nil {
-					newPath := make([]int, len(currentPath)+1)
-					copy(newPath, currentPath)
-					newPath[len(currentPath)] = i
-
-					queue = append(queue, tableState{
-						table: entry.PageTable,
-						path:  newPath,
-					})
-				}
-			}
+		pcb, exists := shared.GetRealMemory().GetPCB(pid)
+		if exists && pcb.Metrics != nil {
+			pcb.Metrics.IncrementPageTableAccesses()
 		}
 	}
 
-	return presentPages
+	// Si es el último nivel busca las páginas presentes
+	if table.Level == totalLevels-1 {
+		// Recorrer en orden secuencial para garantizar consistencia
+		for i := 0; i < table.EntriesPerLevel; i++ {
+			if entry, exists := table.Entries[i]; exists && entry.Present {
+				fullPath := make([]int, len(path)+1)
+				copy(fullPath, path)
+				fullPath[len(fullPath)-1] = i
+
+				*presentPages = append(*presentPages, swap.PageInfo{
+					Path:  fullPath,
+					Entry: entry,
+					Frame: entry.Frame,
+				})
+			}
+		}
+	} else {
+		// En niveles intermedios, recursivamente procesar sub-tablas en orden
+		for i := 0; i < table.EntriesPerLevel; i++ {
+			if entry, exists := table.Entries[i]; exists && entry.PageTable != nil {
+				newPath := make([]int, len(path)+1)
+				copy(newPath, path)
+				newPath[len(newPath)-1] = i
+
+				service.findPresentPagesRecursive(pid, entry.PageTable, newPath, totalLevels, presentPages, processedLevels)
+			}
+		}
+	}
 }
 
 func (service *DumpMemoryService) writeMemoryToFile(filePath string, presentPages []swap.PageInfo, processSize int) error {
 	realMemory := shared.GetRealMemory()
 	pageSize := shared.GetMemoryConfig().PageSize
 
-	// Crear el archivo con el tamaño del proceso
+	// Debug: mostrar páginas encontradas antes del ordenamiento
+	shared.Logger().ScreenLogger().Debug("Pages found before sorting:")
+	for i, pageInfo := range presentPages {
+		pageNumber := service.calculatePageNumber(pageInfo.Path, shared.GetMemoryConfig().EntriesPerPage)
+		shared.Logger().ScreenLogger().Debug("  [%d] Path: %v, PageNumber: %d, Frame: %d", i, pageInfo.Path, pageNumber, pageInfo.Frame)
+	}
+
+	// Crear el archivo
 	file, err := os.Create(filePath)
 	if err != nil {
 		return fmt.Errorf("failed to create dump file: %w", err)
 	}
 	defer func() { _ = file.Close() }()
 
-	// Truncar el archivo al tamaño del proceso para pre-allocar el espacio
-	if err := file.Truncate(int64(processSize)); err != nil {
-		return fmt.Errorf("failed to truncate dump file: %w", err)
-	}
-
 	// Ordenar las páginas por número de página para escribir en orden secuencial
 	sortedPages := service.sortPagesByNumber(presentPages)
 
-	// Escribir cada página al archivo
-	for _, pageInfo := range sortedPages {
-		// Calcular el offset en el archivo basado en el número de página
+	// Debug: mostrar páginas después del ordenamiento
+	shared.Logger().ScreenLogger().Debug("Pages after sorting:")
+	for i, pageInfo := range sortedPages {
 		pageNumber := service.calculatePageNumber(pageInfo.Path, shared.GetMemoryConfig().EntriesPerPage)
-		fileOffset := int64(pageNumber * pageSize)
+		shared.Logger().ScreenLogger().Debug("  [%d] Path: %v, PageNumber: %d, Frame: %d", i, pageInfo.Path, pageNumber, pageInfo.Frame)
+	}
+
+	// Escribir cada página al archivo de manera consecutiva (sin huecos)
+	for i, pageInfo := range sortedPages {
+		// Calcular el offset en el archivo basado en el índice secuencial
+		fileOffset := int64(i * pageSize)
+
+		// Calcular el número de página para logging
+		pageNumber := service.calculatePageNumber(pageInfo.Path, shared.GetMemoryConfig().EntriesPerPage)
 
 		// Leer el contenido del frame físico
 		frameData, err := realMemory.GetFrameData(pageInfo.Frame)
 		if err != nil {
 			return fmt.Errorf("failed to read frame %d: %w", pageInfo.Frame, err)
 		}
+
+		// Debug: mostrar contenido de la página
+		shared.Logger().ScreenLogger().Debug("Frame %d content (first 20 bytes): %q", pageInfo.Frame, string(frameData[:min(20, len(frameData))]))
 
 		// Escribir al archivo en la posición correspondiente
 		if _, writeErr := file.WriteAt(frameData, fileOffset); writeErr != nil {
@@ -203,17 +212,12 @@ func (service *DumpMemoryService) writeMemoryToFile(filePath string, presentPage
 func (service *DumpMemoryService) sortPagesByNumber(pages []swap.PageInfo) []swap.PageInfo {
 	entriesPerPage := shared.GetMemoryConfig().EntriesPerPage
 
-	// Calcular número de página para cada entrada y ordenar
-	for i := 0; i < len(pages)-1; i++ {
-		for j := i + 1; j < len(pages); j++ {
-			pageNumI := service.calculatePageNumber(pages[i].Path, entriesPerPage)
-			pageNumJ := service.calculatePageNumber(pages[j].Path, entriesPerPage)
-
-			if pageNumI > pageNumJ {
-				pages[i], pages[j] = pages[j], pages[i]
-			}
-		}
-	}
+	// Usar sort.Slice para ordenación más robusta
+	sort.Slice(pages, func(i, j int) bool {
+		pageNumI := service.calculatePageNumber(pages[i].Path, entriesPerPage)
+		pageNumJ := service.calculatePageNumber(pages[j].Path, entriesPerPage)
+		return pageNumI < pageNumJ
+	})
 
 	return pages
 }
@@ -237,4 +241,12 @@ func (service *DumpMemoryService) applyMemoryDelay() {
 		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Applying memory delay for page table access: %d ms", delayMs))
 		time.Sleep(time.Duration(delayMs) * time.Millisecond)
 	}
+}
+
+// Helper function for min
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
