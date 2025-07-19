@@ -99,6 +99,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	currentEst := sjf.estimationHelper.BuildPcbEstimation(processInExecution)
 	if bestEst >= currentEst {
 		sjf.readyProcessQueue.ItemReleased()
+		sjf.execProcessQueue.ItemReleased()
 		return
 	}
 
