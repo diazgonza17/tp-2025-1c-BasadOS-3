@@ -16,7 +16,7 @@ type RetrieveFrameTlbData struct {
 func TranslationLookAsideBufferFactory() *TranslationLookAsideBuffer {
 	config := shared.GetCpuConfig()
 
-	entries := make([]*TranslationLookAsideBufferEntry, config.TlbEntries)
+	entries := make([]*TranslationLookAsideBufferEntry, 0, config.TlbEntries)
 	capacity := config.TlbEntries
 	replacement := strings.ToUpper(config.TlbReplacement)
 

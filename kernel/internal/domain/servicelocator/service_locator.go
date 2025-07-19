@@ -56,7 +56,7 @@ type ServiceLocator struct {
 // RetrieveCpuInstance it returns a instance of cpuRepository
 // which is not executing any pid.
 // If there are not one available, it returns null.
-func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuRepository {
+func (sl *ServiceLocator) RetrieveCpuInstance(pid int) repository.BaseCpuRepository { //TODO: No devuelve cpu cuando un proceso pide io
 	if len(sl.cpuRepositories) == 0 {
 		return nil
 	}
