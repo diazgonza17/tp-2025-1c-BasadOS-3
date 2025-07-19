@@ -18,7 +18,7 @@ type RetrievePageCacheData struct {
 
 func PageCacheFactory() *PageCache {
 	config := shared.GetCpuConfig()
-	entries := make([]*PageCacheEntry, 0, config.CacheEntries)
+	entries := make([]*PageCacheEntry, config.CacheEntries)
 	capacity := config.CacheEntries
 	replacement := strings.ToUpper(config.CacheReplacement)
 	memoryRepository := repository.MemoryRepositoryFactory()
