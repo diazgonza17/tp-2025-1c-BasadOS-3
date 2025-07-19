@@ -174,7 +174,6 @@ func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
 
 	nextProcess := scheduler.susReadyProcessQueue.Peek()
 	if nextProcess != nil {
-		scheduler.susReadyProcessQueue.Mu.Lock()
 		scheduler.susReadyProcessQueue.Dequeue(nextProcess)
 		scheduler.susReadyProcessQueue.Mu.Unlock()
 
@@ -182,6 +181,7 @@ func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
 		scheduler.readyProcessQueue.Mu.Lock()
 		scheduler.readyProcessQueue.Enqueue(nextProcess)
 		scheduler.readyProcessQueue.Mu.Unlock()
+		scheduler.readyProcessQueue.ItemReleased()
 
 		request := &dto.PidDto{
 			PID: nextProcess.PID,
@@ -196,9 +196,7 @@ func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
 			PID:          nextProcess.PID,
 			ActualStatus: enum.ProcessStatusReady,
 			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
 		}
-		scheduler.readyProcessQueue.ItemReleased()
 		return
 	}
 	scheduler.susReadyProcessQueue.Mu.Unlock()

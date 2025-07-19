@@ -346,7 +346,7 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 
 	processInExec := handler.execProcessQueue.FindByPID(request.PID)
 	if processInExec != nil {
-		processInExec.PC = request.PC
+		(*processInExec).PC = request.PC
 	}
 
 	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
@@ -380,17 +380,25 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 
 	servicelocator.GetServiceLocator().EnableIoInstance(request.DeviceName)
 
-	processBlocked := handler.blockedProcessQueue.FindByPID(request.PID)
-	if processBlocked != nil {
-		processBlocked.PC = request.PC
-	}
-	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
+	// TODO: Eliminar
+	//processBlocked := handler.blockedProcessQueue.FindByPID(request.PID)
+	//if processBlocked != nil {
+	//	(*processBlocked).PC = request.PC
+	//}
+	go func() {
+		handler.shortTermSchedulerNews <- shortTermNew
+		handler.readyProcessQueue.ItemReleased()
+	}()
 
-	processInSuspendedReady := handler.susBlockedProcessQueue.FindByPID(request.PID)
-	if processInSuspendedReady != nil {
-		processInSuspendedReady.PC = request.PC
-	}
-	go func() { handler.middleTermSchedulerNews <- middleTermNew }()
+	// TODO: Eliminar
+	//processInSuspendedReady := handler.susBlockedProcessQueue.FindByPID(request.PID)
+	//if processInSuspendedReady != nil {
+	//	(*processInSuspendedReady).PC = request.PC
+	//}
+	go func() {
+		handler.middleTermSchedulerNews <- middleTermNew
+		handler.susReadyProcessQueue.ItemReleased()
+	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
