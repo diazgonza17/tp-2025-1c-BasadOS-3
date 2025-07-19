@@ -66,11 +66,11 @@ func (service *WriteMemoryUserService) Execute(ctx context.Context, pid int, fra
 
 	if pcb.Metrics != nil {
 		pcb.Metrics.IncrementMemoryWrites()
-		shared.Logger().ScreenLogger().Debug("PID %d - Incrementado MemoryWrites (total: %d)", pid, pcb.Metrics.MemoryWrites())
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID %d - Incrementado MemoryWrites (total: %d)", pid, pcb.Metrics.MemoryWrites()))
 	}
 
 	physicalAddress := frameNumber*shared.GetMemoryConfig().PageSize + offset
-	shared.Logger().Info("## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, physicalAddress, len(contentBytes))
+	shared.Logger().Info(fmt.Sprintf("## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, physicalAddress, len(contentBytes)))
 
 	pcb.UpdatedAt = time.Now()
 

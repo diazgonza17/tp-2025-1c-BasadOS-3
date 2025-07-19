@@ -40,6 +40,9 @@ type TranslationLookAsideBuffer struct {
 
 func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbData) (enum.TlbResult, int) {
 	if tlb.isDisabled() {
+		shared.Logger().Info(
+			fmt.Sprintf("## PID: %d - TLB Miss - Pagina: %d", reqData.Pid, reqData.PageNumber),
+		)
 		return enum.TlbMissResult, 0
 	}
 
@@ -57,8 +60,7 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 	shared.Logger().Info(
 		fmt.Sprintf("## PID: %d - TLB Miss - Pagina: %d", reqData.Pid, reqData.PageNumber),
 	)
-
-	return enum.TlbHitResult, 0
+	return enum.TlbMissResult, 0
 }
 
 func (tlb *TranslationLookAsideBuffer) ReceiveEntry(newEntry *TranslationLookAsideBufferEntry) {
