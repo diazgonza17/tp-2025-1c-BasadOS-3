@@ -53,6 +53,7 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 	nextProcess := sjf.readyProcessQueue.Peek()
 	if nextProcess == nil {
 		sjf.readyProcessQueue.Mu.Unlock()
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -67,6 +68,7 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 			Receiver:     enum.SubModuleShortTermScheduler,
 		}
 		sjf.readyProcessQueue.Mu.Unlock()
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -78,6 +80,7 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 	if err := cpuRepository.DispatchProcess(dispatchProcessRequest); err != nil {
 		shared.Logger().ScreenLogger().Error("Error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
 		sjf.readyProcessQueue.Mu.Unlock()
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
