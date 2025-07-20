@@ -64,9 +64,8 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
-	// 2. Tomar uno de los procesos en ejecucion
-	processInExecution := sjf.execProcessQueue.Peek()
-	if processInExecution == nil {
+	// 2. Si hay cpus disponibles ejecuto nuevos procesos
+	if servicelocator.GetServiceLocator().UnusedCpus() {
 		// 2.5 Lo despacho y muevo ese proceso a ejecucion
 		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
 		if cpuInstance == nil {
@@ -91,6 +90,16 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		sjf.execProcessQueue.Mu.Unlock()
 		sjf.execProcessQueue.ItemReleased()
 
+		return
+	}
+
+	processInExecution := sjf.execProcessQueue.Peek()
+	if processInExecution == nil {
+		shared.Logger().ScreenLogger().Debug("there is no process in execution queue")
+		sjf.newsChannel <- dto.SchedulerNew{
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+		}
 		return
 	}
 

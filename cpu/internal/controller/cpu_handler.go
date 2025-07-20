@@ -2,6 +2,7 @@ package controller
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/baserest"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
@@ -98,6 +99,8 @@ func (handler *cpuHandler) dispatchOperation(w http.ResponseWriter, r *http.Requ
 
 func (handler *cpuHandler) receiveInterruptOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+
+	shared.Logger().Info(fmt.Sprintf("## Interrupción Recibida - Llega interrupción al puerto Interrupt"))
 
 	var interruptRequest contracts.InterruptRequest
 	if err := json.NewDecoder(r.Body).Decode(&interruptRequest); err != nil {

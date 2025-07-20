@@ -102,6 +102,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	// Testing methods
 	router.Mux.Post(basePath+"/testing/inyect-new-process", handler.inyectNewProcess)
 	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
+	router.Mux.Get(basePath+"/testing/force-schedule", handler.forceSchedule)
 	router.Mux.Get(basePath+"/testing/queues", handler.getQueues)
 }
 
@@ -460,6 +461,22 @@ func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Re
 		ActualStatus: newPcb.Status,
 		NewStatus:    enum.ProcessStatusExec,
 	}
+}
+
+func (handler *KernelHandler) forceSchedule(w http.ResponseWriter, r *http.Request) {
+	go func() {
+		handler.shortTermSchedulerNews <- dto.SchedulerNew{
+			ActualStatus: enum.ProcessStatusReady,
+			NewStatus:    enum.ProcessStatusExec,
+		}
+	}()
+	go func() {
+		handler.longTermSchedulerNews <- dto.SchedulerNew{
+			ActualStatus: enum.ProcessStatusNew,
+			NewStatus:    enum.ProcessStatusReady,
+		}
+	}()
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
 func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) {

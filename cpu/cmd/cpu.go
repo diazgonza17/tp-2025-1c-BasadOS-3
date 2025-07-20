@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
@@ -50,7 +49,7 @@ func main() {
 
 	// Init web app
 	if appErr := runWebApp(cpuRouter); appErr != nil {
-		fmt.Print("Error running server")
+		slog.Info("Error running server", appErr)
 	}
 }
 
