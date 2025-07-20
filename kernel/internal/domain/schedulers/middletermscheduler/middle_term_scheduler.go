@@ -1,13 +1,15 @@
 package middletermscheduler
 
 import (
+	"context"
 	"fmt"
+	"time"
+
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/monitors"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
-	"time"
 )
 
 type SchedulerMiddleTermStrategy interface {
@@ -51,7 +53,14 @@ type MiddleTermScheduler struct {
 func (scheduler *MiddleTermScheduler) StartScheduler() {
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
 	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue, scheduler.longTermSchedulerNews)
-	go scheduler.blockedProcessMonitor.CheckQueue()
+
+	// Crear contexto para el monitor
+	ctx := context.Background()
+
+	// Iniciar el monitor sin espera activa
+	go scheduler.blockedProcessMonitor.Start(ctx)
+
+	shared.Logger().ScreenLogger().Debug("Middle Term Scheduler and Monitor started")
 
 	for schedulerNew := range scheduler.newsChannel {
 		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("MiddleTermScheduler - New message received: %v", schedulerNew.ToString()))
@@ -67,4 +76,9 @@ func (scheduler *MiddleTermScheduler) StartScheduler() {
 			}
 		}
 	}
+}
+
+// Método para detener el monitor de manera limpia
+func (scheduler *MiddleTermScheduler) Stop() {
+	scheduler.blockedProcessMonitor.StopMonitor()
 }
