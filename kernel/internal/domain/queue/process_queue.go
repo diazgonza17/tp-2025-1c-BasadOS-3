@@ -8,7 +8,7 @@ import (
 )
 
 type ProcessQueue struct {
-	availableItemsChannel chan struct{}
+	AvailableItemsChannel chan struct{}
 	queueName             string
 	items                 []*entity.PCB
 	Mu                    sync.Mutex
@@ -16,14 +16,14 @@ type ProcessQueue struct {
 
 func NewProcessQueue(queueName string) *ProcessQueue {
 	return &ProcessQueue{
-		availableItemsChannel: make(chan struct{}, 10),
+		AvailableItemsChannel: make(chan struct{}, defaultItemsMessageInChannel),
 		items:                 []*entity.PCB{},
 		queueName:             queueName,
 	}
 }
 
 func (pq *ProcessQueue) WaitForItems() {
-	for range pq.availableItemsChannel {
+	for range pq.AvailableItemsChannel {
 		pq.Mu.Lock()
 		return
 	}
@@ -31,12 +31,12 @@ func (pq *ProcessQueue) WaitForItems() {
 
 func (pq *ProcessQueue) ItemReleased() {
 	go func() {
-		pq.availableItemsChannel <- struct{}{}
+		pq.AvailableItemsChannel <- struct{}{}
 	}()
 }
 
 func (pq *ProcessQueue) CloseChannel() {
-	close(pq.availableItemsChannel)
+	close(pq.AvailableItemsChannel)
 }
 
 func (pq *ProcessQueue) FindByPID(pid int) *entity.PCB {

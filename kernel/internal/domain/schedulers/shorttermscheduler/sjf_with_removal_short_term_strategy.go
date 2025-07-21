@@ -65,7 +65,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	}
 
 	// 2. Si hay cpus disponibles ejecuto nuevos procesos
-	if servicelocator.GetServiceLocator().UnusedCpus() {
+	if servicelocator.GetServiceLocator().HasUnusedCpus() {
 		// 2.5 Lo despacho y muevo ese proceso a ejecucion
 		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
 		if cpuInstance == nil {

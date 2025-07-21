@@ -52,28 +52,33 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 		ExecProcessQueue:          scheduler.execProcessQueue,
 		BlockedProcessByIoQueue:   scheduler.blockedProcessByIoQueue,
 	}
-
 	shortTermStrategy.SetupStrategy(shortTermStrategyData)
 
-	// Comienza a escuchar el canal de novedades
-	for schedulerNew := range scheduler.newsChannel {
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("ShortTermScheduler - New message received: %v", schedulerNew.ToString()))
-
-		switch schedulerNew.ActualStatus {
-		case enum.ProcessStatusReady: // Ready --> Exec
-			if schedulerNew.NewStatus == enum.ProcessStatusExec {
+	for {
+		select {
+		case schedulerNew := <-scheduler.newsChannel:
+			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("ShortTermScheduler - New message received: %v", schedulerNew.ToString()))
+			//switch schedulerNew.ActualStatus {
+			//case enum.ProcessStatusReady: // Ready --> Exec
+			//	if schedulerNew.NewStatus == enum.ProcessStatusExec {
+			//		shortTermStrategy.PerformExecProcessOperation()
+			//	}
+			//case enum.ProcessStatusBlocked: // Blocked -->
+			//	if schedulerNew.NewStatus == enum.ProcessStatusReady { // --> Ready
+			//		scheduler.unblockProcess(schedulerNew.PID)
+			//	}
+			//case enum.ProcessStatusExec: // Exec --> Blocked
+			//	if schedulerNew.IoRequest != nil {
+			//		scheduler.performIoRequest(schedulerNew.IoRequest)
+			//	}
+			//	if schedulerNew.DumpMemoryRequested {
+			//		scheduler.performDumpMemory(schedulerNew.PID)
+			//	}
+			//}
+		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
+			shouldSchedule := scheduler.performExecuteProcesses()
+			if shouldSchedule {
 				shortTermStrategy.PerformExecProcessOperation()
-			}
-		case enum.ProcessStatusBlocked: // Blocked -->
-			if schedulerNew.NewStatus == enum.ProcessStatusReady { // --> Ready
-				scheduler.unblockProcess(schedulerNew.PID)
-			}
-		case enum.ProcessStatusExec: // Exec --> Blocked
-			if schedulerNew.IoRequest != nil {
-				scheduler.performIoRequest(schedulerNew.IoRequest)
-			}
-			if schedulerNew.DumpMemoryRequested {
-				scheduler.performDumpMemory(schedulerNew.PID)
 			}
 		}
 	}
@@ -209,4 +214,51 @@ func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
 		}
 		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("ForceExitProcess - PID: %d", PID))
 	}()
+}
+
+func (scheduler *ShortTermScheduler) performExecuteProcesses() bool {
+	scheduler.readyProcessQueue.Mu.Lock()
+	defer scheduler.readyProcessQueue.Mu.Unlock()
+
+	for {
+		serviceLocator := servicelocator.GetServiceLocator()
+		if !serviceLocator.HasUnusedCpus() {
+			return true
+		}
+
+		// Toma un proceso en ready
+		processToExecute := scheduler.readyProcessQueue.Peek()
+		if processToExecute == nil {
+			return false
+		}
+
+		// Obtengo una instancia de cpu para asignarle el proceso
+		cpuInstance := serviceLocator.RetrieveCpuInstance(processToExecute.PID)
+		if cpuInstance == nil {
+			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("there is no cpu instance available"))
+			return true
+		}
+
+		// Despacho el proceso, en caso de error libero la cpu y reintento
+		dispatchProcessRequest := &dto.DispatchProcessRequest{
+			PID:                  processToExecute.PID,
+			PC:                   processToExecute.PC,
+			InstructionsFileName: processToExecute.InstructionsFileName,
+		}
+		if err := cpuInstance.DispatchProcess(dispatchProcessRequest); err != nil {
+			shared.Logger().ScreenLogger().Debug(
+				fmt.Sprintf("error dispatching PID: %d to cpu: %s error: %s", processToExecute.PID, cpuInstance.GetID(), err.Error()),
+			)
+			serviceLocator.EnableCpuInstance(processToExecute.PID)
+			continue
+		}
+
+		// Ready --> Exec
+		scheduler.readyProcessQueue.Dequeue(processToExecute)
+		processToExecute.ChangeStatus(enum.ProcessStatusExec)
+
+		scheduler.execProcessQueue.Mu.Lock()
+		scheduler.execProcessQueue.Enqueue(processToExecute)
+		scheduler.execProcessQueue.Mu.Unlock()
+	}
 }

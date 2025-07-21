@@ -189,7 +189,7 @@ func (sl *ServiceLocator) EnableCpuInstance(releasingPID int) {
 	}
 }
 
-func (sl *ServiceLocator) UnusedCpus() bool {
+func (sl *ServiceLocator) HasUnusedCpus() bool {
 	defer func() {
 		sl.EnableCpuInstance(-1)
 	}()
