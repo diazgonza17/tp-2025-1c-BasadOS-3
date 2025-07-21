@@ -201,7 +201,7 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 
 	handler.logSyscallOperation(request.ParentPID, enum.InitProcSyscall)
 
-	newPID := helpers.GeneratePIDByTimeAndBasePID(request.ParentPC)
+	newPID := helpers.GenerateIncrementalPID()
 	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.NewProcessSize)
 	newProcess.InstructionsFileName = request.NewProcessFileName
 

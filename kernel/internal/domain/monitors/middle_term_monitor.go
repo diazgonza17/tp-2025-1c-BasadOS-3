@@ -18,6 +18,7 @@ func NewMiddleTermMonitor(
 	return &MiddleTermMonitor{
 		newsChannel:         newsChannel,
 		blockedProcessQueue: queueToWatch,
+		checkInterval:       monitorCheckInterval,
 		stopChan:            make(chan struct{}),
 	}
 }
