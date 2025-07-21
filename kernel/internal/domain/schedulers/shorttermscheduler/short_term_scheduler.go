@@ -260,5 +260,6 @@ func (scheduler *ShortTermScheduler) performExecuteProcesses() bool {
 		scheduler.execProcessQueue.Mu.Lock()
 		scheduler.execProcessQueue.Enqueue(processToExecute)
 		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.execProcessQueue.ItemReleased()
 	}
 }

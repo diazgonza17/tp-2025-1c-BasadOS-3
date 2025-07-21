@@ -74,5 +74,5 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 			return
 		}
 	}
-	shared.Logger().ScreenLogger().Debug("CPU waiting process")
+	shared.Logger().ScreenLogger().Debug("CPU available....")
 }
