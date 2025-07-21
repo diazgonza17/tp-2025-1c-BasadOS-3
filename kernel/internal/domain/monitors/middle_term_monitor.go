@@ -16,33 +16,28 @@ func NewMiddleTermMonitor(
 	queueToWatch *queue.ProcessQueue,
 ) *MiddleTermMonitor {
 	return &MiddleTermMonitor{
-		newsChannel: newsChannel,
-		queue:       queueToWatch,
-		stopChan:    make(chan struct{}),
+		newsChannel:         newsChannel,
+		blockedProcessQueue: queueToWatch,
+		stopChan:            make(chan struct{}),
 	}
 }
 
 type MiddleTermMonitor struct {
-	newsChannel chan dto.SchedulerNew
-	queue       *queue.ProcessQueue
-	stopChan    chan struct{}
+	newsChannel         chan dto.SchedulerNew
+	blockedProcessQueue *queue.ProcessQueue
+	checkInterval       time.Duration
+	stopChan            chan struct{}
 }
 
 func (monitor *MiddleTermMonitor) Start(ctx context.Context) {
-	// Configurar el intervalo de verificación (por ejemplo, cada 100ms)
-	checkInterval := time.Duration(100) * time.Millisecond
-	ticker := time.NewTicker(checkInterval)
+	ticker := time.NewTicker(monitor.checkInterval)
 	defer ticker.Stop()
-
-	shared.Logger().ScreenLogger().Debug("Middle Term Monitor started")
 
 	for {
 		select {
 		case <-ctx.Done():
-			shared.Logger().ScreenLogger().Debug("Middle Term Monitor stopped by context")
 			return
 		case <-monitor.stopChan:
-			shared.Logger().ScreenLogger().Debug("Middle Term Monitor stopped by signal")
 			return
 		case <-ticker.C:
 			monitor.checkQueueForSuspension()
@@ -53,9 +48,9 @@ func (monitor *MiddleTermMonitor) Start(ctx context.Context) {
 func (monitor *MiddleTermMonitor) checkQueueForSuspension() {
 	threshold := time.Duration(shared.GetKernelConfig().SuspensionTime) * time.Millisecond
 
-	monitor.queue.Mu.Lock()
-	queueLength := monitor.queue.Len()
-	monitor.queue.Mu.Unlock()
+	monitor.blockedProcessQueue.Mu.Lock()
+	queueLength := monitor.blockedProcessQueue.Len()
+	monitor.blockedProcessQueue.Mu.Unlock()
 
 	if queueLength == 0 {
 		return
@@ -63,9 +58,9 @@ func (monitor *MiddleTermMonitor) checkQueueForSuspension() {
 
 	// Verificar todos los procesos en la cola
 	for i := 0; i < queueLength; i++ {
-		monitor.queue.Mu.Lock()
-		pcb := monitor.queue.RetrieveByIndex(i)
-		monitor.queue.Mu.Unlock()
+		monitor.blockedProcessQueue.Mu.Lock()
+		pcb := monitor.blockedProcessQueue.RetrieveByIndex(i)
+		monitor.blockedProcessQueue.Mu.Unlock()
 
 		if pcb == nil {
 			continue
@@ -87,8 +82,6 @@ func (monitor *MiddleTermMonitor) checkQueueForSuspension() {
 				Producer:     enum.SubModuleMiddleTermMonitor,
 			}:
 				shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Suspension request sent for PID %d", pcb.PID))
-			default:
-				shared.Logger().ScreenLogger().Warn(fmt.Sprintf("Failed to send suspension request for PID %d - channel full", pcb.PID))
 			}
 		}
 	}
@@ -98,7 +91,7 @@ func (monitor *MiddleTermMonitor) StopMonitor() {
 	close(monitor.stopChan)
 }
 
-// Método adicional para forzar una verificación inmediata
+// TriggerCheck Adicional para forzar una verificación inmediata
 func (monitor *MiddleTermMonitor) TriggerCheck() {
 	go monitor.checkQueueForSuspension()
 }
