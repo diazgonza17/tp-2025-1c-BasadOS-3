@@ -42,6 +42,7 @@ func (fifo *FifoShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
 func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	serviceLocator := servicelocator.GetServiceLocator()
 	if !serviceLocator.HasAvailableCpus() {
+		fifo.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -49,6 +50,7 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	nextProcess := fifo.readyProcessQueue.Peek()
 	if nextProcess == nil {
 		fifo.readyProcessQueue.Mu.Unlock()
+		fifo.readyProcessQueue.ItemReleased()
 		return
 	}
 
