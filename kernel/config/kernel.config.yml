@@ -6,5 +6,5 @@ scheduler_algorithm: "FIFO" # Corto plazo
 ready_ingress_algorithm: "FIFO" # Largo plazo
 alpha: 1
 initial_estimate: 10000
-suspension_time: 1000
+suspension_time: 120000
 log_level: "DEBUG"

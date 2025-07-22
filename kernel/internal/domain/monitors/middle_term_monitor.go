@@ -67,23 +67,21 @@ func (monitor *MiddleTermMonitor) checkQueueForSuspension() {
 			continue
 		}
 
-		timeInBlocked := time.Since(*pcb.UpdatedAt)
-		if timeInBlocked > threshold {
+		if timeInBlocked := time.Since(*pcb.UpdatedAt); timeInBlocked > threshold {
 			shared.Logger().ScreenLogger().Debug(
 				fmt.Sprintf("Process over threshold --> index: %d, pid: %d, blocked_time: %v",
-					i, pcb.PID, timeInBlocked))
+					i, pcb.PID, timeInBlocked),
+			)
 
 			// Enviar notificación para suspensión
-			select {
-			case monitor.newsChannel <- dto.SchedulerNew{
+			monitor.newsChannel <- dto.SchedulerNew{
 				PID:          pcb.PID,
 				ActualStatus: enum.ProcessStatusBlocked,
 				NewStatus:    enum.ProcessStatusSuspendedBlocked,
 				Receiver:     enum.SubModuleMiddleTermScheduler,
 				Producer:     enum.SubModuleMiddleTermMonitor,
-			}:
-				shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Suspension request sent for PID %d", pcb.PID))
 			}
+			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Suspension request sent for PID %d", pcb.PID))
 		}
 	}
 }

@@ -48,7 +48,6 @@ func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialD
 	sjf.readyProcessQueue = data.ReadyProcessQueue
 	sjf.blockedProcessQueue = data.BlockedProcessQueue
 	sjf.execProcessQueue = data.ExecProcessQueue
-	sjf.blockedProcessByIoQueue = data.BlockedProcessByIoQueue
 	sjf.interruptConfirmationChannel = data.InterruptConfirmationChan
 }
 

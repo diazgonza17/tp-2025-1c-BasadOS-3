@@ -15,6 +15,8 @@ import (
 )
 
 func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
+	blockedProcessByIo := make(map[string]*queue.ProcessQueue)
+
 	return &ShortTermScheduler{
 		memoryRepository:             repo.MemoryRepositoryFactory(),
 		interruptConfirmationChannel: data.InterruptConfirmationChan,
@@ -24,19 +26,21 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 		blockedProcessQueue:          data.BlockedProcessQueue,
 		execProcessQueue:             data.ExecProcessQueue,
 		exitBlockedProcessQueue:      data.ExitBlockedProcessQueue,
+		schedulerTasks:               data.SchedulerTask,
+		blockedProcessByIoQueue:      blockedProcessByIo,
 	}
 }
 
 type ShortTermScheduler struct {
-	memoryRepository             repository.BaseMemoryRepository
 	interruptConfirmationChannel chan int
 	newsChannel                  chan dto.SchedulerNew
+	longTermSchedulerNewsChannel chan dto.SchedulerNew
 	readyProcessQueue            *queue.ProcessQueue
 	blockedProcessQueue          *queue.ProcessQueue
 	execProcessQueue             *queue.ProcessQueue
 	exitBlockedProcessQueue      *queue.ProcessQueue
-
-	longTermSchedulerNewsChannel chan dto.SchedulerNew
+	schedulerTasks               *queue.SchedulerTaskQueue
+	memoryRepository             repository.BaseMemoryRepository
 
 	// Procesos bloqueados por dispositivo io
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
@@ -50,31 +54,29 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 		ReadyProcessQueue:         scheduler.readyProcessQueue,
 		BlockedProcessQueue:       scheduler.blockedProcessQueue,
 		ExecProcessQueue:          scheduler.execProcessQueue,
-		BlockedProcessByIoQueue:   scheduler.blockedProcessByIoQueue,
 	}
 	shortTermStrategy.SetupStrategy(shortTermStrategyData)
 
 	for {
 		select {
-		case schedulerNew := <-scheduler.newsChannel:
-			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("ShortTermScheduler - New message received: %v", schedulerNew.ToString()))
-			//switch schedulerNew.ActualStatus {
-			//case enum.ProcessStatusReady: // Ready --> Exec
-			//	if schedulerNew.NewStatus == enum.ProcessStatusExec {
-			//		shortTermStrategy.PerformExecProcessOperation()
-			//	}
-			//case enum.ProcessStatusBlocked: // Blocked -->
-			//	if schedulerNew.NewStatus == enum.ProcessStatusReady { // --> Ready
-			//		scheduler.unblockProcess(schedulerNew.PID)
-			//	}
-			//case enum.ProcessStatusExec: // Exec --> Blocked
-			//	if schedulerNew.IoRequest != nil {
-			//		scheduler.performIoRequest(schedulerNew.IoRequest)
-			//	}
-			//	if schedulerNew.DumpMemoryRequested {
-			//		scheduler.performDumpMemory(schedulerNew.PID)
-			//	}
-			//}
+		case <-scheduler.schedulerTasks.AvailableItems:
+			nextTask := scheduler.schedulerTasks.Peek()
+			if nextTask == nil {
+				return
+			}
+			scheduler.schedulerTasks.Dequeue(nextTask)
+
+			switch nextTask.ActualStatus {
+			case enum.ProcessStatusExec: // Exec --> Blocked
+				if nextTask.IoRequest != nil {
+					scheduler.performIoRequest(nextTask.IoRequest)
+				}
+				if nextTask.DumpMemoryRequested {
+					scheduler.performDumpMemory(nextTask.PID)
+				}
+			case enum.ProcessStatusBlocked: // Blocked --> Ready
+				scheduler.unblockProcess(nextTask.PID)
+			}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
 			scheduler.scheduleAvailableCpus(shortTermStrategy)
 			shortTermStrategy.PerformExecProcessOperation()
@@ -112,7 +114,7 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	ctx := context.Background()
 	ioRepository := servicelocator.GetServiceLocator().ReturnIoInstance(ioRequest.DeviceName)
 	if ioRepository == nil {
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("error retrieving io instance: %s", ioRequest.DeviceName))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("error retrieving io instance: %s. It is in use or it doesnt exist", ioRequest.DeviceName))
 		scheduler.execProcessQueue.Mu.Unlock()
 		scheduler.execProcessQueue.ItemReleased()
 		scheduler.forceExitProcess(ioRequest.PID)
@@ -140,10 +142,7 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	scheduler.blockedProcessQueue.ItemReleased()
 
 	// Emite novedad para que siga con la ejecucion de otros procesos en ready
-	scheduler.newsChannel <- dto.SchedulerNew{
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-	}
+	scheduler.readyProcessQueue.ItemReleased()
 }
 
 func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
@@ -204,14 +203,13 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 }
 
 func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
-	go func() {
-		scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
-			PID:          PID,
-			ActualStatus: enum.ProcessStatusExec,
-			NewStatus:    enum.ProcessStatusExit,
-		}
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("ForceExitProcess - PID: %d", PID))
-	}()
+	scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
+		PID:          PID,
+		ActualStatus: enum.ProcessStatusExec,
+		NewStatus:    enum.ProcessStatusExit,
+	}
+
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID: %d was force to exit", PID))
 }
 
 func (scheduler *ShortTermScheduler) scheduleAvailableCpus(strategy SchedulerShortTermStrategy) {

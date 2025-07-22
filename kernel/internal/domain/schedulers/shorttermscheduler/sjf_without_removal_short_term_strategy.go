@@ -44,7 +44,6 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) SetupStrategy(data *StrategyIniti
 	sjf.readyProcessQueue = data.ReadyProcessQueue
 	sjf.blockedProcessQueue = data.BlockedProcessQueue
 	sjf.execProcessQueue = data.ExecProcessQueue
-	sjf.blockedProcessByIoQueue = data.BlockedProcessByIoQueue
 }
 
 func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {

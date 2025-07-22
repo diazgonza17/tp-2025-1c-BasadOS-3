@@ -34,7 +34,6 @@ func (fifo *FifoShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
 	fifo.readyProcessQueue = data.ReadyProcessQueue
 	fifo.blockedProcessQueue = data.BlockedProcessQueue
 	fifo.execProcessQueue = data.ExecProcessQueue
-	fifo.blockedProcessByIoQueue = data.BlockedProcessByIoQueue
 }
 
 // PerformExecProcessOperation It takes the next process in ready

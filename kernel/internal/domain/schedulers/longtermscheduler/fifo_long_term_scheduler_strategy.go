@@ -37,12 +37,12 @@ func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialDa
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
-	fifo.newProcessQueue.WaitForItems()
+	fifo.newProcessQueue.Mu.Lock()
+	defer fifo.newProcessQueue.Mu.Unlock()
 
 	nextProcess := fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
-		shared.Logger().ScreenLogger().Debug("No se encontraron procesos en la cola NEW")
-		fifo.newProcessQueue.Mu.Unlock()
+		shared.Logger().ScreenLogger().Debug("no process in NEW process queue")
 		return
 	}
 
@@ -53,26 +53,17 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
 
-	err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest)
-	if err != nil {
+	if err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil {
 		shared.Logger().ScreenLogger().Error("Error requesting new process availability with memory app", err)
-		fifo.newProcessQueue.Mu.Unlock()
 		return
 	}
 
 	fifo.newProcessQueue.Dequeue(nextProcess)
-	fifo.newProcessQueue.Mu.Unlock()
 
 	nextProcess.ChangeStatus(enum.ProcessStatusReady)
 	fifo.readyProcessQueue.Mu.Lock()
 	fifo.readyProcessQueue.Enqueue(nextProcess)
 	fifo.readyProcessQueue.Mu.Unlock()
 
-	fifo.shortTermSchedulerNews <- dto.SchedulerNew{
-		PID:          nextProcess.PID,
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-		Receiver:     enum.SubModuleShortTermScheduler,
-	}
 	fifo.readyProcessQueue.ItemReleased()
 }

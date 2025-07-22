@@ -51,7 +51,7 @@ func main() {
 	servicelocator.InitServiceLocator()
 
 	// Setup de los canales de comunicacion con un buffer de 10 mensajes
-	channelBufferSize := 10
+	channelBufferSize := 100
 	interruptConfirmationChannel := make(chan int, channelBufferSize)
 	shortTermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
 	longtermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
@@ -68,6 +68,7 @@ func main() {
 
 	// Setup de las colas de tareas
 	middleTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("MIDDLE_TERM_TASKS")
+	shortTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("SHORT_TERM_TASKS")
 
 	// Setup de los schedulers
 	longTermData := &longtermscheduler.InitialData{
@@ -91,6 +92,7 @@ func main() {
 	}
 	mdScheduler := middletermscheduler.NewMiddleTermScheduler(middleTermData)
 
+	blockedProcessByIoMap := make(map[string]queue.ProcessQueue)
 	shortTermData := &shorttermscheduler.InitialData{
 		NewsChannel:                  shortTermSchedulerNews,
 		LongTermSchedulerNewsChannel: longtermSchedulerNews,
@@ -99,6 +101,8 @@ func main() {
 		ExecProcessQueue:             execProcessQueue,
 		ExitBlockedProcessQueue:      exitProcessQueue,
 		InterruptConfirmationChan:    interruptConfirmationChannel,
+		SchedulerTask:                shortTermSchedulerTaskQueue,
+		BlockedProcessByIoQueue:      blockedProcessByIoMap,
 	}
 	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
 
@@ -130,6 +134,8 @@ func main() {
 		MiddleTermSchedulerNews:   middleTermsSchedulerNews,
 		LongTermSchedulerNews:     longtermSchedulerNews,
 		InterruptConfirmationChan: interruptConfirmationChannel,
+		MiddleTermTasksQueue:      middleTermSchedulerTaskQueue,
+		ShortTermTasksQueue:       shortTermSchedulerTaskQueue,
 	}
 	kernelIp := shared.GetKernelConfig().IpKernel
 	kernelPort := shared.GetKernelConfig().PortKernel
