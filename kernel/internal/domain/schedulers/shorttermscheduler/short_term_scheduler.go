@@ -76,10 +76,8 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			//	}
 			//}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
-			shouldSchedule := scheduler.performExecuteProcesses()
-			if shouldSchedule {
-				shortTermStrategy.PerformExecProcessOperation()
-			}
+			scheduler.scheduleAvailableCpus(shortTermStrategy)
+			shortTermStrategy.PerformExecProcessOperation()
 		}
 	}
 
@@ -216,27 +214,27 @@ func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
 	}()
 }
 
-func (scheduler *ShortTermScheduler) performExecuteProcesses() bool {
+func (scheduler *ShortTermScheduler) scheduleAvailableCpus(strategy SchedulerShortTermStrategy) {
 	scheduler.readyProcessQueue.Mu.Lock()
 	defer scheduler.readyProcessQueue.Mu.Unlock()
 
 	for {
 		serviceLocator := servicelocator.GetServiceLocator()
-		if !serviceLocator.HasUnusedCpus() {
-			return true
+		if !serviceLocator.HasAvailableCpus() {
+			return
 		}
 
 		// Toma un proceso en ready
-		processToExecute := scheduler.readyProcessQueue.Peek()
+		processToExecute := strategy.RetrieveNextProcessToExecute()
 		if processToExecute == nil {
-			return false
+			return
 		}
 
 		// Obtengo una instancia de cpu para asignarle el proceso
 		cpuInstance := serviceLocator.RetrieveCpuInstance(processToExecute.PID)
 		if cpuInstance == nil {
 			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("there is no cpu instance available"))
-			return true
+			return
 		}
 
 		// Despacho el proceso, en caso de error libero la cpu y reintento

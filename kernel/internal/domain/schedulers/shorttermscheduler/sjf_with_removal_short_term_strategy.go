@@ -65,7 +65,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	}
 
 	// 2. Si hay cpus disponibles ejecuto nuevos procesos
-	if servicelocator.GetServiceLocator().HasUnusedCpus() {
+	if servicelocator.GetServiceLocator().HasAvailableCpus() {
 		// 2.5 Lo despacho y muevo ese proceso a ejecucion
 		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
 		if cpuInstance == nil {
@@ -197,4 +197,14 @@ func (sjf *SjfWithRemovalShortTermStrategy) dispatchProcessToCpu(cpuInstance rep
 		return err
 	}
 	return nil
+}
+
+// RetrieveNextProcessToExecute It retrieves the best estimated process in ready process queue.
+func (sjf *SjfWithRemovalShortTermStrategy) RetrieveNextProcessToExecute() *entity.PCB {
+	sjf.readyProcessQueue.Mu.Lock()
+	defer sjf.readyProcessQueue.Mu.Unlock()
+
+	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+
+	return sjf.readyProcessQueue.Peek()
 }

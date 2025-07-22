@@ -1,8 +1,10 @@
 package shorttermscheduler
 
 import (
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
@@ -35,29 +37,26 @@ func (fifo *FifoShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
 	fifo.blockedProcessByIoQueue = data.BlockedProcessByIoQueue
 }
 
-// PerformExecProcessOperation It retrieve the next process in ready
-// process queue and change its status to "Exec". Then it dispatch
-// the PID and the PC to CPU module.
+// PerformExecProcessOperation It takes the next process in ready
+// process queue and change its status to "Exec". Then it dispatches the pcb to cpu
 func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
-	fifo.readyProcessQueue.WaitForItems()
+	serviceLocator := servicelocator.GetServiceLocator()
+	if !serviceLocator.HasAvailableCpus() {
+		return
+	}
 
+	fifo.readyProcessQueue.Mu.Lock()
 	nextProcess := fifo.readyProcessQueue.Peek()
 	if nextProcess == nil {
 		fifo.readyProcessQueue.Mu.Unlock()
 		return
 	}
 
-	serviceLocator := servicelocator.GetServiceLocator()
 	cpuRepository := serviceLocator.RetrieveCpuInstance(nextProcess.PID)
 	if cpuRepository == nil {
-		shared.Logger().ScreenLogger().Debug("There are not cpus available to execute PID: " + strconv.Itoa(nextProcess.PID))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("no cpus available to execute PID: %d", nextProcess.PID))
 		fifo.readyProcessQueue.Mu.Unlock()
 		fifo.readyProcessQueue.ItemReleased()
-		fifo.newsChannel <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-		}
 		return
 	}
 
@@ -70,11 +69,6 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 		shared.Logger().ScreenLogger().Debug("error dispatching PID: "+strconv.Itoa(nextProcess.PID)+" to cpu: "+cpuRepository.GetID(), "error: "+err.Error())
 		fifo.readyProcessQueue.Mu.Unlock()
 		fifo.readyProcessQueue.ItemReleased()
-		fifo.newsChannel <- dto.SchedulerNew{
-			PID:          nextProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-		}
 		return
 	}
 
@@ -86,4 +80,9 @@ func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	fifo.execProcessQueue.Enqueue(nextProcess)
 	fifo.execProcessQueue.Mu.Unlock()
 	fifo.execProcessQueue.ItemReleased()
+}
+
+// RetrieveNextProcessToExecute It retrieve the next process in ready process queue
+func (fifo *FifoShortTermStrategy) RetrieveNextProcessToExecute() *entity.PCB {
+	return fifo.readyProcessQueue.Peek()
 }

@@ -2,12 +2,14 @@ package shorttermscheduler
 
 import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 )
 
 type SchedulerShortTermStrategy interface {
 	PerformExecProcessOperation()
 	SetupStrategy(data *StrategyInitialData)
+	RetrieveNextProcessToExecute() *entity.PCB
 }
 
 type InitialData struct {
