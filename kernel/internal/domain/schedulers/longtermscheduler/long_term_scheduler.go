@@ -86,20 +86,19 @@ func (scheduler *LongTermScheduler) retrieveSchedulerStrategy(strategyType enum.
 
 func (scheduler *LongTermScheduler) checkSuspendedProcess() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
 
 	resultChannel := make(chan bool, 1)
 	go func() {
-		defer scheduler.susReadyProcessQueue.Mu.Unlock()
 		scheduler.susReadyProcessQueue.WaitForItems()
+		defer scheduler.susReadyProcessQueue.Mu.Unlock()
 		resultChannel <- true
 	}()
 
 	select {
 	case <-ctx.Done():
-		cancel()
 		return false
 	case <-resultChannel:
-		cancel()
 		return true
 	}
 }
@@ -151,8 +150,8 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 
 func (scheduler *LongTermScheduler) StartSuspendedReadyProcess() {
 	ctx := context.Background()
-	defer scheduler.susReadyProcessQueue.Mu.Unlock()
 	scheduler.susReadyProcessQueue.Mu.Lock()
+	defer scheduler.susReadyProcessQueue.Mu.Unlock()
 
 	nextProcess := scheduler.susReadyProcessQueue.Peek()
 	if nextProcess != nil {

@@ -23,7 +23,8 @@ func NewProcessQueue(queueName string) *ProcessQueue {
 }
 
 func (pq *ProcessQueue) WaitForItems() {
-	for range pq.AvailableItemsChannel {
+	select {
+	case <-pq.AvailableItemsChannel:
 		pq.Mu.Lock()
 		return
 	}
