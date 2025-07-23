@@ -75,6 +75,7 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 					scheduler.performDumpMemory(nextTask.PID)
 				}
 			case enum.ProcessStatusBlocked: // Blocked --> Ready
+				shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Desbloqueando proceso pid: %d", nextTask.PID))
 				scheduler.unblockProcess(nextTask.PID)
 			}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
@@ -146,7 +147,9 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 }
 
 func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
+	//shared.Logger().ScreenLogger().Debug(fmt.Sprintf("esperando semaforo bloqueados PID: %d", PID))
 	scheduler.blockedProcessQueue.WaitForItems()
+	//shared.Logger().ScreenLogger().Debug(fmt.Sprintf("pase el semaforo de bloqueados PID: %d", PID))
 
 	processToReady := scheduler.blockedProcessQueue.FindByPID(PID)
 	if processToReady == nil {
@@ -161,15 +164,6 @@ func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
 	scheduler.readyProcessQueue.Enqueue(processToReady)
 	scheduler.readyProcessQueue.Mu.Unlock()
 
-	shortTermNew := dto.SchedulerNew{
-		PID:          processToReady.PID,
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-		Receiver:     enum.SubModuleShortTermScheduler,
-	}
-	go func() {
-		scheduler.newsChannel <- shortTermNew
-	}()
 	scheduler.readyProcessQueue.ItemReleased()
 }
 
