@@ -75,7 +75,7 @@ func (service *GetInstructionsService) GetInstructionByLine(ctx context.Context,
 func (service *GetInstructionsService) applyMemoryDelay() {
 	delayMs := shared.GetMemoryConfig().MemoryDelay
 	if delayMs > 0 {
-		shared.Logger().Debug("Applying memory delay for instruction fetch: %d ms", delayMs)
+		shared.Logger().Debug(fmt.Sprintf("Applying memory delay for instruction fetch: %d ms", delayMs))
 		time.Sleep(time.Duration(delayMs) * time.Millisecond)
 	}
 }

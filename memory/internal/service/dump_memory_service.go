@@ -69,7 +69,7 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 	presentPages := service.findPresentPages(pid, pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
 
 	if len(presentPages) == 0 {
-		shared.Logger().ScreenLogger().Debug("Process PID %d has no pages present in memory", pid)
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Process PID %d has no pages present in memory", pid))
 		err := fmt.Errorf("no pages present in memory for PID %d", pid)
 		return errorhandler.NewBadRequestApiError(ctx, "dump memory", dumpMemoryClassName, err)
 	}
@@ -80,13 +80,13 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 
 	// Crear directorio si no existe
 	if err := os.MkdirAll(shared.GetMemoryConfig().DumpPath, 0755); err != nil {
-		shared.Logger().ScreenLogger().Error("Error creating dump directory: %v", err)
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error creating dump directory: %v", err))
 		return errorhandler.NewInternalServerApiError(ctx, "dump memory", "failed to create dump directory", dumpMemoryClassName, err)
 	}
 
 	// 4. Escribir el contenido de la memoria al archivo
 	if err := service.writeMemoryToFile(dumpFilePath, presentPages, pcb.Size); err != nil {
-		shared.Logger().ScreenLogger().Error("Error writing memory dump for PID %d: %v", pid, err)
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error writing memory dump for PID %d: %v", pid, err))
 		return errorhandler.NewInternalServerApiError(ctx, "dump memory", "failed to write memory dump", dumpMemoryClassName, err)
 	}
 
@@ -161,7 +161,7 @@ func (service *DumpMemoryService) writeMemoryToFile(filePath string, presentPage
 	shared.Logger().ScreenLogger().Debug("Pages found before sorting:")
 	for i, pageInfo := range presentPages {
 		pageNumber := service.calculatePageNumber(pageInfo.Path, shared.GetMemoryConfig().EntriesPerPage)
-		shared.Logger().ScreenLogger().Debug("  [%d] Path: %v, PageNumber: %d, Frame: %d", i, pageInfo.Path, pageNumber, pageInfo.Frame)
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("  [%d] Path: %v, PageNumber: %d, Frame: %d", i, pageInfo.Path, pageNumber, pageInfo.Frame))
 	}
 
 	// Crear el archivo
@@ -178,7 +178,7 @@ func (service *DumpMemoryService) writeMemoryToFile(filePath string, presentPage
 	shared.Logger().ScreenLogger().Debug("Pages after sorting:")
 	for i, pageInfo := range sortedPages {
 		pageNumber := service.calculatePageNumber(pageInfo.Path, shared.GetMemoryConfig().EntriesPerPage)
-		shared.Logger().ScreenLogger().Debug("  [%d] Path: %v, PageNumber: %d, Frame: %d", i, pageInfo.Path, pageNumber, pageInfo.Frame)
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("  [%d] Path: %v, PageNumber: %d, Frame: %d", i, pageInfo.Path, pageNumber, pageInfo.Frame))
 	}
 
 	// Escribir cada página al archivo de manera consecutiva (sin huecos)
@@ -196,7 +196,7 @@ func (service *DumpMemoryService) writeMemoryToFile(filePath string, presentPage
 		}
 
 		// Debug: mostrar contenido de la página
-		shared.Logger().ScreenLogger().Debug("Frame %d content (first 20 bytes): %q", pageInfo.Frame, string(frameData[:min(20, len(frameData))]))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Frame %d content (first 20 bytes): %q", pageInfo.Frame, string(frameData[:min(20, len(frameData))])))
 
 		// Escribir al archivo en la posición correspondiente
 		if _, writeErr := file.WriteAt(frameData, fileOffset); writeErr != nil {

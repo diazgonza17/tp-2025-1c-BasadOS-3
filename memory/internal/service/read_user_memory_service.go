@@ -58,7 +58,7 @@ func (service *ReadMemoryUserService) Execute(ctx context.Context, pid int, fram
 	// 4. Leer los datos del frame
 	frameData, err := realMemory.GetFrameData(frameNumber)
 	if err != nil {
-		shared.Logger().Error("Error reading frame %d: %v", frameNumber, err)
+		shared.Logger().Error(fmt.Sprintf("Error reading frame %d: %v", frameNumber, err))
 		return "", errorhandler.NewInternalServerApiError(ctx, "read user memory", "frame read failed", readUserMemoryClassName, err)
 	}
 
@@ -69,7 +69,7 @@ func (service *ReadMemoryUserService) Execute(ctx context.Context, pid int, fram
 	content := string(frameData[offset : offset+size])
 
 	physicalAddress := frameNumber*shared.GetMemoryConfig().PageSize + offset
-	shared.Logger().ScreenLogger().Info("## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, physicalAddress, size)
+	shared.Logger().ScreenLogger().Info(fmt.Sprintf("## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, physicalAddress, size))
 
 	shared.Logger().Info(fmt.Sprintf("Successfully read %d bytes from frame %d (offset %d) for PID %d: %s", size, frameNumber, offset, pid, content))
 

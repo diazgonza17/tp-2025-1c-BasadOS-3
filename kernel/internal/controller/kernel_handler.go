@@ -279,12 +279,14 @@ func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, 
 	}
 
 	go func() {
-		handler.shortTermSchedulerNews <- dto.SchedulerNew{
+		dumpTask := &dto.SchedulerTask{
 			PID:                 request.PID,
 			ActualStatus:        enum.ProcessStatusExec,
 			NewStatus:           enum.ProcessStatusBlocked,
 			DumpMemoryRequested: true,
 		}
+
+		handler.shortTermTasksQueue.Enqueue(dumpTask)
 	}()
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -306,11 +308,12 @@ func (handler *KernelHandler) informDumpMemoryFinishedOperation(w http.ResponseW
 			finalStatus = enum.ProcessStatusExit
 		}
 
-		handler.shortTermSchedulerNews <- dto.SchedulerNew{
+		dumpFinishTask := dto.SchedulerTask{
 			PID:          request.PID,
 			ActualStatus: enum.ProcessStatusBlocked,
 			NewStatus:    finalStatus,
 		}
+		handler.shortTermTasksQueue.Enqueue(&dumpFinishTask)
 	}()
 	go func() {
 		finalStatus := enum.ProcessStatusSuspendedReady
@@ -346,12 +349,7 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		DeviceName:         request.DeviceName,
 		TimeInMilliseconds: request.TimeInMilliseconds,
 	}
-	shortTermNew := dto.SchedulerNew{
-		PID:          request.PID,
-		ActualStatus: enum.ProcessStatusExec,
-		Receiver:     enum.SubModuleShortTermScheduler,
-		IoRequest:    ioRequest,
-	}
+
 	shortTermTask := &dto.SchedulerTask{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
@@ -364,8 +362,6 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 	if processInExec != nil {
 		(*processInExec).PC = request.PC
 	}
-
-	go func() { handler.shortTermSchedulerNews <- shortTermNew }()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -383,48 +379,31 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 
 	shared.Logger().Info("## PID: " + strconv.Itoa(request.PID) + " finalizo IO y pasa a READY o SUSPENDED_READY")
 
-	shortTermNew := dto.SchedulerNew{
-		PID:          request.PID,
-		ActualStatus: enum.ProcessStatusBlocked,
-		NewStatus:    enum.ProcessStatusReady,
-	}
-	shortTermTask := &dto.SchedulerTask{
-		PID:          request.PID,
-		ActualStatus: enum.ProcessStatusBlocked,
-		NewStatus:    enum.ProcessStatusReady,
-	}
-	handler.shortTermTasksQueue.Enqueue(shortTermTask)
-
-	middleTermNew := dto.SchedulerNew{
-		PID:          request.PID,
-		ActualStatus: enum.ProcessStatusSuspendedBlocked,
-		NewStatus:    enum.ProcessStatusSuspendedReady,
-	}
-	middleTermTask := &dto.SchedulerTask{
-		PID:          request.PID,
-		ActualStatus: enum.ProcessStatusSuspendedBlocked,
-		NewStatus:    enum.ProcessStatusSuspendedReady,
-	}
-	handler.middleTermTasksQueue.Enqueue(middleTermTask)
-
-	servicelocator.GetServiceLocator().EnableIoInstance(request.DeviceName)
-
-	// TODO: Eliminar
-	//processBlocked := handler.blockedProcessQueue.FindByPID(request.PID)
-	//if processBlocked != nil {
-	//	(*processBlocked).PC = request.PC
-	//}
 	go func() {
-		handler.shortTermSchedulerNews <- shortTermNew
-		handler.readyProcessQueue.ItemReleased()
+		servicelocator.GetServiceLocator().EnableIoInstance(request.DeviceName)
+
+		shortTermTask := &dto.SchedulerTask{
+			PID:          request.PID,
+			ActualStatus: enum.ProcessStatusBlocked,
+			NewStatus:    enum.ProcessStatusReady,
+		}
+		handler.shortTermTasksQueue.Enqueue(shortTermTask)
 	}()
 
-	// TODO: Eliminar
-	//processInSuspendedReady := handler.susBlockedProcessQueue.FindByPID(request.PID)
-	//if processInSuspendedReady != nil {
-	//	(*processInSuspendedReady).PC = request.PC
+	//middleTermTask := &dto.SchedulerTask{
+	//	PID:          request.PID,
+	//	ActualStatus: enum.ProcessStatusSuspendedBlocked,
+	//	NewStatus:    enum.ProcessStatusSuspendedReady,
 	//}
+	//handler.middleTermTasksQueue.Enqueue(middleTermTask)
+	//handler.middleTermTasksQueue.ItemReleased()
+
 	go func() {
+		middleTermNew := dto.SchedulerNew{
+			PID:          request.PID,
+			ActualStatus: enum.ProcessStatusSuspendedBlocked,
+			NewStatus:    enum.ProcessStatusSuspendedReady,
+		}
 		handler.middleTermSchedulerNews <- middleTermNew
 		handler.susReadyProcessQueue.ItemReleased()
 	}()

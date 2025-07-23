@@ -37,7 +37,7 @@ func (service *GetPageTableService) Execute(ctx context.Context, pid int) (*dto.
 
 	if pcb.Metrics != nil {
 		pcb.Metrics.IncrementPageTableAccesses()
-		shared.Logger().ScreenLogger().Debug("PID %d - Incrementado PageTableAccesses (total: %d)", pid, pcb.Metrics.PageTableAccesses())
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID %d - Incrementado PageTableAccesses (total: %d)", pid, pcb.Metrics.PageTableAccesses()))
 	}
 
 	memoryConfig := shared.GetMemoryConfig()

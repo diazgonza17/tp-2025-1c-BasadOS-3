@@ -43,7 +43,7 @@ func main() {
 	processInstructionsFile := os.Args[1]
 	processSize, argsErr := strconv.Atoi(os.Args[2])
 	if argsErr != nil {
-		shared.Logger().ScreenLogger().Error("Error parsing process size: %s\n", argsErr.Error())
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error parsing process size: %s\n", argsErr.Error()))
 		return
 	}
 
