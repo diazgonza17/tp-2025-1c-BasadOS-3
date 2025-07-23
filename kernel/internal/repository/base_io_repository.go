@@ -9,5 +9,6 @@ type BaseIoRepository interface {
 	IsAvailable() bool
 	Use()
 	Release()
+	GetIp() string
 	RequestIoOperation(ctx context.Context, PID, time int) errorhandler.ApiError
 }

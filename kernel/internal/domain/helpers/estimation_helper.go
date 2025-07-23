@@ -16,7 +16,6 @@ type EstimationHelper struct {
 }
 
 func (estHelper *EstimationHelper) BuildPcbEstimation(pcb *entity.PCB) float64 {
-
 	lastEstimation := pcb.LastExecutionDetails.LastEstDuration
 	lastExecution := pcb.LastExecutionDetails.LastExecDuration
 

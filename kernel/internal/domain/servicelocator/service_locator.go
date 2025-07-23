@@ -1,6 +1,7 @@
 package servicelocator
 
 import (
+	"fmt"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -126,14 +127,14 @@ func (sl *ServiceLocator) ReturnIoInstance(ioName string) repository.BaseIoRepos
 		return nil
 	}
 
-	if repositories, ok := sl.ioRepositoriesByName[ioName]; ok {
+	if repositories, exists := sl.ioRepositoriesByName[ioName]; exists {
 		for i := range repositories {
 			if repositories[i].IsAvailable() {
 				repositories[i].Use()
 				return repositories[i]
 			}
 		}
-		shared.Logger().ScreenLogger().Error("service locator: there is no device available with name: " + ioName)
+		return repositories[0]
 	} else {
 		shared.Logger().ScreenLogger().Error("service locator: There is no io device registered with name: " + ioName)
 	}
@@ -189,11 +190,24 @@ func (sl *ServiceLocator) EnableCpuInstance(releasingPID int) {
 	}
 }
 
-func (sl *ServiceLocator) UnusedCpus() bool {
+func (sl *ServiceLocator) HasAvailableCpus() bool {
 	defer func() {
 		sl.EnableCpuInstance(-1)
 	}()
 
 	cpu := sl.RetrieveCpuInstance(-1)
 	return cpu != nil
+}
+
+func (sl *ServiceLocator) RetrieveAllServices() []string {
+	result := make([]string, len(sl.cpuRepositories))
+
+	for i := range sl.cpuRepositories {
+		result[i] = fmt.Sprintf("CPU: %s", sl.cpuRepositories[i].GetID())
+	}
+
+	for name, list := range sl.ioRepositoriesByName {
+		result = append(result, fmt.Sprintf("IO: %s - Quantity: %d", name, len(list)))
+	}
+	return result
 }

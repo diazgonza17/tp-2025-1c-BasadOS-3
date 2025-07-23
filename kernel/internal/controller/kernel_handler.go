@@ -36,6 +36,8 @@ type HandlerInitialData struct {
 	ReadyProcessQueue         *queue.ProcessQueue
 	SusReadyProcessQueue      *queue.ProcessQueue
 	SusBlockedProcessQueue    *queue.ProcessQueue
+	ShortTermTasksQueue       *queue.SchedulerTaskQueue
+	MiddleTermTasksQueue      *queue.SchedulerTaskQueue
 	ShortTermSchedulerNews    chan dto.SchedulerNew
 	MiddleTermSchedulerNews   chan dto.SchedulerNew
 	LongTermSchedulerNews     chan dto.SchedulerNew
@@ -66,6 +68,8 @@ type KernelHandler struct {
 	readyProcessQueue         *queue.ProcessQueue
 	susReadyProcessQueue      *queue.ProcessQueue
 	susBlockedProcessQueue    *queue.ProcessQueue
+	shortTermTasksQueue       *queue.SchedulerTaskQueue
+	middleTermTasksQueue      *queue.SchedulerTaskQueue
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
@@ -84,6 +88,8 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
 	handler.longTermSchedulerNews = data.LongTermSchedulerNews
 	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
+	handler.shortTermTasksQueue = data.ShortTermTasksQueue
+	handler.middleTermTasksQueue = data.MiddleTermTasksQueue
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -91,7 +97,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Get(basePath+"/ping-memory", handler.pingMemoryOperation)
 	router.Mux.Post(basePath+"/register/io", handler.registerIoOperation)
 	router.Mux.Post(basePath+"/register/cpu", handler.registerCpuOperation)
-	router.Mux.Post(basePath+"/receive-execution-new", handler.receiveInterruptionConfirmation)
+	router.Mux.Post(basePath+"/interrupt-confirmation", handler.receiveInterruptionConfirmation)
 	router.Mux.Post(basePath+"/io/finish", handler.receiveIoFinalizationOperation)
 	router.Mux.Post(basePath+"/syscall/init-proc", handler.initProcSyscallOperation)
 	router.Mux.Post(basePath+"/syscall/io", handler.ioSyscallOperation)
@@ -104,6 +110,7 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
 	router.Mux.Get(basePath+"/testing/force-schedule", handler.forceSchedule)
 	router.Mux.Get(basePath+"/testing/queues", handler.getQueues)
+	router.Mux.Get(basePath+"/testing/services", handler.getServices)
 }
 
 // pingOperation godoc
@@ -201,7 +208,7 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 
 	handler.logSyscallOperation(request.ParentPID, enum.InitProcSyscall)
 
-	newPID := helpers.GeneratePIDByTimeAndBasePID(request.ParentPC)
+	newPID := helpers.GenerateIncrementalPID()
 	newProcess := entity.NewPCB(newPID, 0, enum.ProcessStatusNew, request.NewProcessSize)
 	newProcess.InstructionsFileName = request.NewProcessFileName
 
@@ -334,16 +341,24 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 
 	handler.logSyscallOperation(request.PID, enum.IOSyscall)
 
+	ioRequest := &dto.IoRequest{
+		PID:                request.PID,
+		DeviceName:         request.DeviceName,
+		TimeInMilliseconds: request.TimeInMilliseconds,
+	}
 	shortTermNew := dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
 		Receiver:     enum.SubModuleShortTermScheduler,
-		IoRequest: &dto.IoRequest{
-			PID:                request.PID,
-			DeviceName:         request.DeviceName,
-			TimeInMilliseconds: request.TimeInMilliseconds,
-		},
+		IoRequest:    ioRequest,
 	}
+	shortTermTask := &dto.SchedulerTask{
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusExec,
+		NewStatus:    enum.ProcessStatusBlocked,
+		IoRequest:    ioRequest,
+	}
+	handler.shortTermTasksQueue.Enqueue(shortTermTask)
 
 	processInExec := handler.execProcessQueue.FindByPID(request.PID)
 	if processInExec != nil {
@@ -373,11 +388,24 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 		ActualStatus: enum.ProcessStatusBlocked,
 		NewStatus:    enum.ProcessStatusReady,
 	}
+	shortTermTask := &dto.SchedulerTask{
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusBlocked,
+		NewStatus:    enum.ProcessStatusReady,
+	}
+	handler.shortTermTasksQueue.Enqueue(shortTermTask)
+
 	middleTermNew := dto.SchedulerNew{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusSuspendedBlocked,
 		NewStatus:    enum.ProcessStatusSuspendedReady,
 	}
+	middleTermTask := &dto.SchedulerTask{
+		PID:          request.PID,
+		ActualStatus: enum.ProcessStatusSuspendedBlocked,
+		NewStatus:    enum.ProcessStatusSuspendedReady,
+	}
+	handler.middleTermTasksQueue.Enqueue(middleTermTask)
 
 	servicelocator.GetServiceLocator().EnableIoInstance(request.DeviceName)
 
@@ -491,4 +519,9 @@ func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) 
 	}
 
 	_ = encoder.EncodeJSON(w, queues, http.StatusOK)
+}
+
+func (handler *KernelHandler) getServices(w http.ResponseWriter, r *http.Request) {
+	sl := servicelocator.GetServiceLocator()
+	_ = encoder.EncodeJSON(w, sl.RetrieveAllServices(), http.StatusOK)
 }

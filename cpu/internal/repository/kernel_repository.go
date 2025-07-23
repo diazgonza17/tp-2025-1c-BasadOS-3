@@ -9,6 +9,7 @@ import (
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"strconv"
+	"time"
 )
 
 func KernelRepositoryFactory() *KernelRepository {
@@ -71,12 +72,15 @@ func (repository *KernelRepository) SendDumpMemorySyscall(ctx context.Context, r
 }
 
 func (repository *KernelRepository) sendSyscall(ctx context.Context, request *dto.SyscallRequest, endpoint string) error {
+	newCtx, cancel := context.WithTimeout(ctx, time.Second*120)
+	defer cancel()
+
 	body, err := json.Marshal(request)
 	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize syscall request", kernelRepositoryClass, err)
+		return errorhandler.NewInternalServerApiError(newCtx, "Kernel repository error", "failed to serialize syscall request", kernelRepositoryClass, err)
 	}
 
-	if _, err = repository.httpClient.Post(ctx, "/syscall"+endpoint, gohttpclient.WithBody(body)); err != nil {
+	if _, err = repository.httpClient.Post(newCtx, "/syscall"+endpoint, gohttpclient.WithBody(body)); err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send syscall to kernel", kernelRepositoryClass, err)
 	}
 
@@ -89,7 +93,7 @@ func (repository *KernelRepository) SendInterruptConfirmation(ctx context.Contex
 		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize interrupt request", kernelRepositoryClass, err)
 	}
 
-	if _, err = repository.httpClient.Post(ctx, "/receive-execution-new", gohttpclient.WithBody(body)); err != nil {
+	if _, err = repository.httpClient.Post(ctx, interruptConfirmationUrl, gohttpclient.WithBody(body)); err != nil {
 		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send interrupt to kernel", kernelRepositoryClass, err)
 	}
 

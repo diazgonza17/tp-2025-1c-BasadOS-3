@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/io/cmd/shared"
@@ -40,12 +41,13 @@ func main() {
 	defer ioHandler.CloseSemChannel()
 
 	if err := registerIoWithKernel(); err != nil {
-		shared.Logger().Error("Error registering io device with kernel", err)
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error unregistering io device with kernel, error: %s", err))
 		return
 	}
 
 	if appErr := runWebApp(r); appErr != nil {
-		slog.Error("Error running server", appErr)
+		slog.Error("Error running io server", appErr)
+		return
 	}
 }
 
