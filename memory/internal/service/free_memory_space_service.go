@@ -34,7 +34,7 @@ func (service *FreeMemorySpaceService) Execute(ctx context.Context, request *con
 	// 1. Verificar que el proceso existe en memoria
 	pcb, exists := realMemory.GetPCB(pid)
 	if !exists {
-		shared.Logger().Warn("Process with PID %d not found in memory during free operation", pid)
+		shared.Logger().Warn(fmt.Sprintf("Process with PID %d not found in memory during free operation", pid))
 		return &dto.BooleanResultDto{Success: false}, nil
 	}
 
@@ -53,27 +53,27 @@ func (service *FreeMemorySpaceService) Execute(ctx context.Context, request *con
 		)
 	}
 
-	shared.Logger().Info("Starting memory deallocation for process PID %d", pid)
+	shared.Logger().Info(fmt.Sprintf("Starting memory deallocation for process PID %d", pid))
 
 	// 2. Liberar el espacio en swap (si existe)
 	service.swapManager.FreeSwapSpace(pid)
-	shared.Logger().Debug("Freed swap space for PID %d", pid)
+	shared.Logger().Debug(fmt.Sprintf("Freed swap space for PID %d", pid))
 
 	// 3. Limpiar las tablas de páginas del proceso
 	if pcb.PageTable != nil {
 		service.cleanPageTables(pcb.PageTable)
-		shared.Logger().Debug("Cleaned page tables for PID %d", pid)
+		shared.Logger().Debug(fmt.Sprintf("Cleaned page tables for PID %d", pid))
 	}
 
 	// 4. Liberar todos los frames físicos del proceso
 	realMemory.FreeFrames(pid)
-	shared.Logger().Debug("Freed physical frames for PID %d", pid)
+	shared.Logger().Debug(fmt.Sprintf("Freed physical frames for PID %d", pid))
 
 	// 5. Desregistrar el PCB del proceso
 	realMemory.UnregisterPCB(pid)
-	shared.Logger().Debug("Unregistered PCB for PID %d", pid)
+	shared.Logger().Debug(fmt.Sprintf("Unregistered PCB for PID %d", pid))
 
-	shared.Logger().Info("Memory successfully freed for process PID %d", pid)
+	shared.Logger().Info(fmt.Sprintf("Memory successfully freed for process PID %d", pid))
 
 	return &dto.BooleanResultDto{Success: true}, nil
 }

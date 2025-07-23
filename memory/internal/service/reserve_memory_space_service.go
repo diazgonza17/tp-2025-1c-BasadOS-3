@@ -63,7 +63,7 @@ func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *
 	// Reserva el espacio en la memoria real
 	allocatedFrames, err := service.reserveRealMemory(ctx, request, framesNeeded)
 	if err != nil {
-		shared.Logger().Error("Error reserving memory for PID %d: %v", request.PID, err)
+		shared.Logger().Error(fmt.Sprintf("Error reserving memory for PID %d: %v", request.PID, err))
 		return err
 	}
 
@@ -72,9 +72,9 @@ func (service *ReserveMemorySpaceService) Execute(ctx context.Context, request *
 	// Registrar el PCB creado en memoria
 	realMemory.RegisterPCB(pcbInMemory)
 
-	shared.Logger().Info("## PID: %d - Proceso Creado - Tamaño: %d", request.PID, request.PcbSize)
+	shared.Logger().Info(fmt.Sprintf("## PID: %d - Proceso Creado - Tamaño: %d", request.PID, request.PcbSize))
 
-	shared.Logger().Info("PCB for PID %d successfully created and registered", request.PID)
+	shared.Logger().Info(fmt.Sprintf("PCB for PID %d successfully created and registered", request.PID))
 
 	return nil
 }
@@ -87,7 +87,7 @@ func (service *ReserveMemorySpaceService) calculateFramesNeeded(pcbSize int) int
 func (service *ReserveMemorySpaceService) applyMemoryDelay() {
 	delayMs := shared.GetMemoryConfig().MemoryDelay
 	if delayMs > 0 {
-		shared.Logger().Debug("Applying memory delay: %d ms", delayMs)
+		shared.Logger().Debug(fmt.Sprintf("Applying memory delay: %d ms", delayMs))
 		time.Sleep(time.Duration(delayMs) * time.Millisecond)
 	}
 }
