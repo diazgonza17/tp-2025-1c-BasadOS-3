@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
@@ -22,6 +23,8 @@ import (
 )
 
 func main() {
+	ctx := context.Background()
+
 	// Load and map configs
 	if err := shared.InitKernelConfig("kernel.config.yml"); err != nil {
 		shared.Logger().ScreenLogger().Error("Error mapping config", err)
@@ -48,7 +51,7 @@ func main() {
 	servicelocator.InitServiceLocator()
 
 	// Setup de los canales de comunicacion con un buffer de 10 mensajes
-	channelBufferSize := 10
+	channelBufferSize := 100
 	interruptConfirmationChannel := make(chan int, channelBufferSize)
 	shortTermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
 	longtermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
@@ -63,6 +66,10 @@ func main() {
 	exitProcessQueue := queue.NewProcessQueue("QUEUE_EXIT")
 	execProcessQueue := queue.NewProcessQueue("QUEUE_EXEC")
 
+	// Setup de las colas de tareas
+	middleTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("MIDDLE_TERM_TASKS")
+	shortTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("SHORT_TERM_TASKS")
+
 	// Setup de los schedulers
 	longTermData := &longtermscheduler.InitialData{
 		NewProcessQueue:        newProcessQueue,
@@ -76,14 +83,16 @@ func main() {
 	ltScheduler := longtermscheduler.NewLongTermScheduler(longTermData)
 
 	middleTermData := &middletermscheduler.InitialData{
+		TaskQueue:              middleTermSchedulerTaskQueue,
+		NewsChannel:            middleTermsSchedulerNews,
 		BlockedProcessQueue:    blockedProcessQueue,
 		SusBlockedProcessQueue: susBlockedProcessQueue,
 		SusReadyProcessQueue:   susReadyProcessQueue,
-		NewsChannel:            middleTermsSchedulerNews,
 		LongTermSchedulerNews:  longtermSchedulerNews,
 	}
 	mdScheduler := middletermscheduler.NewMiddleTermScheduler(middleTermData)
 
+	blockedProcessByIoMap := make(map[string]queue.ProcessQueue)
 	shortTermData := &shorttermscheduler.InitialData{
 		NewsChannel:                  shortTermSchedulerNews,
 		LongTermSchedulerNewsChannel: longtermSchedulerNews,
@@ -92,6 +101,8 @@ func main() {
 		ExecProcessQueue:             execProcessQueue,
 		ExitBlockedProcessQueue:      exitProcessQueue,
 		InterruptConfirmationChan:    interruptConfirmationChannel,
+		SchedulerTask:                shortTermSchedulerTaskQueue,
+		BlockedProcessByIoQueue:      blockedProcessByIoMap,
 	}
 	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
 
@@ -107,7 +118,7 @@ func main() {
 	}
 
 	go ltScheduler.StartScheduler(longTermStrategy)
-	go mdScheduler.StartScheduler()
+	go mdScheduler.StartScheduler(ctx)
 	go stScheduler.StartScheduler(shortTermStrategy)
 
 	// Setup handler
@@ -123,6 +134,8 @@ func main() {
 		MiddleTermSchedulerNews:   middleTermsSchedulerNews,
 		LongTermSchedulerNews:     longtermSchedulerNews,
 		InterruptConfirmationChan: interruptConfirmationChannel,
+		MiddleTermTasksQueue:      middleTermSchedulerTaskQueue,
+		ShortTermTasksQueue:       shortTermSchedulerTaskQueue,
 	}
 	kernelIp := shared.GetKernelConfig().IpKernel
 	kernelPort := shared.GetKernelConfig().PortKernel
@@ -147,7 +160,7 @@ func main() {
 	fmt.Println("¨\nPress enter to start...")
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 
-	mainProcess := entity.NewPCB(helpers.GeneratePIDByTime(), 0, enum.ProcessStatusNew, processSize)
+	mainProcess := entity.NewPCB(helpers.GenerateIncrementalPID(), 0, enum.ProcessStatusNew, processSize)
 	mainProcess.LastExecutionDetails.LastEstDuration = float64(shared.GetKernelConfig().InitialEstimate)
 	mainProcess.InstructionsFileName = processInstructionsFile
 

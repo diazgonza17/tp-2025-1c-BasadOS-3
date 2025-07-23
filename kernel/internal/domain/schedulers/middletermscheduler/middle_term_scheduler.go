@@ -18,6 +18,9 @@ type SchedulerMiddleTermStrategy interface {
 }
 
 type InitialData struct {
+	// Scheduler tasks Queue
+	TaskQueue *queue.SchedulerTaskQueue
+
 	// Process Queues
 	BlockedProcessQueue    *queue.ProcessQueue
 	SusBlockedProcessQueue *queue.ProcessQueue
@@ -42,6 +45,7 @@ func NewMiddleTermScheduler(data *InitialData) *MiddleTermScheduler {
 
 type MiddleTermScheduler struct {
 	newsChannel            chan dto.SchedulerNew
+	taskQueue              *queue.ProcessQueue
 	blockedProcessQueue    *queue.ProcessQueue
 	susBlockedProcessQueue *queue.ProcessQueue
 	susReadyProcessQueue   *queue.ProcessQueue
@@ -50,17 +54,12 @@ type MiddleTermScheduler struct {
 	longTermSchedulerNews chan dto.SchedulerNew
 }
 
-func (scheduler *MiddleTermScheduler) StartScheduler() {
+func (scheduler *MiddleTermScheduler) StartScheduler(ctx context.Context) {
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
 	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue, scheduler.longTermSchedulerNews)
 
-	// Crear contexto para el monitor
-	ctx := context.Background()
-
 	// Iniciar el monitor sin espera activa
 	go scheduler.blockedProcessMonitor.Start(ctx)
-
-	shared.Logger().ScreenLogger().Debug("Middle Term Scheduler and Monitor started")
 
 	for schedulerNew := range scheduler.newsChannel {
 		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("MiddleTermScheduler - New message received: %v", schedulerNew.ToString()))

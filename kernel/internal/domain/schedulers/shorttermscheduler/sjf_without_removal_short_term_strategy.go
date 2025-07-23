@@ -3,6 +3,7 @@ package shorttermscheduler
 import (
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -43,7 +44,6 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) SetupStrategy(data *StrategyIniti
 	sjf.readyProcessQueue = data.ReadyProcessQueue
 	sjf.blockedProcessQueue = data.BlockedProcessQueue
 	sjf.execProcessQueue = data.ExecProcessQueue
-	sjf.blockedProcessByIoQueue = data.BlockedProcessByIoQueue
 }
 
 func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
@@ -93,4 +93,14 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 	sjf.execProcessQueue.Mu.Unlock()
 
 	sjf.execProcessQueue.ItemReleased()
+}
+
+// RetrieveNextProcessToExecute It retrieves the best estimated process in ready process queue.
+func (sjf *SjfWithoutRemovalShortTermStrategy) RetrieveNextProcessToExecute() *entity.PCB {
+	sjf.readyProcessQueue.Mu.Lock()
+	defer sjf.readyProcessQueue.Mu.Unlock()
+
+	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+
+	return sjf.readyProcessQueue.Peek()
 }

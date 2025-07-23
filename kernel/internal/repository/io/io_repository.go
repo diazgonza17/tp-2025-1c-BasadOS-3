@@ -17,8 +17,13 @@ func NewIoRepository(ip string, port int) *IoRepository {
 }
 
 type IoRepository struct {
+	ip         string
 	available  bool
 	httpClient *gohttpclient.Client
+}
+
+func (repository *IoRepository) GetIp() string {
+	return repository.ip
 }
 
 func (repository *IoRepository) RequestIoOperation(ctx context.Context, PID, time int) errorhandler.ApiError {
