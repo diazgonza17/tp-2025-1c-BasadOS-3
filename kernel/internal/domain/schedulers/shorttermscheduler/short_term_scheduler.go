@@ -10,7 +10,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
-
 	"strconv"
 )
 
@@ -151,6 +150,7 @@ func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
 	processToReady := scheduler.blockedProcessQueue.FindByPID(PID)
 	if processToReady == nil {
 		scheduler.blockedProcessQueue.Mu.Unlock()
+		scheduler.blockedProcessQueue.ItemReleased()
 		return
 	}
 	scheduler.blockedProcessQueue.Dequeue(processToReady)
@@ -161,15 +161,6 @@ func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
 	scheduler.readyProcessQueue.Enqueue(processToReady)
 	scheduler.readyProcessQueue.Mu.Unlock()
 
-	shortTermNew := dto.SchedulerNew{
-		PID:          processToReady.PID,
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-		Receiver:     enum.SubModuleShortTermScheduler,
-	}
-	go func() {
-		scheduler.newsChannel <- shortTermNew
-	}()
 	scheduler.readyProcessQueue.ItemReleased()
 }
 
@@ -179,6 +170,7 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 	processToBlock := scheduler.execProcessQueue.FindByPID(PID)
 	if processToBlock == nil {
 		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.blockedProcessQueue.ItemReleased()
 		return
 	}
 
@@ -188,6 +180,7 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 		scheduler.execProcessQueue.ItemReleased()
 		scheduler.forceExitProcess(request.PID)
 		shared.Logger().ScreenLogger().Error("failed to dump memory operation: " + err.Error())
+		return
 	}
 
 	scheduler.execProcessQueue.Dequeue(processToBlock)
