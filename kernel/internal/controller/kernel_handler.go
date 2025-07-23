@@ -314,7 +314,6 @@ func (handler *KernelHandler) informDumpMemoryFinishedOperation(w http.ResponseW
 			NewStatus:    finalStatus,
 		}
 		handler.shortTermTasksQueue.Enqueue(&dumpFinishTask)
-		handler.shortTermTasksQueue.ItemReleased()
 	}()
 	go func() {
 		finalStatus := enum.ProcessStatusSuspendedReady
@@ -358,7 +357,6 @@ func (handler *KernelHandler) ioSyscallOperation(w http.ResponseWriter, r *http.
 		IoRequest:    ioRequest,
 	}
 	handler.shortTermTasksQueue.Enqueue(shortTermTask)
-	handler.shortTermTasksQueue.ItemReleased()
 
 	processInExec := handler.execProcessQueue.FindByPID(request.PID)
 	if processInExec != nil {
@@ -390,7 +388,6 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 			NewStatus:    enum.ProcessStatusReady,
 		}
 		handler.shortTermTasksQueue.Enqueue(shortTermTask)
-		handler.shortTermTasksQueue.ItemReleased()
 	}()
 
 	//middleTermTask := &dto.SchedulerTask{

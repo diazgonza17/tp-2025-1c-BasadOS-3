@@ -10,7 +10,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
-
 	"strconv"
 )
 
@@ -75,7 +74,6 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 					scheduler.performDumpMemory(nextTask.PID)
 				}
 			case enum.ProcessStatusBlocked: // Blocked --> Ready
-				shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Desbloqueando proceso pid: %d", nextTask.PID))
 				scheduler.unblockProcess(nextTask.PID)
 			}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
@@ -147,13 +145,12 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 }
 
 func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
-	//shared.Logger().ScreenLogger().Debug(fmt.Sprintf("esperando semaforo bloqueados PID: %d", PID))
 	scheduler.blockedProcessQueue.WaitForItems()
-	//shared.Logger().ScreenLogger().Debug(fmt.Sprintf("pase el semaforo de bloqueados PID: %d", PID))
 
 	processToReady := scheduler.blockedProcessQueue.FindByPID(PID)
 	if processToReady == nil {
 		scheduler.blockedProcessQueue.Mu.Unlock()
+		scheduler.blockedProcessQueue.ItemReleased()
 		return
 	}
 	scheduler.blockedProcessQueue.Dequeue(processToReady)
@@ -173,6 +170,7 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 	processToBlock := scheduler.execProcessQueue.FindByPID(PID)
 	if processToBlock == nil {
 		scheduler.execProcessQueue.Mu.Unlock()
+		scheduler.blockedProcessQueue.ItemReleased()
 		return
 	}
 
@@ -182,6 +180,7 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 		scheduler.execProcessQueue.ItemReleased()
 		scheduler.forceExitProcess(request.PID)
 		shared.Logger().ScreenLogger().Error("failed to dump memory operation: " + err.Error())
+		return
 	}
 
 	scheduler.execProcessQueue.Dequeue(processToBlock)
