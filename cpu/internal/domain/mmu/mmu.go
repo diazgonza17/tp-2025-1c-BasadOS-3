@@ -221,7 +221,7 @@ func (mmu *MemoryManagementUnit) getFrame(ctx context.Context, req *dto.GetFrame
 
 	shared.Logger().Info(fmt.Sprintf("PID: %d - OBTENER MARCO - Página: %d - Marco: %d", req.PID, req.PageNumber, memoryResult.Frame))
 
-	shared.Logger().ScreenLogger().Error("Page not found for PID %d, path %v", req.PID, req.Entries)
+	shared.Logger().ScreenLogger().Error(fmt.Sprintf("Page not found for PID %d, path %v", req.PID, req.Entries))
 	return memoryResult.Frame
 }
 

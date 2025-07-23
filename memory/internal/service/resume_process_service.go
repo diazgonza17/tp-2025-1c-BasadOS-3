@@ -48,14 +48,14 @@ func (service *ResumeProcessService) Execute(ctx context.Context, pid int) (bool
 	suspendedPages := service.findSuspendedPages(pcb.PageTable, []int{}, shared.GetMemoryConfig().NumberOfLevels)
 
 	if len(suspendedPages) == 0 {
-		shared.Logger().Info("Process PID %d has no suspended pages", pid)
+		shared.Logger().Info(fmt.Sprintf("Process PID %d has no suspended pages", pid))
 		return false, nil
 	}
 
 	// 4. Reserva frames físicos para todas las páginas suspendidas
 	allocatedFrames, err := realMemory.ReserveFrames(pid, len(suspendedPages))
 	if err != nil {
-		shared.Logger().Error("Error reserving frames for PID %d: %v", pid, err)
+		shared.Logger().Error(fmt.Sprintf("Error reserving frames for PID %d: %v", pid, err))
 		return false, errorhandler.NewInternalServerApiError(ctx, "resume process", "frame reservation failed", "ResumeProcessService", err)
 	}
 
@@ -63,7 +63,7 @@ func (service *ResumeProcessService) Execute(ctx context.Context, pid int) (bool
 	if err = service.moveProcessFromSwap(pcb, suspendedPages, allocatedFrames); err != nil {
 		// Si falla, liberar los frames reservados para mantener consistencia
 		realMemory.FreeFrames(pid)
-		shared.Logger().Error("Error moving process %d from swap: %v", pid, err)
+		shared.Logger().Error(fmt.Sprintf("Error moving process %d from swap: %v", pid, err))
 		return false, errorhandler.NewInternalServerApiError(ctx, "resume process", "swap operation failed", "ResumeProcessService", err)
 	}
 

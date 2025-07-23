@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
@@ -31,15 +32,14 @@ func (service *GetFrameService) Execute(ctx context.Context, request *dto.GetFra
 	var frameWanted int
 	for _, pageEntry := range pageTableInfo.PageEntries {
 		if service.pathMatches(pageEntry.Path, request.Entries) {
+		// Verificar que la página esté presente en memoria
+		if !pageEntry.Present {
+			shared.Logger().Warn(fmt.Sprintf("Page fault: Page not present in memory for PID %d, path %v", request.PID, request.Entries))
+			frameWanted = -1 // Page fault - la página no está en memoria
+		}
 
-			// Verificar que la página esté presente en memoria
-			if !pageEntry.Present {
-				shared.Logger().Warn("Page fault: Page not present in memory for PID %d, path %v", request.PID, request.Entries)
-				frameWanted = -1 // Page fault - la página no está en memoria
-			}
-
-			shared.Logger().Debug("Found frame %d for PID %d, path %v", pageEntry.Frame, request.PID, request.Entries)
-			frameWanted = pageEntry.Frame
+		shared.Logger().Debug(fmt.Sprintf("Found frame %d for PID %d, path %v", pageEntry.Frame, request.PID, request.Entries))
+		frameWanted = pageEntry.Frame
 		}
 	}
 

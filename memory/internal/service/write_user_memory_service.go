@@ -50,7 +50,7 @@ func (service *WriteMemoryUserService) Execute(ctx context.Context, pid int, fra
 
 	currentFrameData, err := realMemory.GetFrameData(frameNumber)
 	if err != nil {
-		shared.Logger().Error("Error reading frame %d: %v", frameNumber, err)
+		shared.Logger().Error(fmt.Sprintf("Error reading frame %d: %v", frameNumber, err))
 		return false, errorhandler.NewInternalServerApiError(ctx, "write user memory", "frame read failed", writeUserMemoryClassName, err)
 	}
 
@@ -80,12 +80,12 @@ func (service *WriteMemoryUserService) Execute(ctx context.Context, pid int, fra
 func (service *WriteMemoryUserService) validateFramOwnership(realMemory *entity.RealMemory, frameNumber, pid int) bool {
 	pcb, exists := realMemory.GetPCB(pid)
 	if !exists {
-		shared.Logger().Error("PCB not found for PID %d during frame ownership validation", pid)
+		shared.Logger().Error(fmt.Sprintf("PCB not found for PID %d during frame ownership validation", pid))
 		return false
 	}
 
 	if pcb.PageTable == nil {
-		shared.Logger().Error("Page table not found for PID %d during frame ownership validation", pid)
+		shared.Logger().Error(fmt.Sprintf("Page table not found for PID %d during frame ownership validation", pid))
 		return false
 	}
 
@@ -95,12 +95,12 @@ func (service *WriteMemoryUserService) validateFramOwnership(realMemory *entity.
 	// Verificar si el frame pertenece a alguna página presente del proceso
 	for _, pageInfo := range presentPages {
 		if pageInfo.Frame == frameNumber {
-			shared.Logger().Debug("Frame %d belongs to process PID %d (page path: %v)", frameNumber, pid, pageInfo.Path)
+			shared.Logger().Debug(fmt.Sprintf("Frame %d belongs to process PID %d (page path: %v)", frameNumber, pid, pageInfo.Path))
 			return true
 		}
 	}
 
-	shared.Logger().Warn("Frame %d does not belong to process PID %d", frameNumber, pid)
+	shared.Logger().Warn(fmt.Sprintf("Frame %d does not belong to process PID %d", frameNumber, pid))
 	return false
 }
 

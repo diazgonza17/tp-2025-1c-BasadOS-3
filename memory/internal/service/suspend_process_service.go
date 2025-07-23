@@ -43,7 +43,7 @@ func (service *SuspendProcessService) Execute(ctx context.Context, pid int) erro
 		return errorhandler.NewNotFoundApiError(ctx, "suspend process", err.Error(), "SuspendProcessService")
 	}
 
-	shared.Logger().Info("Starting suspension of process PID %d", pid)
+	shared.Logger().Info(fmt.Sprintf("Starting suspension of process PID %d", pid))
 
 	// 3. Envia todas las páginas presentes a swap
 	if err := service.moveProcessToSwap(pcb); err != nil {
