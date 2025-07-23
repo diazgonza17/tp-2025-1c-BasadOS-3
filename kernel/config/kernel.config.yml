@@ -1,10 +1,10 @@
-ip_memory: "192.168.100.113"
+ip_memory: "127.0.0.1"
 port_memory: 8002
-ip_kernel: "192.168.100.9"
+ip_kernel: "127.0.0.1"
 port_kernel: 8001
 scheduler_algorithm: "FIFO" # Corto plazo
 ready_ingress_algorithm: "FIFO" # Largo plazo
 alpha: 1
 initial_estimate: 10000
-suspension_time: 1000
+suspension_time: 100000
 log_level: "DEBUG"
