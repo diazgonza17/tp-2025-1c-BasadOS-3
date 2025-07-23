@@ -279,12 +279,14 @@ func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, 
 	}
 
 	go func() {
-		handler.shortTermSchedulerNews <- dto.SchedulerNew{
+		dumpTask := &dto.SchedulerTask{
 			PID:                 request.PID,
 			ActualStatus:        enum.ProcessStatusExec,
 			NewStatus:           enum.ProcessStatusBlocked,
 			DumpMemoryRequested: true,
 		}
+
+		handler.shortTermTasksQueue.Enqueue(dumpTask)
 	}()
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
@@ -311,6 +313,8 @@ func (handler *KernelHandler) informDumpMemoryFinishedOperation(w http.ResponseW
 			ActualStatus: enum.ProcessStatusBlocked,
 			NewStatus:    finalStatus,
 		}
+		handler.shortTermTasksQueue.Enqueue(&dumpFinishTask)
+		handler.shortTermTasksQueue.ItemReleased()
 	}()
 	go func() {
 		finalStatus := enum.ProcessStatusSuspendedReady
