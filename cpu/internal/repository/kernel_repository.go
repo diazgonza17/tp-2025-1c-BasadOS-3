@@ -2,10 +2,10 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	http "github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/retrier"
 	"github.com/sisoputnfrba/tp-golang/cpu/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/cpu/internal/domain/dto"
 	"strconv"
@@ -15,44 +15,54 @@ import (
 func KernelRepositoryFactory() *KernelRepository {
 	kernelDomain := "http://" + shared.GetCpuConfig().IpKernel + ":" + strconv.Itoa(shared.GetCpuConfig().PortKernel) + "/kernel"
 	client := gohttpclient.New(kernelDomain)
-	return newKernelRepository(client)
+	
+	// Wrap the client with retry functionality for connection issues
+	factory := retrier.NewFactory()
+	retryClient := factory.WrapExistingClientForConnections(client)
+	
+	return newKernelRepository(retryClient)
 }
 
-func newKernelRepository(httpClient *gohttpclient.Client) *KernelRepository {
+func newKernelRepository(httpClient *retrier.HttpRetryWrapper) *KernelRepository {
 	return &KernelRepository{
 		httpClient: httpClient,
 	}
 }
 
 type KernelRepository struct {
-	httpClient *gohttpclient.Client
+	httpClient *retrier.HttpRetryWrapper
 }
 
 func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingMessage, errorhandler.ApiError) {
-	response, err := repository.httpClient.Get(ctx, "/ping")
-	if err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error pinging kernel", kernelRepositoryClass, err)
-	}
-
 	var message *http.PingMessage
-	if err = json.Unmarshal(response.Body(), &message); err != nil {
-		return nil, errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to deserialize kernel response", kernelRepositoryClass, err)
+	
+	err := repository.httpClient.PerformJsonRequest(
+		ctx,
+		"GET",
+		"/ping",
+		nil,
+		&message,
+		kernelRepositoryClass,
+	)
+	
+	if err != nil {
+		return nil, err
 	}
-
+	
 	return message, nil
 }
 
 func (repository *KernelRepository) HandShakeKernel(ctx context.Context, request *dto.RegisterCpuRequest) errorhandler.ApiError {
-	body, err := json.Marshal(request)
-	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize cpu information", kernelRepositoryClass, err)
-	}
-
-	_, apiErr := repository.httpClient.Post(ctx, "/register/cpu", gohttpclient.WithBody(body))
-	if apiErr != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error registering cpu", kernelRepositoryClass, err)
-	}
-	return nil
+	err := repository.httpClient.PerformJsonRequest(
+		ctx,
+		"POST",
+		"/register/cpu",
+		request,
+		nil,
+		kernelRepositoryClass,
+	)
+	
+	return err
 }
 
 func (repository *KernelRepository) SendExitSyscall(ctx context.Context, request *dto.SyscallRequest) error {
@@ -75,27 +85,27 @@ func (repository *KernelRepository) sendSyscall(ctx context.Context, request *dt
 	newCtx, cancel := context.WithTimeout(ctx, time.Second*120)
 	defer cancel()
 
-	body, err := json.Marshal(request)
-	if err != nil {
-		return errorhandler.NewInternalServerApiError(newCtx, "Kernel repository error", "failed to serialize syscall request", kernelRepositoryClass, err)
-	}
+	err := repository.httpClient.PerformJsonRequest(
+		newCtx,
+		"POST",
+		"/syscall"+endpoint,
+		request,
+		nil,
+		kernelRepositoryClass,
+	)
 
-	if _, err = repository.httpClient.Post(newCtx, "/syscall"+endpoint, gohttpclient.WithBody(body)); err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send syscall to kernel", kernelRepositoryClass, err)
-	}
-
-	return nil
+	return err
 }
 
 func (repository *KernelRepository) SendInterruptConfirmation(ctx context.Context, request *dto.InterruptConfirmationRequest) error {
-	body, err := json.Marshal(request)
-	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to serialize interrupt request", kernelRepositoryClass, err)
-	}
+	err := repository.httpClient.PerformJsonRequest(
+		ctx,
+		"POST",
+		interruptConfirmationUrl,
+		request,
+		nil,
+		kernelRepositoryClass,
+	)
 
-	if _, err = repository.httpClient.Post(ctx, interruptConfirmationUrl, gohttpclient.WithBody(body)); err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "failed to send interrupt to kernel", kernelRepositoryClass, err)
-	}
-
-	return nil
+	return err
 }
