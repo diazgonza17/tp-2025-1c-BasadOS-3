@@ -97,7 +97,7 @@ func (service *DumpMemoryService) Execute(ctx context.Context, pid int) errorhan
 }
 
 func (service *DumpMemoryService) generateDumpFileName(pid int) string {
-	timestamp := time.Now().Format(time.RFC3339) // Formato: 2006-01-02T15:04:05Z07:00
+	timestamp := time.Now().Format(time.RFC3339) // time.RFC3339 Formato: 2006-01-02T15:04:05Z07:00 "2006-01-02T15-04-05Z07-00"
 	return fmt.Sprintf("%d-%s.dmp", pid, timestamp)
 }
 
