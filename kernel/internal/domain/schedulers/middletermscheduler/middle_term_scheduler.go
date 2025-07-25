@@ -2,10 +2,8 @@ package middletermscheduler
 
 import (
 	"context"
-	"fmt"
 	"time"
 
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/monitors"
@@ -27,57 +25,55 @@ type InitialData struct {
 	SusReadyProcessQueue   *queue.ProcessQueue
 
 	// Channels News
-	NewsChannel           chan dto.SchedulerNew
 	LongTermSchedulerNews chan dto.SchedulerNew
 }
 
 func NewMiddleTermScheduler(data *InitialData) *MiddleTermScheduler {
-	blockedProcessMonitor := monitors.NewMiddleTermMonitor(data.NewsChannel, data.BlockedProcessQueue)
+	blockedProcessMonitor := monitors.NewMiddleTermMonitor(data.TaskQueue, data.BlockedProcessQueue)
 	return &MiddleTermScheduler{
-		newsChannel:            data.NewsChannel,
-		blockedProcessQueue:    data.BlockedProcessQueue,
-		susBlockedProcessQueue: data.SusBlockedProcessQueue,
-		susReadyProcessQueue:   data.SusReadyProcessQueue,
-		blockedProcessMonitor:  blockedProcessMonitor,
-		longTermSchedulerNews:  data.LongTermSchedulerNews,
+		blockedProcessQueue:          data.BlockedProcessQueue,
+		susBlockedProcessQueue:       data.SusBlockedProcessQueue,
+		susReadyProcessQueue:         data.SusReadyProcessQueue,
+		blockedProcessMonitor:        blockedProcessMonitor,
+		longTermSchedulerNews:        data.LongTermSchedulerNews,
+		middleTermSchedulerTaskQueue: data.TaskQueue,
 	}
 }
 
 type MiddleTermScheduler struct {
-	newsChannel            chan dto.SchedulerNew
-	taskQueue              *queue.ProcessQueue
 	blockedProcessQueue    *queue.ProcessQueue
 	susBlockedProcessQueue *queue.ProcessQueue
 	susReadyProcessQueue   *queue.ProcessQueue
 	blockedProcessMonitor  *monitors.MiddleTermMonitor
 
-	longTermSchedulerNews chan dto.SchedulerNew
+	longTermSchedulerNews        chan dto.SchedulerNew
+	middleTermSchedulerTaskQueue *queue.SchedulerTaskQueue
 }
 
 func (scheduler *MiddleTermScheduler) StartScheduler(ctx context.Context) {
-	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.newsChannel)
+	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.middleTermSchedulerTaskQueue)
 	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue, scheduler.longTermSchedulerNews)
 
-	// Iniciar el monitor sin espera activa
 	go scheduler.blockedProcessMonitor.Start(ctx)
 
-	for schedulerNew := range scheduler.newsChannel {
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("MiddleTermScheduler - New message received: %v", schedulerNew.ToString()))
-
-		switch schedulerNew.ActualStatus {
-		case enum.ProcessStatusBlocked:
-			if schedulerNew.NewStatus == enum.ProcessStatusSuspendedBlocked { // Blocked --> SUS_BLOCKED
-				defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(schedulerNew.PID)
+	for {
+		select {
+		case <-scheduler.middleTermSchedulerTaskQueue.AvailableItems:
+			nextTask := scheduler.middleTermSchedulerTaskQueue.Peek()
+			if nextTask == nil {
+				return
 			}
-		case enum.ProcessStatusSuspendedBlocked:
-			if schedulerNew.NewStatus == enum.ProcessStatusSuspendedReady { // SUS_BLOCKED --> SUS_READY
-				defaultMiddleTermSchedulerStrategy.ChangeToSuspendReadyProcess(schedulerNew.PID)
+
+			switch nextTask.ActualStatus {
+			case enum.ProcessStatusBlocked:
+				if nextTask.NewStatus == enum.ProcessStatusSuspendedBlocked { // Blocked --> SUS_BLOCKED
+					defaultMiddleTermSchedulerStrategy.ChangeToSuspendBlockProcess(nextTask.PID)
+				}
+			case enum.ProcessStatusSuspendedBlocked:
+				if nextTask.NewStatus == enum.ProcessStatusSuspendedReady { // SUS_BLOCKED --> SUS_READY
+					defaultMiddleTermSchedulerStrategy.ChangeToSuspendReadyProcess(nextTask.PID)
+				}
 			}
 		}
 	}
-}
-
-// Método para detener el monitor de manera limpia
-func (scheduler *MiddleTermScheduler) Stop() {
-	scheduler.blockedProcessMonitor.StopMonitor()
 }

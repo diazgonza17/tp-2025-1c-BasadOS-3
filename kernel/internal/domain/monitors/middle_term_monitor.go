@@ -12,22 +12,22 @@ import (
 )
 
 func NewMiddleTermMonitor(
-	newsChannel chan dto.SchedulerNew,
+	taskQueue *queue.SchedulerTaskQueue,
 	queueToWatch *queue.ProcessQueue,
 ) *MiddleTermMonitor {
 	return &MiddleTermMonitor{
-		newsChannel:         newsChannel,
-		blockedProcessQueue: queueToWatch,
-		checkInterval:       monitorCheckInterval,
-		stopChan:            make(chan struct{}),
+		middleTermSchedulerTaskQueue: taskQueue,
+		blockedProcessQueue:          queueToWatch,
+		checkInterval:                monitorCheckInterval,
+		stopChan:                     make(chan struct{}),
 	}
 }
 
 type MiddleTermMonitor struct {
-	newsChannel         chan dto.SchedulerNew
-	blockedProcessQueue *queue.ProcessQueue
-	checkInterval       time.Duration
-	stopChan            chan struct{}
+	middleTermSchedulerTaskQueue *queue.SchedulerTaskQueue
+	blockedProcessQueue          *queue.ProcessQueue
+	checkInterval                time.Duration
+	stopChan                     chan struct{}
 }
 
 func (monitor *MiddleTermMonitor) Start(ctx context.Context) {
@@ -74,13 +74,12 @@ func (monitor *MiddleTermMonitor) checkQueueForSuspension() {
 			)
 
 			// Enviar notificación para suspensión
-			monitor.newsChannel <- dto.SchedulerNew{
+			middleTermTask := &dto.SchedulerTask{
 				PID:          pcb.PID,
 				ActualStatus: enum.ProcessStatusBlocked,
 				NewStatus:    enum.ProcessStatusSuspendedBlocked,
-				Receiver:     enum.SubModuleMiddleTermScheduler,
-				Producer:     enum.SubModuleMiddleTermMonitor,
 			}
+			monitor.middleTermSchedulerTaskQueue.Enqueue(middleTermTask)
 			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Suspension request sent for PID %d", pcb.PID))
 		}
 	}
