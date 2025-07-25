@@ -84,7 +84,6 @@ func main() {
 
 	middleTermData := &middletermscheduler.InitialData{
 		TaskQueue:              middleTermSchedulerTaskQueue,
-		NewsChannel:            middleTermsSchedulerNews,
 		BlockedProcessQueue:    blockedProcessQueue,
 		SusBlockedProcessQueue: susBlockedProcessQueue,
 		SusReadyProcessQueue:   susReadyProcessQueue,
