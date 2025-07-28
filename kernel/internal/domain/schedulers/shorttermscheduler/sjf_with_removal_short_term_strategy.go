@@ -32,7 +32,7 @@ func newSjfWithRemovalShortTermStrategy(estimationHelper *helpers.EstimationHelp
 		queueIsSorted:      false,
 		estimationCache:    make(map[int]float64),
 		lastPreemption:     time.Time{},
-		preemptionCooldown: 500 * time.Millisecond, // Cooldown de 500ms entre desalojos
+		preemptionCooldown: defaultCooldownDuration,
 		mu:                 &sync.RWMutex{},
 	}
 }
@@ -65,7 +65,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialD
 	sjf.interruptConfirmationChannel = data.InterruptConfirmationChan
 }
 
-// getCachedEstimation obtiene estimación del cache o la calcula si no existe
+// getCachedEstimation Gets estimation from cache. If it doesn't exist, it will be calculated
 func (sjf *SjfWithRemovalShortTermStrategy) getCachedEstimation(pcb *entity.PCB) float64 {
 	sjf.mu.RLock()
 	if cached, exists := sjf.estimationCache[pcb.PID]; exists {
@@ -84,7 +84,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) getCachedEstimation(pcb *entity.PCB)
 	return estimation
 }
 
-// invalidateCache invalida el cache de estimaciones
+// invalidateCache Clears estimation caches
 func (sjf *SjfWithRemovalShortTermStrategy) invalidateCache(pid int) {
 	sjf.mu.Lock()
 	delete(sjf.estimationCache, pid)
@@ -141,10 +141,10 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	}
 
 	// Proceder con el desalojo
-	sjf.performPreemption(processInExecution, bestEstimationProcess)
+	sjf.performInterruption(processInExecution, bestEstimationProcess)
 }
 
-func (sjf *SjfWithRemovalShortTermStrategy) performPreemption(processInExecution, bestEstimationProcess *entity.PCB) {
+func (sjf *SjfWithRemovalShortTermStrategy) performInterruption(processInExecution, bestEstimationProcess *entity.PCB) {
 	interruptRequest := &dto.InterruptRequest{
 		PID:              processInExecution.PID,
 		InterruptMessage: "best estimated process has come",
@@ -163,12 +163,12 @@ func (sjf *SjfWithRemovalShortTermStrategy) performPreemption(processInExecution
 	sjf.lastPreemption = time.Now()
 
 	// Crear goroutine para manejar el desalojo de forma asíncrona
-	go sjf.handlePreemptionResponse(processInExecution, bestEstimationProcess, usedCpuInstance)
+	sjf.handleInterruptionResponse(processInExecution, bestEstimationProcess, usedCpuInstance)
 
 	sjf.readyProcessQueue.ItemReleased()
 }
 
-func (sjf *SjfWithRemovalShortTermStrategy) handlePreemptionResponse(processInExecution, bestEstimationProcess *entity.PCB, usedCpuInstance repository.BaseCpuRepository) {
+func (sjf *SjfWithRemovalShortTermStrategy) handleInterruptionResponse(processInExecution, bestEstimationProcess *entity.PCB, usedCpuInstance repository.BaseCpuRepository) {
 	// Esperar confirmación con timeout
 	if !sjf.waitForInterruptConfirmationNonBlocking() {
 		return // Timeout o error
@@ -227,15 +227,15 @@ func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToExec(process *entity.PC
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) waitForInterruptConfirmationNonBlocking() bool {
-	timeout := time.NewTimer(5 * time.Second) // Reducido a 5s para mejor responsividad
+	timeout := time.NewTimer(defaultInterruptConfirmationTimeOut)
 	defer timeout.Stop()
 
 	select {
 	case pidConfirmation := <-sjf.interruptConfirmationChannel:
-		shared.Logger().Info(fmt.Sprintf("Confirmacion de PID %d interruptido recibida", pidConfirmation))
+		shared.Logger().Info(fmt.Sprintf("confirmacion de PID %d interruptido recibida", pidConfirmation))
 		return true
 	case <-timeout.C:
-		shared.Logger().ScreenLogger().Error("Timeout esperando confirmacion de interrupcion de CPU")
+		shared.Logger().ScreenLogger().Error("timeout esperando confirmacion de interrupcion de CPU")
 		return false
 	}
 }
