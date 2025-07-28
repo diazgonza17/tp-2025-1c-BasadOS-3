@@ -50,6 +50,9 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 // RetrieveNextProcessToExecute It retrieves the best estimated process in ready process queue.
 func (sjf *SjfWithoutRemovalShortTermStrategy) RetrieveNextProcessToExecute() *entity.PCB {
+	sjf.readyProcessQueue.Mu.Lock()
+	defer sjf.readyProcessQueue.Mu.Unlock()
+
 	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
 
 	return sjf.readyProcessQueue.Peek()

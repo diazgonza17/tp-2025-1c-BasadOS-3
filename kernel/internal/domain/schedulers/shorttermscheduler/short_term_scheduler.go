@@ -205,10 +205,9 @@ func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
 	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID: %d was force to exit", PID))
 }
 
+// PerformExecProcessOperation It takes the next proceses in ready
+// queue and change its status to "Exec". Then it dispatches the pcb to cpu
 func (scheduler *ShortTermScheduler) scheduleAvailableCpus(strategy SchedulerShortTermStrategy) {
-	scheduler.readyProcessQueue.Mu.Lock()
-	defer scheduler.readyProcessQueue.Mu.Unlock()
-
 	for {
 		serviceLocator := servicelocator.GetServiceLocator()
 		if !serviceLocator.HasAvailableCpus() {
@@ -243,7 +242,10 @@ func (scheduler *ShortTermScheduler) scheduleAvailableCpus(strategy SchedulerSho
 		}
 
 		// Ready --> Exec
+		scheduler.readyProcessQueue.Mu.Lock()
 		scheduler.readyProcessQueue.Dequeue(processToExecute)
+		scheduler.readyProcessQueue.Mu.Unlock()
+
 		processToExecute.ChangeStatus(enum.ProcessStatusExec)
 
 		scheduler.execProcessQueue.Mu.Lock()
