@@ -22,8 +22,8 @@ func NewLongTermScheduler(data *InitialData) *LongTermScheduler {
 		exitProcessQueue:     data.ExitProcessQueue,
 		susReadyProcessQueue: data.SusReadyQueue,
 
-		newsChannel: data.LongTermSchedulerNews,
-
+		newsChannel:      data.LongTermSchedulerNews,
+		schedulerTasks:   data.LongTermSchedulerTasks,
 		memoryRepository: repo.MemoryRepositoryFactory(),
 	}
 }
@@ -39,30 +39,29 @@ type LongTermScheduler struct {
 	susReadyProcessQueue *queue.ProcessQueue
 
 	// Scheduler channel News
-	newsChannel chan dto.SchedulerNew
+	newsChannel    chan dto.SchedulerNew
+	schedulerTasks *queue.SchedulerTaskQueue
 }
 
 func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
 	// Define la estrategia a utilizar
-	longTermSchedulerStrategy := scheduler.retrieveSchedulerStrategy(strategyType)
+	strategy := scheduler.retrieveSchedulerStrategy(strategyType)
 	strategyInitialData := &StrategyInitialData{
 		NewsChannel:       scheduler.newsChannel,
 		NewProcessQueue:   scheduler.newProcessQueue,
 		ReadyProcessQueue: scheduler.readyProcessQueue,
 	}
-	longTermSchedulerStrategy.SetupStrategy(strategyInitialData)
+	strategy.SetupStrategy(strategyInitialData)
 
 	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("LongTermScheduler - New message received: %v", schedulerNew.ToString()))
-
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusNew: // NEW --> READY
 			if scheduler.checkSuspendedProcess() {
 				scheduler.StartSuspendedReadyProcess()
-			} else {
-				longTermSchedulerStrategy.StartNewProcess()
+				break
 			}
+			strategy.StartNewProcess()
 		case enum.ProcessStatusSuspendedReady: // SUSPENDED_READY --> READY
 			scheduler.StartSuspendedReadyProcess()
 		case enum.ProcessStatusExec: // EXEC --> EXIT
