@@ -240,11 +240,6 @@ func (sjf *SjfWithRemovalShortTermStrategy) waitForInterruptConfirmationNonBlock
 	}
 }
 
-// Método legacy para compatibilidad
-func (sjf *SjfWithRemovalShortTermStrategy) WaitForInterruptConfirmation() {
-	sjf.waitForInterruptConfirmationNonBlocking()
-}
-
 func (sjf *SjfWithRemovalShortTermStrategy) dispatchProcessToCpu(cpuInstance repository.BaseCpuRepository, pcb *entity.PCB) error {
 	dispatchRequest := &dto.DispatchProcessRequest{
 		PID:                  pcb.PID,

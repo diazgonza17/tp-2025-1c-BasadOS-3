@@ -80,9 +80,9 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			case enum.ProcessStatusBlocked: // Blocked --> Ready
 				scheduler.unblockProcess(nextTask.PID)
 				// Para estrategias preemptivas, verificar desalojos después de desbloquear
-				if isPreemptiveStrategy {
-					go shortTermStrategy.PerformExecProcessOperation()
-				}
+				//if isPreemptiveStrategy {
+				//	go shortTermStrategy.PerformExecProcessOperation()
+				//}
 			}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
 			// Primero intentar asignar CPUs disponibles
@@ -91,7 +91,7 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			// Solo ejecutar lógica de desalojo para estrategias que lo requieren
 			// y hacerlo de forma asíncrona para no bloquear el main loop
 			if isPreemptiveStrategy {
-				go shortTermStrategy.PerformExecProcessOperation()
+				shortTermStrategy.PerformExecProcessOperation()
 			}
 		}
 	}
