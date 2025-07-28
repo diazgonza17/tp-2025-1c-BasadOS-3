@@ -57,15 +57,12 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 	}
 	shortTermStrategy.SetupStrategy(shortTermStrategyData)
 
-	// Determinar si la estrategia requiere desalojos activos
-	isPreemptiveStrategy := strategyType == enum.SjfWithRemovalAlgorithm
-
 	for {
 		select {
 		case <-scheduler.schedulerTasks.AvailableItems:
 			nextTask := scheduler.schedulerTasks.Peek()
 			if nextTask == nil {
-				return
+				continue
 			}
 			scheduler.schedulerTasks.Dequeue(nextTask)
 
@@ -73,26 +70,18 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			case enum.ProcessStatusExec: // Exec --> Blocked
 				if nextTask.IoRequest != nil {
 					scheduler.performIoRequest(nextTask.IoRequest)
+					continue
 				}
 				if nextTask.DumpMemoryRequested {
 					scheduler.performDumpMemory(nextTask.PID)
+					continue
 				}
 			case enum.ProcessStatusBlocked: // Blocked --> Ready
 				scheduler.unblockProcess(nextTask.PID)
-				// Para estrategias preemptivas, verificar desalojos después de desbloquear
-				//if isPreemptiveStrategy {
-				//	go shortTermStrategy.PerformExecProcessOperation()
-				//}
 			}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
-			// Primero intentar asignar CPUs disponibles
 			scheduler.scheduleAvailableCpus(shortTermStrategy)
-
-			// Solo ejecutar lógica de desalojo para estrategias que lo requieren
-			// y hacerlo de forma asíncrona para no bloquear el main loop
-			if isPreemptiveStrategy {
-				shortTermStrategy.PerformExecProcessOperation()
-			}
+			shortTermStrategy.PerformExecProcessOperation()
 		}
 	}
 }

@@ -7,7 +7,7 @@ import (
 )
 
 type SchedulerShortTermStrategy interface {
-	PerformExecProcessOperation() // TODO: Solucionar code smell de herencia rechazada: FIFO y SJF sin desalojo no implementan este metodo
+	PerformExecProcessOperation() // TODO: Solucionar code smell de herencia rechazada: 'FIFO' y 'SJF sin desalojo' no implementan este metodo
 	SetupStrategy(data *StrategyInitialData)
 	RetrieveNextProcessToExecute() *entity.PCB
 }
