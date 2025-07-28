@@ -488,13 +488,13 @@ func (handler *KernelHandler) forceSchedule(w http.ResponseWriter, r *http.Reque
 
 func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) {
 	queues := map[string]any{
-		"new":         handler.newProcessQueue.RetrieveAll(),
-		"ready":       handler.readyProcessQueue.RetrieveAll(),
-		"exec":        handler.execProcessQueue.RetrieveAll(),
-		"blocked":     handler.blockedProcessQueue.RetrieveAll(),
-		"sus_ready":   handler.susReadyProcessQueue.RetrieveAll(),
-		"sus_blocked": handler.susBlockedProcessQueue.RetrieveAll(),
-		"exit":        handler.exitProcessQueue.RetrieveAll(),
+		"new":         handler.newProcessQueue.RetrieveItemsMap(),
+		"ready":       handler.readyProcessQueue.RetrieveItemsMap(),
+		"exec":        handler.execProcessQueue.RetrieveItemsMap(),
+		"blocked":     handler.blockedProcessQueue.RetrieveItemsMap(),
+		"sus_ready":   handler.susReadyProcessQueue.RetrieveItemsMap(),
+		"sus_blocked": handler.susBlockedProcessQueue.RetrieveItemsMap(),
+		"exit":        handler.exitProcessQueue.RetrieveItemsMap(),
 	}
 
 	_ = encoder.EncodeJSON(w, queues, http.StatusOK)
