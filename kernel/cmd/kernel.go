@@ -50,7 +50,7 @@ func main() {
 	// Init service locator
 	servicelocator.InitServiceLocator()
 
-	// Setup de los canales de comunicacion con un buffer de 10 mensajes
+	// Setup de los canales de comunicacion con un buffer de 100 mensajes
 	channelBufferSize := 100
 	interruptConfirmationChannel := make(chan int, channelBufferSize)
 	shortTermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
@@ -67,6 +67,7 @@ func main() {
 	execProcessQueue := queue.NewProcessQueue("QUEUE_EXEC")
 
 	// Setup de las colas de tareas
+	longTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("LONG_TERM_TASKS")
 	middleTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("MIDDLE_TERM_TASKS")
 	shortTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("SHORT_TERM_TASKS")
 
@@ -79,12 +80,12 @@ func main() {
 		SusReadyQueue:          susReadyProcessQueue,
 		LongTermSchedulerNews:  longtermSchedulerNews,
 		ShortTermSchedulerNews: shortTermSchedulerNews,
+		LongTermSchedulerTasks: longTermSchedulerTaskQueue,
 	}
 	ltScheduler := longtermscheduler.NewLongTermScheduler(longTermData)
 
 	middleTermData := &middletermscheduler.InitialData{
 		TaskQueue:              middleTermSchedulerTaskQueue,
-		NewsChannel:            middleTermsSchedulerNews,
 		BlockedProcessQueue:    blockedProcessQueue,
 		SusBlockedProcessQueue: susBlockedProcessQueue,
 		SusReadyProcessQueue:   susReadyProcessQueue,
@@ -110,11 +111,13 @@ func main() {
 	var longTermStrategy enum.SchedulerAlgorithm
 	if err := longTermStrategy.Parse(shared.GetKernelConfig().LongTermSchedulerAlgorithm); err != nil {
 		shared.Logger().ScreenLogger().Error(err.Error())
+		return
 	}
 
 	var shortTermStrategy enum.SchedulerAlgorithm
 	if err := shortTermStrategy.Parse(shared.GetKernelConfig().ShortTermSchedulerAlgorithm); err != nil {
 		shared.Logger().ScreenLogger().Error(err.Error())
+		return
 	}
 
 	go ltScheduler.StartScheduler(longTermStrategy)

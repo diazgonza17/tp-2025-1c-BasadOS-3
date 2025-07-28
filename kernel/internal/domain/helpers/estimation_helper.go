@@ -1,6 +1,8 @@
 package helpers
 
 import (
+	"sort"
+
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 )
@@ -26,21 +28,17 @@ func (estHelper *EstimationHelper) BuildPcbEstimation(pcb *entity.PCB) float64 {
 }
 
 func (estHelper *EstimationHelper) SortQueue(queueToSort *queue.ProcessQueue) {
-	n := queueToSort.Len()
-	for i := 0; i < n-1; i++ {
-		for j := 0; j < n-i-1; j++ {
-			est1 := estHelper.BuildPcbEstimation(queueToSort.RetrieveByIndex(j))
-			est2 := estHelper.BuildPcbEstimation(queueToSort.RetrieveByIndex(j + 1))
-			if est1 > est2 {
-				majorPcb := queueToSort.RetrieveByIndex(j)
-				minorPcb := queueToSort.RetrieveByIndex(j + 1)
-
-				queueToSort.Dequeue(majorPcb)
-				queueToSort.Dequeue(minorPcb)
-
-				queueToSort.InsertByIndex(minorPcb, j)
-				queueToSort.InsertByIndex(majorPcb, j+1)
-			}
-		}
+	if queueToSort.Len() <= 1 {
+		return
 	}
+
+	// Extraer todos los procesos para ordenarlos eficientemente
+	processes := queueToSort.RetrieveItems()
+
+	// Ordenar usando sort.Slice (implementación de introsort - O(n log n))
+	sort.Slice(processes, func(i, j int) bool {
+		est1 := estHelper.BuildPcbEstimation(processes[i])
+		est2 := estHelper.BuildPcbEstimation(processes[j])
+		return est1 < est2
+	})
 }

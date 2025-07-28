@@ -14,23 +14,23 @@ import (
 	"time"
 )
 
-func DefaultMiddleTermSchedulerStrategyFactory(newsChannel chan dto.SchedulerNew) *DefaultMiddleTermSchedulerStrategy {
+func DefaultMiddleTermSchedulerStrategyFactory(taskQueue *queue.SchedulerTaskQueue) *DefaultMiddleTermSchedulerStrategy {
 	return newDefaultMiddleTermSchedulerStrategy(
 		repo.MemoryRepositoryFactory(),
-		newsChannel,
+		taskQueue,
 	)
 }
 
-func newDefaultMiddleTermSchedulerStrategy(memoryRepository repository.BaseMemoryRepository, newChannel chan dto.SchedulerNew) *DefaultMiddleTermSchedulerStrategy {
+func newDefaultMiddleTermSchedulerStrategy(memoryRepository repository.BaseMemoryRepository, middleTermTaskQueue *queue.SchedulerTaskQueue) *DefaultMiddleTermSchedulerStrategy {
 	return &DefaultMiddleTermSchedulerStrategy{
-		memoryRepository: memoryRepository,
-		newChannel:       newChannel,
+		memoryRepository:    memoryRepository,
+		middleTermTaskQueue: middleTermTaskQueue,
 	}
 }
 
 type DefaultMiddleTermSchedulerStrategy struct {
 	memoryRepository       repository.BaseMemoryRepository
-	newChannel             chan dto.SchedulerNew
+	middleTermTaskQueue    *queue.SchedulerTaskQueue
 	blockedProcessQueue    *queue.ProcessQueue
 	susBlockedProcessQueue *queue.ProcessQueue
 	susReadyProcessQueue   *queue.ProcessQueue

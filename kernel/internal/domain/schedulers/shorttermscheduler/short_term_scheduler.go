@@ -3,6 +3,11 @@ package shorttermscheduler
 import (
 	"context"
 	"fmt"
+	"sync"
+	"time"
+
+	"strconv"
+
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
@@ -10,7 +15,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
-	"strconv"
 )
 
 func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
@@ -27,6 +31,10 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 		exitBlockedProcessQueue:      data.ExitBlockedProcessQueue,
 		schedulerTasks:               data.SchedulerTask,
 		blockedProcessByIoQueue:      blockedProcessByIo,
+
+		// IO Timeout management
+		ioTimeouts:      make(map[int]*time.Timer),
+		ioTimeoutsMutex: &sync.RWMutex{},
 	}
 }
 
@@ -43,6 +51,10 @@ type ShortTermScheduler struct {
 
 	// Procesos bloqueados por dispositivo io
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
+
+	// IO Timeout management
+	ioTimeouts      map[int]*time.Timer // Map PID -> Timer for IO operations
+	ioTimeoutsMutex *sync.RWMutex       // Mutex to protect ioTimeouts map
 }
 
 func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
@@ -61,7 +73,7 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 		case <-scheduler.schedulerTasks.AvailableItems:
 			nextTask := scheduler.schedulerTasks.Peek()
 			if nextTask == nil {
-				return
+				continue
 			}
 			scheduler.schedulerTasks.Dequeue(nextTask)
 
@@ -69,9 +81,11 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			case enum.ProcessStatusExec: // Exec --> Blocked
 				if nextTask.IoRequest != nil {
 					scheduler.performIoRequest(nextTask.IoRequest)
+					continue
 				}
 				if nextTask.DumpMemoryRequested {
 					scheduler.performDumpMemory(nextTask.PID)
+					continue
 				}
 			case enum.ProcessStatusBlocked: // Blocked --> Ready
 				scheduler.unblockProcess(nextTask.PID)
@@ -81,7 +95,6 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			shortTermStrategy.PerformExecProcessOperation()
 		}
 	}
-
 }
 
 func (scheduler *ShortTermScheduler) retrieveSchedulerStrategy(strategyType enum.SchedulerAlgorithm) SchedulerShortTermStrategy {
@@ -140,6 +153,9 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	scheduler.blockedProcessQueue.Mu.Unlock()
 	scheduler.blockedProcessQueue.ItemReleased()
 
+	// ✅ NUEVO: Iniciar timeout para la operación de IO
+	scheduler.startIoTimeout(ioRequest.PID, ioRequest.DeviceName)
+
 	// Emite novedad para que siga con la ejecucion de otros procesos en ready
 	scheduler.readyProcessQueue.ItemReleased()
 }
@@ -153,6 +169,9 @@ func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
 		scheduler.blockedProcessQueue.ItemReleased()
 		return
 	}
+
+	scheduler.cancelIoTimeout(PID)
+
 	scheduler.blockedProcessQueue.Dequeue(processToReady)
 	scheduler.blockedProcessQueue.Mu.Unlock()
 
@@ -161,6 +180,7 @@ func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
 	scheduler.readyProcessQueue.Enqueue(processToReady)
 	scheduler.readyProcessQueue.Mu.Unlock()
 
+	shared.Logger().Info(fmt.Sprintf("## PID: %d - Desbloqueado exitosamente de IO", PID))
 	scheduler.readyProcessQueue.ItemReleased()
 }
 
@@ -196,6 +216,8 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 }
 
 func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
+	scheduler.cancelIoTimeout(PID)
+
 	scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
 		PID:          PID,
 		ActualStatus: enum.ProcessStatusExec,
@@ -205,10 +227,9 @@ func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
 	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID: %d was force to exit", PID))
 }
 
+// PerformExecProcessOperation It takes the next proceses in ready
+// queue and change its status to "Exec". Then it dispatches the pcb to cpu
 func (scheduler *ShortTermScheduler) scheduleAvailableCpus(strategy SchedulerShortTermStrategy) {
-	scheduler.readyProcessQueue.Mu.Lock()
-	defer scheduler.readyProcessQueue.Mu.Unlock()
-
 	for {
 		serviceLocator := servicelocator.GetServiceLocator()
 		if !serviceLocator.HasAvailableCpus() {
@@ -243,7 +264,10 @@ func (scheduler *ShortTermScheduler) scheduleAvailableCpus(strategy SchedulerSho
 		}
 
 		// Ready --> Exec
+		scheduler.readyProcessQueue.Mu.Lock()
 		scheduler.readyProcessQueue.Dequeue(processToExecute)
+		scheduler.readyProcessQueue.Mu.Unlock()
+
 		processToExecute.ChangeStatus(enum.ProcessStatusExec)
 
 		scheduler.execProcessQueue.Mu.Lock()
@@ -251,4 +275,78 @@ func (scheduler *ShortTermScheduler) scheduleAvailableCpus(strategy SchedulerSho
 		scheduler.execProcessQueue.Mu.Unlock()
 		scheduler.execProcessQueue.ItemReleased()
 	}
+}
+
+// startIoTimeout starts a timeout for an IO operation
+func (scheduler *ShortTermScheduler) startIoTimeout(pid int, deviceName string) {
+	scheduler.ioTimeoutsMutex.Lock()
+	defer scheduler.ioTimeoutsMutex.Unlock()
+
+	// Cancel existing timeout if any
+	if existingTimer, exists := scheduler.ioTimeouts[pid]; exists {
+		existingTimer.Stop()
+		delete(scheduler.ioTimeouts, pid)
+	}
+
+	// Create new timeout
+	timer := time.AfterFunc(ioOperationTimeout, func() {
+		shared.Logger().ScreenLogger().Error(
+			fmt.Sprintf("IO Timeout: PID %d no recibió respuesta de dispositivo %s en %v - terminando proceso",
+				pid, deviceName, ioOperationTimeout))
+
+		// Remove from blocked processes and force exit
+		scheduler.removeBlockedProcessAndExit(pid)
+
+		// Clean up timeout
+		scheduler.ioTimeoutsMutex.Lock()
+		delete(scheduler.ioTimeouts, pid)
+		scheduler.ioTimeoutsMutex.Unlock()
+	})
+
+	scheduler.ioTimeouts[pid] = timer
+}
+
+// cancelIoTimeout cancels an IO timeout if it exists
+func (scheduler *ShortTermScheduler) cancelIoTimeout(pid int) {
+	scheduler.ioTimeoutsMutex.Lock()
+	defer scheduler.ioTimeoutsMutex.Unlock()
+
+	if timer, exists := scheduler.ioTimeouts[pid]; exists {
+		timer.Stop()
+		delete(scheduler.ioTimeouts, pid)
+	}
+}
+
+// removeBlockedProcessAndExit removes a process from blocked queue and forces it to exit
+func (scheduler *ShortTermScheduler) removeBlockedProcessAndExit(pid int) {
+	// Try to find and remove from blocked queue
+	scheduler.blockedProcessQueue.Mu.Lock()
+	processToExit := scheduler.blockedProcessQueue.FindByPID(pid)
+	if processToExit != nil {
+		scheduler.blockedProcessQueue.Dequeue(processToExit)
+		shared.Logger().Info(fmt.Sprintf("## PID: %d - Terminado por timeout de IO", pid))
+	}
+	scheduler.blockedProcessQueue.Mu.Unlock()
+
+	// Force exit the process (this will also cancel the timeout)
+	if processToExit != nil {
+		scheduler.forceExitProcess(pid)
+		// Enable CPU instance that was being used
+		servicelocator.GetServiceLocator().EnableCpuInstance(pid)
+	}
+}
+
+// cleanupAllIoTimeouts cancels all active IO timeouts (useful for cleanup)
+func (scheduler *ShortTermScheduler) cleanupAllIoTimeouts() {
+	scheduler.ioTimeoutsMutex.Lock()
+	defer scheduler.ioTimeoutsMutex.Unlock()
+
+	for pid, timer := range scheduler.ioTimeouts {
+		timer.Stop()
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("IO Timeout limpiado para PID %d", pid))
+	}
+
+	// Clear the map
+	scheduler.ioTimeouts = make(map[int]*time.Timer)
+	shared.Logger().ScreenLogger().Debug("Todos los timeouts de IO han sido limpiados")
 }

@@ -2,6 +2,10 @@ package shorttermscheduler
 
 import (
 	"fmt"
+	"strconv"
+	"sync"
+	"time"
+
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
@@ -10,7 +14,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
-	"strconv"
 )
 
 func SjfWithRemovalShortTermStrategyFactory() *SjfWithRemovalShortTermStrategy {
@@ -24,9 +27,13 @@ func SjfWithRemovalShortTermStrategyFactory() *SjfWithRemovalShortTermStrategy {
 }
 
 func newSjfWithRemovalShortTermStrategy(estimationHelper *helpers.EstimationHelper) *SjfWithRemovalShortTermStrategy {
-
 	return &SjfWithRemovalShortTermStrategy{
-		estimationHelper: estimationHelper,
+		estimationHelper:   estimationHelper,
+		queueIsSorted:      false,
+		estimationCache:    make(map[int]float64),
+		lastPreemption:     time.Time{},
+		preemptionCooldown: defaultCooldownDuration,
+		mu:                 &sync.RWMutex{},
 	}
 }
 
@@ -41,6 +48,13 @@ type SjfWithRemovalShortTermStrategy struct {
 	execProcessQueue    *queue.ProcessQueue
 
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
+
+	// Optimizaciones máximas
+	queueIsSorted      bool
+	estimationCache    map[int]float64 // Cache de estimaciones
+	lastPreemption     time.Time       // Timestamp del último desalojo
+	preemptionCooldown time.Duration   // Cooldown entre desalojos
+	mu                 *sync.RWMutex   // Mutex para cache
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
@@ -51,67 +65,86 @@ func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialD
 	sjf.interruptConfirmationChannel = data.InterruptConfirmationChan
 }
 
-func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
-	sjf.readyProcessQueue.WaitForItems()
-	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+// getCachedEstimation Gets estimation from cache. If it doesn't exist, it will be calculated
+func (sjf *SjfWithRemovalShortTermStrategy) getCachedEstimation(pcb *entity.PCB) float64 {
+	sjf.mu.RLock()
+	if cached, exists := sjf.estimationCache[pcb.PID]; exists {
+		sjf.mu.RUnlock()
+		return cached
+	}
+	sjf.mu.RUnlock()
 
-	// 1. Tomar el primero de la cola de ready
-	bestEstimationProcess := sjf.readyProcessQueue.Peek()
-	sjf.readyProcessQueue.Mu.Unlock()
-	if bestEstimationProcess == nil {
-		sjf.readyProcessQueue.ItemReleased()
+	// Calcular nueva estimación
+	estimation := sjf.estimationHelper.BuildPcbEstimation(pcb)
+
+	sjf.mu.Lock()
+	sjf.estimationCache[pcb.PID] = estimation
+	sjf.mu.Unlock()
+
+	return estimation
+}
+
+// invalidateCache Clears estimation caches
+func (sjf *SjfWithRemovalShortTermStrategy) invalidateCache(pid int) {
+	sjf.mu.Lock()
+	delete(sjf.estimationCache, pid)
+	sjf.mu.Unlock()
+}
+
+func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
+	// Early return si estamos en cooldown
+	if time.Since(sjf.lastPreemption) < sjf.preemptionCooldown {
 		return
 	}
 
-	// 2. Si hay cpus disponibles ejecuto nuevos procesos
-	if servicelocator.GetServiceLocator().HasAvailableCpus() {
-		// 2.5 Lo despacho y muevo ese proceso a ejecucion
-		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
-		if cpuInstance == nil {
-			shared.Logger().ScreenLogger().Debug("there is no cpu available to dispatch process with PID: ", bestEstimationProcess.PID)
-			sjf.readyProcessQueue.ItemReleased()
-			return
-		}
+	sjf.readyProcessQueue.Mu.Lock()
+	defer sjf.readyProcessQueue.Mu.Unlock()
 
-		if err := sjf.dispatchProcessToCpu(cpuInstance, bestEstimationProcess); err != nil {
-			sjf.readyProcessQueue.ItemReleased()
-			return
-		}
-
-		sjf.readyProcessQueue.Mu.Lock()
-		sjf.readyProcessQueue.Dequeue(bestEstimationProcess)
-		sjf.readyProcessQueue.Mu.Unlock()
-
-		bestEstimationProcess.ChangeStatus(enum.ProcessStatusExec)
-
-		sjf.execProcessQueue.Mu.Lock()
-		sjf.execProcessQueue.Enqueue(bestEstimationProcess)
-		sjf.execProcessQueue.Mu.Unlock()
-		sjf.execProcessQueue.ItemReleased()
-
+	// Early return si no hay procesos suficientes
+	if sjf.readyProcessQueue.Len() == 0 {
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
 	processInExecution := sjf.execProcessQueue.Peek()
 	if processInExecution == nil {
-		shared.Logger().ScreenLogger().Debug("there is no process in execution queue")
-		sjf.newsChannel <- dto.SchedulerNew{
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-		}
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
-	// 3. Comparar su ultima estimacion
-	bestEst := sjf.estimationHelper.BuildPcbEstimation(bestEstimationProcess)
-	currentEst := sjf.estimationHelper.BuildPcbEstimation(processInExecution)
+	// Solo ordenar si es necesario
+	if sjf.readyProcessQueue.Len() > 1 && !sjf.queueIsSorted {
+		sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+		sjf.queueIsSorted = true
+	}
+
+	bestEstimationProcess := sjf.readyProcessQueue.Peek()
+	if bestEstimationProcess == nil {
+		sjf.readyProcessQueue.ItemReleased()
+		return
+	}
+
+	// Usar cache para estimaciones
+	bestEst := sjf.getCachedEstimation(bestEstimationProcess)
+	currentEst := sjf.getCachedEstimation(processInExecution)
+
+	// Early return si no vale la pena el desalojo
 	if bestEst >= currentEst {
 		sjf.readyProcessQueue.ItemReleased()
-		sjf.execProcessQueue.ItemReleased()
 		return
 	}
 
-	// 4. Se desaloja el proceso en ejecucion --> llamado al repo de cpu
+	// Verificar si la diferencia justifica el desalojo
+	if (currentEst-bestEst)/currentEst < interruptionThreshold {
+		sjf.readyProcessQueue.ItemReleased()
+		return
+	}
+
+	// Proceder con el desalojo
+	sjf.performInterruption(processInExecution, bestEstimationProcess)
+}
+
+func (sjf *SjfWithRemovalShortTermStrategy) performInterruption(processInExecution, bestEstimationProcess *entity.PCB) {
 	interruptRequest := &dto.InterruptRequest{
 		PID:              processInExecution.PID,
 		InterruptMessage: "best estimated process has come",
@@ -122,65 +155,88 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 	if err := usedCpuInstance.SendInterrupt(interruptRequest); err != nil {
 		shared.Logger().ScreenLogger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
-		sjf.readyProcessQueue.Mu.Unlock()
-		sjf.newsChannel <- dto.SchedulerNew{
-			PID:          bestEstimationProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
-		return
-	}
-
-	// 4.1 Espera la confirmacion de cpu de que desalojo correctamente
-	sjf.WaitForInterruptConfirmation()
-
-	shared.Logger().Info(fmt.Sprintf("## (PID %d) - Desalojado por algoritmo SJF", processInExecution.PID))
-
-	// 4.2 Remplazo el pid que usa el cpu del que fue interrumpido
-	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
-
-	// 5. El proceso viejo lo cambio a ready y lo encolo en la ready
-	sjf.execProcessQueue.Mu.Lock()
-	sjf.execProcessQueue.Dequeue(processInExecution)
-	sjf.execProcessQueue.Mu.Unlock()
-
-	processInExecution.ChangeStatus(enum.ProcessStatusReady)
-	sjf.readyProcessQueue.Mu.Lock()
-	sjf.readyProcessQueue.Enqueue(processInExecution)
-	sjf.readyProcessQueue.Mu.Unlock()
-	sjf.readyProcessQueue.ItemReleased()
-
-	// 6. Cuando el cpu conteste exitosamente, despacho el proceso nuevo.
-	if dispatchErr := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); dispatchErr != nil {
-		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error dispatching a process with pid %s after remove another from cpu", strconv.Itoa(bestEstimationProcess.PID)))
-		sjf.newsChannel <- dto.SchedulerNew{
-			PID:          bestEstimationProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
 		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
+	// Actualizar timestamp de último desalojo
+	sjf.lastPreemption = time.Now()
+
+	// Crear goroutine para manejar el desalojo de forma asíncrona
+	sjf.handleInterruptionResponse(processInExecution, bestEstimationProcess, usedCpuInstance)
+
+	sjf.readyProcessQueue.ItemReleased()
+}
+
+func (sjf *SjfWithRemovalShortTermStrategy) handleInterruptionResponse(processInExecution, bestEstimationProcess *entity.PCB, usedCpuInstance repository.BaseCpuRepository) {
+	// Esperar confirmación con timeout
+	if !sjf.waitForInterruptConfirmationNonBlocking() {
+		return // Timeout o error
+	}
+
+	shared.Logger().Info(fmt.Sprintf("## (PID %d) - Desalojado por algoritmo SJF", processInExecution.PID))
+
+	serviceLocator := servicelocator.GetServiceLocator()
+	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
+
+	// Mover proceso a ready de forma thread-safe
+	sjf.moveProcessToReady(processInExecution)
+
+	// Despachar nuevo proceso
+	if err := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); err != nil {
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error dispatching process after preemption: %s", err.Error()))
+		return
+	}
+
+	// Mover proceso a exec de forma thread-safe
+	sjf.moveProcessToExec(bestEstimationProcess)
+}
+
+func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToReady(process *entity.PCB) {
+	sjf.execProcessQueue.Mu.Lock()
+	sjf.execProcessQueue.Dequeue(process)
+	sjf.execProcessQueue.Mu.Unlock()
+
+	process.ChangeStatus(enum.ProcessStatusReady)
+
 	sjf.readyProcessQueue.Mu.Lock()
-	sjf.readyProcessQueue.Dequeue(bestEstimationProcess)
+	sjf.readyProcessQueue.Enqueue(process)
+	sjf.queueIsSorted = false
 	sjf.readyProcessQueue.Mu.Unlock()
 
-	bestEstimationProcess.ChangeStatus(enum.ProcessStatusExec)
+	// Invalidar cache del proceso movido
+	sjf.invalidateCache(process.PID)
+	sjf.readyProcessQueue.ItemReleased()
+}
+
+func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToExec(process *entity.PCB) {
+	sjf.readyProcessQueue.Mu.Lock()
+	sjf.readyProcessQueue.Dequeue(process)
+	sjf.queueIsSorted = false
+	sjf.readyProcessQueue.Mu.Unlock()
+
+	process.ChangeStatus(enum.ProcessStatusExec)
 
 	sjf.execProcessQueue.Mu.Lock()
-	sjf.execProcessQueue.Enqueue(bestEstimationProcess)
+	sjf.execProcessQueue.Enqueue(process)
 	sjf.execProcessQueue.Mu.Unlock()
+
+	// Invalidar cache del proceso movido
+	sjf.invalidateCache(process.PID)
 	sjf.execProcessQueue.ItemReleased()
 }
 
-func (sjf *SjfWithRemovalShortTermStrategy) WaitForInterruptConfirmation() {
+func (sjf *SjfWithRemovalShortTermStrategy) waitForInterruptConfirmationNonBlocking() bool {
+	timeout := time.NewTimer(defaultInterruptConfirmationTimeOut)
+	defer timeout.Stop()
+
 	select {
 	case pidConfirmation := <-sjf.interruptConfirmationChannel:
-		shared.Logger().Info(fmt.Sprintf("Confirmacion de PID %d interruptido recibida", pidConfirmation))
-		return
+		shared.Logger().Info(fmt.Sprintf("confirmacion de PID %d interruptido recibida", pidConfirmation))
+		return true
+	case <-timeout.C:
+		shared.Logger().ScreenLogger().Error("timeout esperando confirmacion de interrupcion de CPU")
+		return false
 	}
 }
 
@@ -198,12 +254,20 @@ func (sjf *SjfWithRemovalShortTermStrategy) dispatchProcessToCpu(cpuInstance rep
 	return nil
 }
 
-// RetrieveNextProcessToExecute It retrieves the best estimated process in ready process queue.
+// RetrieveNextProcessToExecute optimizado con cache
 func (sjf *SjfWithRemovalShortTermStrategy) RetrieveNextProcessToExecute() *entity.PCB {
 	sjf.readyProcessQueue.Mu.Lock()
 	defer sjf.readyProcessQueue.Mu.Unlock()
 
-	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+	if sjf.readyProcessQueue.Len() == 0 {
+		return nil
+	}
+
+	// Solo ordenar si es necesario
+	if !sjf.queueIsSorted && sjf.readyProcessQueue.Len() > 1 {
+		sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+		sjf.queueIsSorted = true
+	}
 
 	return sjf.readyProcessQueue.Peek()
 }

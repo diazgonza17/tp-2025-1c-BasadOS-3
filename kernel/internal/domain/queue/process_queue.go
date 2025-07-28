@@ -121,10 +121,14 @@ func (pq *ProcessQueue) RetrieveSmallerPCB() *entity.PCB {
 	return pq.items[minIdx]
 }
 
-func (pq *ProcessQueue) RetrieveAll() map[int]string {
+func (pq *ProcessQueue) RetrieveItemsMap() map[int]string {
 	result := make(map[int]string)
 	for _, pcb := range pq.items {
 		result[pcb.PID] = fmt.Sprintf("PID: %d, PC: %d, STATUS: %s", pcb.PID, pcb.PC, pcb.Status.String())
 	}
 	return result
+}
+
+func (pq *ProcessQueue) RetrieveItems() []*entity.PCB {
+	return pq.items
 }
