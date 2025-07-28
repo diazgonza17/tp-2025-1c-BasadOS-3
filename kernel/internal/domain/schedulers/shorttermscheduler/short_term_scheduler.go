@@ -304,9 +304,6 @@ func (scheduler *ShortTermScheduler) startIoTimeout(pid int, deviceName string) 
 	})
 
 	scheduler.ioTimeouts[pid] = timer
-	shared.Logger().ScreenLogger().Debug(
-		fmt.Sprintf("IO Timeout iniciado para PID %d en dispositivo %s (timeout: %v)",
-			pid, deviceName, ioOperationTimeout))
 }
 
 // cancelIoTimeout cancels an IO timeout if it exists
@@ -317,7 +314,6 @@ func (scheduler *ShortTermScheduler) cancelIoTimeout(pid int) {
 	if timer, exists := scheduler.ioTimeouts[pid]; exists {
 		timer.Stop()
 		delete(scheduler.ioTimeouts, pid)
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("IO Timeout cancelado para PID %d", pid))
 	}
 }
 
