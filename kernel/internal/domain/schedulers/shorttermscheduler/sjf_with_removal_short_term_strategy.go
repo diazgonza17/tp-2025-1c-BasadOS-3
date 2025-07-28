@@ -2,6 +2,9 @@ package shorttermscheduler
 
 import (
 	"fmt"
+	"strconv"
+	"time"
+
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
@@ -10,7 +13,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
-	"strconv"
 )
 
 func SjfWithRemovalShortTermStrategyFactory() *SjfWithRemovalShortTermStrategy {
@@ -27,6 +29,7 @@ func newSjfWithRemovalShortTermStrategy(estimationHelper *helpers.EstimationHelp
 
 	return &SjfWithRemovalShortTermStrategy{
 		estimationHelper: estimationHelper,
+		queueIsSorted:    false,
 	}
 }
 
@@ -41,6 +44,9 @@ type SjfWithRemovalShortTermStrategy struct {
 	execProcessQueue    *queue.ProcessQueue
 
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
+
+	// Flag para evitar ordenamientos redundantes
+	queueIsSorted bool
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
@@ -55,7 +61,11 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	sjf.readyProcessQueue.Mu.Lock()
 	defer sjf.readyProcessQueue.Mu.Unlock()
 
-	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+	// Solo ordenar si hay más de un proceso y no está ordenada
+	if sjf.readyProcessQueue.Len() > 1 && !sjf.queueIsSorted {
+		sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+		sjf.queueIsSorted = true
+	}
 
 	// 1. Tomar el primero de la cola de ready
 	bestEstimationProcess := sjf.readyProcessQueue.Peek()
@@ -97,7 +107,10 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	}
 
 	// 4.1 Espera la confirmacion de cpu de que desalojo correctamente
+	// Liberar el lock antes de esperar para evitar deadlocks
+	sjf.readyProcessQueue.Mu.Unlock()
 	sjf.WaitForInterruptConfirmation()
+	sjf.readyProcessQueue.Mu.Lock()
 
 	shared.Logger().Info(fmt.Sprintf("## (PID %d) - Desalojado por algoritmo SJF", processInExecution.PID))
 
@@ -111,6 +124,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 	processInExecution.ChangeStatus(enum.ProcessStatusReady)
 	sjf.readyProcessQueue.Enqueue(processInExecution)
+	sjf.queueIsSorted = false // Invalidar el ordenamiento al agregar un proceso
 	sjf.readyProcessQueue.ItemReleased()
 
 	// 6. Despacho el proceso nuevo.
@@ -121,6 +135,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	}
 
 	sjf.readyProcessQueue.Dequeue(bestEstimationProcess)
+	sjf.queueIsSorted = false // Invalidar el ordenamiento al remover un proceso
 
 	bestEstimationProcess.ChangeStatus(enum.ProcessStatusExec)
 
@@ -131,9 +146,15 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) WaitForInterruptConfirmation() {
+	timeout := time.NewTimer(15 * time.Second) // Timeout de 15 segundos
+	defer timeout.Stop()
+
 	select {
 	case pidConfirmation := <-sjf.interruptConfirmationChannel:
 		shared.Logger().Info(fmt.Sprintf("Confirmacion de PID %d interruptido recibida", pidConfirmation))
+		return
+	case <-timeout.C:
+		shared.Logger().ScreenLogger().Error("Timeout esperando confirmacion de interrupcion de CPU")
 		return
 	}
 }
@@ -157,7 +178,11 @@ func (sjf *SjfWithRemovalShortTermStrategy) RetrieveNextProcessToExecute() *enti
 	sjf.readyProcessQueue.Mu.Lock()
 	defer sjf.readyProcessQueue.Mu.Unlock()
 
-	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+	// Solo ordenar si no está ordenada y hay más de un proceso
+	if !sjf.queueIsSorted && sjf.readyProcessQueue.Len() > 1 {
+		sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
+		sjf.queueIsSorted = true
+	}
 
 	return sjf.readyProcessQueue.Peek()
 }
