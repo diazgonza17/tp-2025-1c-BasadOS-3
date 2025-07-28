@@ -20,6 +20,9 @@ type InitialData struct {
 	// Channels News
 	LongTermSchedulerNews  chan dto.SchedulerNew
 	ShortTermSchedulerNews chan dto.SchedulerNew
+
+	// Task queue
+	LongTermSchedulerTasks *queue.SchedulerTaskQueue
 }
 type StrategyInitialData struct {
 	NewsChannel            chan dto.SchedulerNew

@@ -53,6 +53,8 @@ func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialD
 
 func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	sjf.readyProcessQueue.WaitForItems()
+	defer sjf.readyProcessQueue.Mu.Unlock()
+
 	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
 
 	// 1. Tomar el primero de la cola de ready
@@ -63,42 +65,11 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
-	// 2. Si hay cpus disponibles ejecuto nuevos procesos
-	if servicelocator.GetServiceLocator().HasAvailableCpus() {
-		// 2.5 Lo despacho y muevo ese proceso a ejecucion
-		cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(bestEstimationProcess.PID)
-		if cpuInstance == nil {
-			shared.Logger().ScreenLogger().Debug("there is no cpu available to dispatch process with PID: ", bestEstimationProcess.PID)
-			sjf.readyProcessQueue.ItemReleased()
-			return
-		}
-
-		if err := sjf.dispatchProcessToCpu(cpuInstance, bestEstimationProcess); err != nil {
-			sjf.readyProcessQueue.ItemReleased()
-			return
-		}
-
-		sjf.readyProcessQueue.Mu.Lock()
-		sjf.readyProcessQueue.Dequeue(bestEstimationProcess)
-		sjf.readyProcessQueue.Mu.Unlock()
-
-		bestEstimationProcess.ChangeStatus(enum.ProcessStatusExec)
-
-		sjf.execProcessQueue.Mu.Lock()
-		sjf.execProcessQueue.Enqueue(bestEstimationProcess)
-		sjf.execProcessQueue.Mu.Unlock()
-		sjf.execProcessQueue.ItemReleased()
-
-		return
-	}
-
+	// 2. Tomo el ultimo proceso en entrar en ejecucion
 	processInExecution := sjf.execProcessQueue.Peek()
 	if processInExecution == nil {
 		shared.Logger().ScreenLogger().Debug("there is no process in execution queue")
-		sjf.newsChannel <- dto.SchedulerNew{
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-		}
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -122,13 +93,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 	if err := usedCpuInstance.SendInterrupt(interruptRequest); err != nil {
 		shared.Logger().ScreenLogger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
-		sjf.readyProcessQueue.Mu.Unlock()
-		sjf.newsChannel <- dto.SchedulerNew{
-			PID:          bestEstimationProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
+		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -140,26 +105,18 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 	// 4.2 Remplazo el pid que usa el cpu del que fue interrumpido
 	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
 
-	// 5. El proceso viejo lo cambio a ready y lo encolo en la ready
+	// 5. El proceso viejo lo cambio a ready y lo encolo
 	sjf.execProcessQueue.Mu.Lock()
 	sjf.execProcessQueue.Dequeue(processInExecution)
 	sjf.execProcessQueue.Mu.Unlock()
 
 	processInExecution.ChangeStatus(enum.ProcessStatusReady)
-	sjf.readyProcessQueue.Mu.Lock()
 	sjf.readyProcessQueue.Enqueue(processInExecution)
-	sjf.readyProcessQueue.Mu.Unlock()
 	sjf.readyProcessQueue.ItemReleased()
 
-	// 6. Cuando el cpu conteste exitosamente, despacho el proceso nuevo.
+	// 6. Despacho el proceso nuevo.
 	if dispatchErr := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); dispatchErr != nil {
 		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error dispatching a process with pid %s after remove another from cpu", strconv.Itoa(bestEstimationProcess.PID)))
-		sjf.newsChannel <- dto.SchedulerNew{
-			PID:          bestEstimationProcess.PID,
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-			Receiver:     enum.SubModuleShortTermScheduler,
-		}
 		sjf.readyProcessQueue.ItemReleased()
 		return
 	}

@@ -38,10 +38,10 @@ func (spf *SpfLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialData
 
 func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
 	spf.newProcessQueue.WaitForItems()
+	defer spf.newProcessQueue.Mu.Unlock()
 
 	nextProcess := spf.newProcessQueue.RetrieveSmallerPCB()
 	if nextProcess == nil {
-		spf.newProcessQueue.Mu.Unlock()
 		return
 	}
 
@@ -55,23 +55,15 @@ func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
 	err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest)
 	if err != nil {
 		shared.Logger().ScreenLogger().Error("Error requesting new process availability with memory app", err)
-		spf.newProcessQueue.Mu.Unlock()
 		return
 	}
 
 	spf.newProcessQueue.Dequeue(nextProcess)
-	spf.newProcessQueue.Mu.Unlock()
 
 	nextProcess.ChangeStatus(enum.ProcessStatusReady)
 	spf.readyProcessQueue.Mu.Lock()
 	spf.readyProcessQueue.Enqueue(nextProcess)
 	spf.readyProcessQueue.Mu.Unlock()
 
-	spf.shortTermSchedulerNews <- dto.SchedulerNew{
-		PID:          nextProcess.PID,
-		ActualStatus: enum.ProcessStatusReady,
-		NewStatus:    enum.ProcessStatusExec,
-		Receiver:     enum.SubModuleShortTermScheduler,
-	}
 	spf.readyProcessQueue.ItemReleased()
 }
