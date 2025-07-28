@@ -59,7 +59,6 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 	// 1. Tomar el primero de la cola de ready
 	bestEstimationProcess := sjf.readyProcessQueue.Peek()
-	sjf.readyProcessQueue.Mu.Unlock()
 	if bestEstimationProcess == nil {
 		sjf.readyProcessQueue.ItemReleased()
 		return
