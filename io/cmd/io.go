@@ -41,7 +41,7 @@ func main() {
 	defer ioHandler.CloseSemChannel()
 
 	if err := registerIoWithKernel(); err != nil {
-		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error unregistering io device with kernel, error: %s", err))
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error registering io device with kernel, error: %s", err))
 		return
 	}
 

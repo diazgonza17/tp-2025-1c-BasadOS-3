@@ -26,6 +26,10 @@ func (estHelper *EstimationHelper) BuildPcbEstimation(pcb *entity.PCB) float64 {
 }
 
 func (estHelper *EstimationHelper) SortQueue(queueToSort *queue.ProcessQueue) {
+	if queueToSort.Len() == 1 {
+		return
+	}
+
 	n := queueToSort.Len()
 	for i := 0; i < n-1; i++ {
 		for j := 0; j < n-i-1; j++ {
