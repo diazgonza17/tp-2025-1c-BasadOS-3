@@ -52,7 +52,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialD
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
-	sjf.readyProcessQueue.WaitForItems()
+	sjf.readyProcessQueue.Mu.Lock()
 	defer sjf.readyProcessQueue.Mu.Unlock()
 
 	sjf.estimationHelper.SortQueue(sjf.readyProcessQueue)
@@ -121,9 +121,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
-	sjf.readyProcessQueue.Mu.Lock()
 	sjf.readyProcessQueue.Dequeue(bestEstimationProcess)
-	sjf.readyProcessQueue.Mu.Unlock()
 
 	bestEstimationProcess.ChangeStatus(enum.ProcessStatusExec)
 
