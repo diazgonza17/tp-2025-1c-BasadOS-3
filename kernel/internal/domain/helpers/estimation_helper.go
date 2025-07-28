@@ -33,15 +33,7 @@ func (estHelper *EstimationHelper) SortQueue(queueToSort *queue.ProcessQueue) {
 	}
 
 	// Extraer todos los procesos para ordenarlos eficientemente
-	processes := make([]*entity.PCB, 0, queueToSort.Len())
-	for queueToSort.Len() > 0 {
-		process := queueToSort.Peek()
-		if process == nil {
-			break
-		}
-		queueToSort.Dequeue(process)
-		processes = append(processes, process)
-	}
+	processes := queueToSort.RetrieveItems()
 
 	// Ordenar usando sort.Slice (implementación de introsort - O(n log n))
 	sort.Slice(processes, func(i, j int) bool {
@@ -49,9 +41,4 @@ func (estHelper *EstimationHelper) SortQueue(queueToSort *queue.ProcessQueue) {
 		est2 := estHelper.BuildPcbEstimation(processes[j])
 		return est1 < est2
 	})
-
-	// Re-encolar los procesos ordenados
-	for _, process := range processes {
-		queueToSort.Enqueue(process)
-	}
 }
