@@ -170,7 +170,6 @@ func (scheduler *ShortTermScheduler) unblockProcess(PID int) {
 		return
 	}
 
-	// ✅ NUEVO: Cancelar timeout de IO si existe
 	scheduler.cancelIoTimeout(PID)
 
 	scheduler.blockedProcessQueue.Dequeue(processToReady)
@@ -217,7 +216,6 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 }
 
 func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
-	// ✅ NUEVO: Cancelar timeout de IO si existe
 	scheduler.cancelIoTimeout(PID)
 
 	scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
