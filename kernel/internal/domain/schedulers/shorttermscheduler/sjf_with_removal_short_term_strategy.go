@@ -134,8 +134,8 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
-	// Verificar si la diferencia justifica el desalojo (al menos 10% mejor)
-	if (currentEst-bestEst)/currentEst < 0.1 {
+	// Verificar si la diferencia justifica el desalojo
+	if (currentEst-bestEst)/currentEst < interruptionThreshold {
 		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
