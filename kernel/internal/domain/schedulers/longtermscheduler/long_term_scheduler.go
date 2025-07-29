@@ -52,18 +52,26 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 	}
 	strategy.SetupStrategy(strategyInitialData)
 
-	for schedulerNew := range scheduler.newsChannel {
-		switch schedulerNew.ActualStatus {
-		case enum.ProcessStatusNew: // NEW --> READY
+	for {
+		select {
+		case <-scheduler.schedulerTasks.AvailableItems:
+			nextTask := scheduler.schedulerTasks.Peek()
+			if nextTask == nil {
+				return
+			}
+
+			switch nextTask.ActualStatus {
+			case enum.ProcessStatusExec:
+				scheduler.FinalizeProcess(nextTask.PID) // EXEC --> EXIT
+			case enum.ProcessStatusSuspendedReady:
+				scheduler.StartSuspendedReadyProcess() // SUSPENDED_READY --> READY
+			}
+		case <-scheduler.newProcessQueue.AvailableItemsChannel:
 			if scheduler.checkSuspendedProcess() {
 				scheduler.StartSuspendedReadyProcess()
 				break
 			}
-			strategy.StartNewProcess()
-		case enum.ProcessStatusSuspendedReady: // SUSPENDED_READY --> READY
-			scheduler.StartSuspendedReadyProcess()
-		case enum.ProcessStatusExec: // EXEC --> EXIT
-			scheduler.FinalizeProcess(schedulerNew.PID)
+			strategy.StartNewProcess() // NEW --> READY
 		}
 	}
 
@@ -101,12 +109,12 @@ func (scheduler *LongTermScheduler) checkSuspendedProcess() bool {
 }
 
 func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
-	scheduler.execProcessQueue.WaitForItems()
+	scheduler.execProcessQueue.Mu.Lock()
+	defer scheduler.execProcessQueue.Mu.Unlock()
 
 	processToTerminate := scheduler.execProcessQueue.FindByPID(PID)
 	if processToTerminate == nil {
 		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("no a process with PID: %d in EXEC queue", PID))
-		scheduler.execProcessQueue.Mu.Unlock()
 		scheduler.execProcessQueue.ItemReleased()
 		return
 	}
@@ -122,7 +130,6 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	}
 
 	scheduler.execProcessQueue.Dequeue(processToTerminate)
-	scheduler.execProcessQueue.Mu.Unlock()
 	processToTerminate.ChangeStatus(enum.ProcessStatusExit)
 
 	servicelocator.GetServiceLocator().EnableCpuInstance(PID)
@@ -135,10 +142,7 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - finaliza el proceso")
 	processToTerminate.LogMetrics()
 
-	scheduler.newsChannel <- dto.SchedulerNew{
-		ActualStatus: enum.ProcessStatusNew,
-		NewStatus:    enum.ProcessStatusReady,
-	}
+	// TODO: Agregar que siga metiendo procesos NEW --> READY
 	scheduler.readyProcessQueue.ItemReleased()
 }
 

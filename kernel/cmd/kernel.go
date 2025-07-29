@@ -139,6 +139,7 @@ func main() {
 		InterruptConfirmationChan: interruptConfirmationChannel,
 		MiddleTermTasksQueue:      middleTermSchedulerTaskQueue,
 		ShortTermTasksQueue:       shortTermSchedulerTaskQueue,
+		LongTermTaskQueue:         longTermSchedulerTaskQueue,
 	}
 	kernelIp := shared.GetKernelConfig().IpKernel
 	kernelPort := shared.GetKernelConfig().PortKernel
