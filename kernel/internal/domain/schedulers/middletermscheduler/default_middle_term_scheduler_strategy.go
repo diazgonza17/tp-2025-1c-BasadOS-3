@@ -34,19 +34,19 @@ type DefaultMiddleTermSchedulerStrategy struct {
 	blockedProcessQueue    *queue.ProcessQueue
 	susBlockedProcessQueue *queue.ProcessQueue
 	susReadyProcessQueue   *queue.ProcessQueue
-	longTermSchedulerNews  chan dto.SchedulerNew
+	longTermSchedulerTasks *queue.SchedulerTaskQueue
 }
 
 func (strategy *DefaultMiddleTermSchedulerStrategy) SetupStrategy(
 	blockedProcessQueue *queue.ProcessQueue,
 	susBlockedProcessQueue *queue.ProcessQueue,
 	susReadyProcessQueue *queue.ProcessQueue,
-	longTermScheduler chan dto.SchedulerNew,
+	longTermSchedulerTasks *queue.SchedulerTaskQueue,
 ) {
 	strategy.susReadyProcessQueue = susReadyProcessQueue
 	strategy.susBlockedProcessQueue = susBlockedProcessQueue
 	strategy.blockedProcessQueue = blockedProcessQueue
-	strategy.longTermSchedulerNews = longTermScheduler
+	strategy.longTermSchedulerTasks = longTermSchedulerTasks
 }
 
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int) {
@@ -112,12 +112,10 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(
 	strategy.susReadyProcessQueue.Mu.Unlock()
 	strategy.susReadyProcessQueue.ItemReleased()
 
-	longTermNew := dto.SchedulerNew{
+	suspendedReadyTask := &dto.SchedulerTask{
 		PID:          PID,
-		ActualStatus: pcb.Status,
+		ActualStatus: enum.ProcessStatusSuspendedReady,
 		NewStatus:    enum.ProcessStatusReady,
-		Receiver:     enum.SubModuleLongTermScheduler,
 	}
-
-	go func() { strategy.longTermSchedulerNews <- longTermNew }()
+	strategy.longTermSchedulerTasks.Enqueue(suspendedReadyTask)
 }

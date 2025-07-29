@@ -24,16 +24,12 @@ type FifoLongTermSchedulerStrategy struct {
 	newProcessQueue   *queue.ProcessQueue
 	readyProcessQueue *queue.ProcessQueue
 
-	memoryRepository       repository.BaseMemoryRepository
-	newsChannel            chan dto.SchedulerNew
-	shortTermSchedulerNews chan dto.SchedulerNew
+	memoryRepository repository.BaseMemoryRepository
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialData) {
-	fifo.newsChannel = data.NewsChannel
 	fifo.newProcessQueue = data.NewProcessQueue
 	fifo.readyProcessQueue = data.ReadyProcessQueue
-	fifo.shortTermSchedulerNews = data.ShortTermSchedulerNews
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
@@ -54,7 +50,7 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 
 	if err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil {
 		shared.Logger().ScreenLogger().Debug("error requesting new process availability with memory app", err)
-		// TODO: Agregar reencolado de la tarea (hay que agregar la task queue a la estrategia)
+		fifo.newProcessQueue.ItemReleased()
 		return
 	}
 
