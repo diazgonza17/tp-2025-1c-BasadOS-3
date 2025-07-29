@@ -54,7 +54,7 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 	}
 
 	if err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil {
-		shared.Logger().ScreenLogger().Error("Error requesting new process availability with memory app", err)
+		shared.Logger().ScreenLogger().Debug("error requesting new process availability with memory app", err)
 		return
 	}
 
