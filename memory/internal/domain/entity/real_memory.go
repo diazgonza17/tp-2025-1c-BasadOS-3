@@ -149,3 +149,14 @@ func (realMemory *RealMemory) WriteFrameData(frameIndex int, data []byte) error 
 	copy(realMemory.data[start:], data)
 	return nil
 }
+
+func (realMemory *RealMemory) GetPIDs() []int {
+	realMemory.mutex.Lock()
+	defer realMemory.mutex.Unlock()
+
+	pids := make([]int, len(realMemory.frames))
+	for i := range realMemory.pcbRegistry {
+		pids[i] = realMemory.pcbRegistry[i].PID
+	}
+	return pids
+}

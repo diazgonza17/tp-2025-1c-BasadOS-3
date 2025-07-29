@@ -10,7 +10,6 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	repo "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
-	"strconv"
 	"time"
 )
 
@@ -52,7 +51,7 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) SetupStrategy(
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(PID int) {
 	shared.Logger().Info("Suspending process", "PID", PID)
 	defer func() {
-		servicelocator.GetServiceLocator().EnableCpuInstance(PID) // Libera el cpu que fue notificado que se suspendio el pcb
+		servicelocator.GetServiceLocator().EnableCpuInstance(PID)
 	}()
 
 	pcb := strategy.blockedProcessQueue.FindByPID(PID)
@@ -65,10 +64,7 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 		return
 	}
 
-	shared.Logger().ScreenLogger().Debug("Suspending process due to prolonged time in BLOCKED",
-		"PID: "+strconv.Itoa(pcb.PID),
-		"blocked_duration: "+time.Since(*pcb.UpdatedAt).String(),
-	)
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Suspending process due to prolonged time in BLOCKED, PID: %d, BLOCKED_DURATION: %s", pcb.PID, time.Since(*pcb.UpdatedAt).String()))
 
 	strategy.blockedProcessQueue.Dequeue(pcb)
 	pcb.ChangeStatus(enum.ProcessStatusSuspendedBlocked)
@@ -78,20 +74,17 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendBlockProcess(
 	req := &dto.PidDto{
 		PID: pcb.PID,
 	}
-
 	if err := strategy.memoryRepository.InformProcessSuspended(ctx, req); err != nil {
 		shared.Logger().ScreenLogger().Error(fmt.Sprintf("failed to free suspend process in memory PID: %d, error: %s", pcb.PID, err))
 	}
 
-	cpuInstance := servicelocator.GetServiceLocator().RetrieveCpuInstance(pcb.PID)
-	if cpuInstance == nil {
-		shared.Logger().ScreenLogger().Error(fmt.Sprintf("failed to find cpu instance with PID: %d to inform suspend", req.PID))
+	cpuInstances := servicelocator.GetServiceLocator().RetrieveAllCpuInstances()
+	if cpuInstances == nil {
+		shared.Logger().ScreenLogger().Error(fmt.Sprintf("failed to find cpus to inform suspension of PID: %d", req.PID))
 		return
 	}
-	if err := cpuInstance.RequestProcessInfoDeletion(req); err != nil {
-		shared.Logger().ScreenLogger().Error(fmt.Sprintf("failed to request cpu process deletion PID: %d, error: %s", req.PID, err))
-		return
-	}
+
+	strategy.informProcessSuspension(req, cpuInstances)
 }
 
 func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(PID int) {
@@ -118,4 +111,12 @@ func (strategy *DefaultMiddleTermSchedulerStrategy) ChangeToSuspendReadyProcess(
 		NewStatus:    enum.ProcessStatusReady,
 	}
 	strategy.longTermSchedulerTasks.Enqueue(suspendedReadyTask)
+}
+
+func (strategy *DefaultMiddleTermSchedulerStrategy) informProcessSuspension(request *dto.PidDto, cpuInstances []repository.BaseCpuRepository) {
+	for i := range cpuInstances {
+		if err := cpuInstances[i].RequestProcessInfoDeletion(request); err != nil {
+			shared.Logger().ScreenLogger().Error(fmt.Sprintf("failed to request cpu process deletion PID: %d, error: %s", request.PID, err))
+		}
+	}
 }

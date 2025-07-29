@@ -55,6 +55,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 			if nextTask == nil {
 				return
 			}
+			scheduler.schedulerTasks.Dequeue(nextTask)
 
 			switch nextTask.ActualStatus {
 			case enum.ProcessStatusExec:
@@ -110,7 +111,7 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 
 	processToTerminate := scheduler.execProcessQueue.FindByPID(PID)
 	if processToTerminate == nil {
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("no a process with PID: %d in EXEC queue", PID))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("no process with PID: %d in EXEC queue", PID))
 		scheduler.execProcessQueue.ItemReleased()
 		return
 	}

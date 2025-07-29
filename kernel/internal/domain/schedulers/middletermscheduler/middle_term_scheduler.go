@@ -65,6 +65,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler(ctx context.Context) {
 			if nextTask == nil {
 				return
 			}
+			scheduler.middleTermSchedulerTaskQueue.Dequeue(nextTask)
 
 			switch nextTask.ActualStatus {
 			case enum.ProcessStatusBlocked:

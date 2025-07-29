@@ -30,7 +30,7 @@ func (taskQueue *SchedulerTaskQueue) Enqueue(item *dto.SchedulerTask) {
 	defer taskQueue.mu.Unlock()
 
 	taskQueue.items = append(taskQueue.items, item)
-	taskQueue.AvailableItems <- struct{}{}
+	taskQueue.ItemReleased()
 }
 
 func (taskQueue *SchedulerTaskQueue) Dequeue(task *dto.SchedulerTask) bool {

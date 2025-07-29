@@ -68,10 +68,7 @@ func (monitor *MiddleTermMonitor) checkQueueForSuspension() {
 		}
 
 		if timeInBlocked := time.Since(*pcb.UpdatedAt); timeInBlocked > threshold {
-			shared.Logger().ScreenLogger().Debug(
-				fmt.Sprintf("Process over threshold --> index: %d, pid: %d, blocked_time: %v",
-					i, pcb.PID, timeInBlocked),
-			)
+			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Suspension request sent for PID %d", pcb.PID))
 
 			// Enviar notificación para suspensión
 			middleTermTask := &dto.SchedulerTask{
@@ -80,7 +77,6 @@ func (monitor *MiddleTermMonitor) checkQueueForSuspension() {
 				NewStatus:    enum.ProcessStatusSuspendedBlocked,
 			}
 			monitor.middleTermSchedulerTaskQueue.Enqueue(middleTermTask)
-			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Suspension request sent for PID %d", pcb.PID))
 		}
 	}
 }
