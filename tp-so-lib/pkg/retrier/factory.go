@@ -49,7 +49,7 @@ func (f *Factory) CreateHttpClientWithRetryForConnections(baseURL string) *HttpR
 		},
 		NonRetryableErrors: []string{
 			"400",
-			"401", 
+			"401",
 			"403",
 			"404",
 			"422",
@@ -84,7 +84,7 @@ func (f *Factory) WrapExistingClientForConnections(client *gohttpclient.Client) 
 		Logger:          slog.Default(),
 		RetryableErrors: []string{
 			"connection refused",
-			"timeout", 
+			"timeout",
 			"network",
 			"EOF",
 			"broken pipe",
@@ -96,7 +96,7 @@ func (f *Factory) WrapExistingClientForConnections(client *gohttpclient.Client) 
 		NonRetryableErrors: []string{
 			"400",
 			"401",
-			"403", 
+			"403",
 			"404",
 			"422",
 			"not found",

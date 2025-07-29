@@ -2,7 +2,6 @@ package longtermscheduler
 
 import (
 	"context"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -48,8 +47,7 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
 
-	if err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil {
-		shared.Logger().ScreenLogger().Debug("error requesting new process availability with memory app", err)
+	if response, err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil || !response.IsAvailable {
 		fifo.newProcessQueue.ItemReleased()
 		return
 	}
