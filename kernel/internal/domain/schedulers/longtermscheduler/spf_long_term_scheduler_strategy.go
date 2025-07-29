@@ -33,11 +33,12 @@ func (spf *SpfLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialData
 }
 
 func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
-	spf.newProcessQueue.WaitForItems()
+	spf.newProcessQueue.Mu.Lock()
 	defer spf.newProcessQueue.Mu.Unlock()
 
 	nextProcess := spf.newProcessQueue.RetrieveSmallerPCB()
 	if nextProcess == nil {
+		spf.newProcessQueue.ItemReleased()
 		return
 	}
 

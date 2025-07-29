@@ -198,6 +198,13 @@ func (sl *ServiceLocator) HasAvailableCpus() bool {
 	return cpu != nil
 }
 
+func (sl *ServiceLocator) RetrieveAllCpuInstances() []repository.BaseCpuRepository {
+	sl.mu.Lock()
+	defer sl.mu.Unlock()
+
+	return sl.cpuRepositories
+}
+
 func (sl *ServiceLocator) RetrieveAllServices() []string {
 	result := make([]string, len(sl.cpuRepositories))
 

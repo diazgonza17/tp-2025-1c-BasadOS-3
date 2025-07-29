@@ -291,11 +291,8 @@ func (scheduler *ShortTermScheduler) startIoTimeout(pid int, deviceName string) 
 	}
 
 	// Create new timeout
-	timer := time.AfterFunc(ioOperationTimeout, func() {
-		shared.Logger().ScreenLogger().Error(
-			fmt.Sprintf("IO Timeout: PID %d no recibió respuesta de dispositivo %s en %v - terminando proceso",
-				pid, deviceName, ioOperationTimeout))
-
+	timeOut := time.Duration(shared.GetKernelConfig().IoOperationSecondsTimeout) * time.Second
+	timer := time.AfterFunc(timeOut, func() {
 		// Remove from blocked processes and force exit
 		scheduler.removeBlockedProcessAndExit(pid)
 
@@ -323,18 +320,15 @@ func (scheduler *ShortTermScheduler) cancelIoTimeout(pid int) {
 func (scheduler *ShortTermScheduler) removeBlockedProcessAndExit(pid int) {
 	// Try to find and remove from blocked queue
 	scheduler.blockedProcessQueue.Mu.Lock()
+	defer scheduler.blockedProcessQueue.Mu.Unlock()
+
 	processToExit := scheduler.blockedProcessQueue.FindByPID(pid)
 	if processToExit != nil {
 		scheduler.blockedProcessQueue.Dequeue(processToExit)
 		shared.Logger().Info(fmt.Sprintf("## PID: %d - Terminado por timeout de IO", pid))
-	}
-	scheduler.blockedProcessQueue.Mu.Unlock()
 
-	// Force exit the process (this will also cancel the timeout)
-	if processToExit != nil {
+		// Force exit the process (this will also cancel the timeout)
 		scheduler.forceExitProcess(pid)
-		// Enable CPU instance that was being used
-		servicelocator.GetServiceLocator().EnableCpuInstance(pid)
 	}
 }
 
