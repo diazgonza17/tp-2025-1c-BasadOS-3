@@ -2,9 +2,9 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
 	gohttpclient "github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/retrier"
 	"github.com/sisoputnfrba/tp-golang/memory/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/memory/internal/domain/dto"
 	"strconv"
@@ -13,27 +13,27 @@ import (
 func KernelRepositoryFactory() *KernelRepository {
 	kernelDomain := "http://" + shared.GetMemoryConfig().IpKernel + ":" + strconv.Itoa(shared.GetMemoryConfig().PortKernel) + "/kernel"
 	client := gohttpclient.New(kernelDomain)
-	return newKernelRepository(client)
+	
+	// Wrap the client with retry functionality for connection issues
+	factory := retrier.NewFactory()
+	retryClient := factory.WrapExistingClientForConnections(client)
+	
+	return newKernelRepository(retryClient)
 }
-func newKernelRepository(client *gohttpclient.Client) *KernelRepository {
+func newKernelRepository(client *retrier.HttpRetryWrapper) *KernelRepository {
 	return &KernelRepository{
 		httpclient: client,
 	}
 }
 
 type KernelRepository struct {
-	httpclient *gohttpclient.Client
+	httpclient *retrier.HttpRetryWrapper
 }
 
 func (repository *KernelRepository) InformDumpFinalizationStatus(ctx context.Context, request *dto.DumpFinalizationMessage) errorhandler.ApiError {
-	requestBody, err := json.Marshal(request)
-	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Memory repository error", "failed to serialize request body", kernelRepositoryClassName, err)
-	}
-
-	_, err = repository.httpclient.Post(ctx, dumpFinalizationUrl, gohttpclient.WithBody(requestBody))
-	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, "Kernel repository error", "there was an error sending dump finalization message", kernelRepositoryClassName, err)
+	apiErr := repository.httpclient.PerformJsonRequest(ctx, "POST", dumpFinalizationUrl, request, nil, kernelRepositoryClassName)
+	if apiErr != nil {
+		return apiErr
 	}
 
 	return nil
