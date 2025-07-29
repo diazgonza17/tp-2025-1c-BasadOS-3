@@ -112,7 +112,7 @@ func (tlb *TranslationLookAsideBuffer) isDisabled() bool {
 
 func (tlb *TranslationLookAsideBuffer) FlushByPID(pid int) {
 	for i := range tlb.entries {
-		if tlb.entries[i].PID == pid {
+		if tlb.entries[i] != nil && tlb.entries[i].PID == pid {
 			tlb.entries[i] = nil
 		}
 	}
