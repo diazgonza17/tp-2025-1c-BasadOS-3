@@ -131,7 +131,8 @@ func (handler *memoryHandler) reserveSpaceOperation(w http.ResponseWriter, r *ht
 		return
 	}
 
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+	response := contracts.MemorySpaceAvailabilityResponse{IsAvailable: true}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
 }
 
 func (handler *memoryHandler) getAvailableSpaceOperation(w http.ResponseWriter, r *http.Request) {
