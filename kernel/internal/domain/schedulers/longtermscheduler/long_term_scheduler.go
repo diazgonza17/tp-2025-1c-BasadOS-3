@@ -44,7 +44,6 @@ type LongTermScheduler struct {
 }
 
 func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
-	// Define la estrategia a utilizar
 	strategy := scheduler.retrieveSchedulerStrategy(strategyType)
 	strategyInitialData := &StrategyInitialData{
 		NewsChannel:       scheduler.newsChannel,
@@ -53,7 +52,6 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 	}
 	strategy.SetupStrategy(strategyInitialData)
 
-	// Comienza a escuchar el canal de novedades
 	for schedulerNew := range scheduler.newsChannel {
 		switch schedulerNew.ActualStatus {
 		case enum.ProcessStatusNew: // NEW --> READY
@@ -113,22 +111,15 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 		return
 	}
 
-	go func() {
-		ctx := context.Background()
-		memoryRequest := &dto.MemoryProcessTerminationRequest{
-			PID: processToTerminate.PID,
-		}
+	ctx := context.Background()
+	memoryRequest := &dto.MemoryProcessTerminationRequest{
+		PID: processToTerminate.PID,
+	}
 
-		memoryResponse, err := scheduler.memoryRepository.InformProcessTermination(ctx, memoryRequest)
-		if err != nil {
-			shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error informing process termination with memory, PID: %d, error: %s", memoryRequest.PID, err))
-			return
-		}
-
-		if !memoryResponse.Success {
-			shared.Logger().ScreenLogger().Error("longTermScheduler error", "memory app has return a negative reponse while finishin pid: "+strconv.Itoa(processToTerminate.PID))
-		}
-	}()
+	if _, err := scheduler.memoryRepository.InformProcessTermination(ctx, memoryRequest); err != nil {
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Error informing process termination with memory, PID: %d, error: %s", memoryRequest.PID, err))
+		return
+	}
 
 	scheduler.execProcessQueue.Dequeue(processToTerminate)
 	scheduler.execProcessQueue.Mu.Unlock()
@@ -144,6 +135,10 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - finaliza el proceso")
 	processToTerminate.LogMetrics()
 
+	scheduler.newsChannel <- dto.SchedulerNew{
+		ActualStatus: enum.ProcessStatusNew,
+		NewStatus:    enum.ProcessStatusReady,
+	}
 	scheduler.readyProcessQueue.ItemReleased()
 }
 
