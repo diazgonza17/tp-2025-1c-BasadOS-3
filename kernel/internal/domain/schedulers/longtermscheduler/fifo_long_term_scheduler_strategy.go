@@ -42,7 +42,6 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 
 	nextProcess := fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
-		shared.Logger().ScreenLogger().Debug("no process in NEW process queue")
 		return
 	}
 
@@ -55,6 +54,7 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 
 	if err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil {
 		shared.Logger().ScreenLogger().Debug("error requesting new process availability with memory app", err)
+		// TODO: Agregar reencolado de la tarea (hay que agregar la task queue a la estrategia)
 		return
 	}
 

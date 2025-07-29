@@ -153,7 +153,6 @@ func (sl *ServiceLocator) EnableIoInstance(ioName string) {
 			}
 		}
 	}
-	shared.Logger().ScreenLogger().Debug("service locator: There is no io device available with name: " + ioName)
 }
 
 func (sl *ServiceLocator) AddCpuInstance(cpuRepository repository.BaseCpuRepository) {

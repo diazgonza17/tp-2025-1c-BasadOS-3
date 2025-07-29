@@ -38,6 +38,7 @@ type HandlerInitialData struct {
 	SusBlockedProcessQueue    *queue.ProcessQueue
 	ShortTermTasksQueue       *queue.SchedulerTaskQueue
 	MiddleTermTasksQueue      *queue.SchedulerTaskQueue
+	LongTermTaskQueue         *queue.SchedulerTaskQueue
 	ShortTermSchedulerNews    chan dto.SchedulerNew
 	MiddleTermSchedulerNews   chan dto.SchedulerNew
 	LongTermSchedulerNews     chan dto.SchedulerNew
@@ -70,6 +71,7 @@ type KernelHandler struct {
 	susBlockedProcessQueue    *queue.ProcessQueue
 	shortTermTasksQueue       *queue.SchedulerTaskQueue
 	middleTermTasksQueue      *queue.SchedulerTaskQueue
+	longTermTasksQueue        *queue.SchedulerTaskQueue
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
@@ -90,6 +92,7 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
 	handler.shortTermTasksQueue = data.ShortTermTasksQueue
 	handler.middleTermTasksQueue = data.MiddleTermTasksQueue
+	handler.longTermTasksQueue = data.LongTermTaskQueue
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -215,15 +218,6 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	handler.newProcessQueue.Mu.Lock()
 	handler.newProcessQueue.Enqueue(newProcess)
 	handler.newProcessQueue.Mu.Unlock()
-
-	longTermNew := dto.SchedulerNew{
-		PID:          newPID,
-		ActualStatus: enum.ProcessStatusNew,
-		NewStatus:    enum.ProcessStatusReady,
-		Receiver:     enum.SubModuleLongTermScheduler,
-	}
-
-	go func() { handler.longTermSchedulerNews <- longTermNew }()
 	handler.newProcessQueue.ItemReleased()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -242,11 +236,10 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 
 	handler.logSyscallOperation(request.PID, enum.ExitSyscall)
 
-	longTermSchedulerNew := dto.SchedulerNew{
+	schedulerTask := &dto.SchedulerTask{
 		PID:          request.PID,
 		ActualStatus: enum.ProcessStatusExec,
 		NewStatus:    enum.ProcessStatusExit,
-		Receiver:     enum.SubModuleLongTermScheduler,
 	}
 
 	processInExec := handler.execProcessQueue.FindByPID(request.PID)
@@ -254,10 +247,7 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 		(*processInExec).PC = request.PC
 	}
 
-	go func() {
-		handler.longTermSchedulerNews <- longTermSchedulerNew
-	}()
-
+	handler.longTermTasksQueue.Enqueue(schedulerTask)
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
