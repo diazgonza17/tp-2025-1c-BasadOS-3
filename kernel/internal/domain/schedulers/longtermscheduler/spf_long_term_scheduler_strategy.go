@@ -2,7 +2,6 @@ package longtermscheduler
 
 import (
 	"context"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -49,8 +48,7 @@ func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
 		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
 
-	if err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil {
-		shared.Logger().ScreenLogger().Error("Error requesting new process availability with memory app", err)
+	if response, err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil || !response.IsAvailable {
 		spf.newProcessQueue.ItemReleased()
 		return
 	}

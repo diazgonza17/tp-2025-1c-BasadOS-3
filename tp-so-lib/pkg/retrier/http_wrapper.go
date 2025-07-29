@@ -156,7 +156,6 @@ func (w *HttpRetryWrapper) PerformJsonRequest(
 
 		var response *gohttpclient.Response
 		var err error
-
 		switch method {
 		case "GET":
 			response, err = w.client.Get(ctx, path, allOptions...)
