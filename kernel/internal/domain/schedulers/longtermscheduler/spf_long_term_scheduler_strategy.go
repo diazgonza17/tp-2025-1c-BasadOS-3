@@ -24,16 +24,12 @@ type SpfLongTermSchedulerStrategy struct {
 	newProcessQueue   *queue.ProcessQueue
 	readyProcessQueue *queue.ProcessQueue
 
-	memoryRepository       repository.BaseMemoryRepository
-	newsChannel            chan dto.SchedulerNew
-	shortTermSchedulerNews chan dto.SchedulerNew
+	memoryRepository repository.BaseMemoryRepository
 }
 
 func (spf *SpfLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialData) {
-	spf.newsChannel = data.NewsChannel
 	spf.newProcessQueue = data.NewProcessQueue
 	spf.readyProcessQueue = data.ReadyProcessQueue
-	spf.shortTermSchedulerNews = data.ShortTermSchedulerNews
 }
 
 func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
@@ -52,9 +48,9 @@ func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
 		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
 
-	err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest)
-	if err != nil {
+	if err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil {
 		shared.Logger().ScreenLogger().Error("Error requesting new process availability with memory app", err)
+		spf.newProcessQueue.ItemReleased()
 		return
 	}
 

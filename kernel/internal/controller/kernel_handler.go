@@ -39,9 +39,6 @@ type HandlerInitialData struct {
 	ShortTermTasksQueue       *queue.SchedulerTaskQueue
 	MiddleTermTasksQueue      *queue.SchedulerTaskQueue
 	LongTermTaskQueue         *queue.SchedulerTaskQueue
-	ShortTermSchedulerNews    chan dto.SchedulerNew
-	MiddleTermSchedulerNews   chan dto.SchedulerNew
-	LongTermSchedulerNews     chan dto.SchedulerNew
 	InterruptConfirmationChan chan int
 }
 
@@ -86,9 +83,6 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.readyProcessQueue = data.ReadyProcessQueue
 	handler.susReadyProcessQueue = data.SusReadyProcessQueue
 	handler.susBlockedProcessQueue = data.SusBlockedProcessQueue
-	handler.shortTermSchedulerNews = data.ShortTermSchedulerNews
-	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
-	handler.longTermSchedulerNews = data.LongTermSchedulerNews
 	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
 	handler.shortTermTasksQueue = data.ShortTermTasksQueue
 	handler.middleTermTasksQueue = data.MiddleTermTasksQueue

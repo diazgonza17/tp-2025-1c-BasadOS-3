@@ -22,7 +22,6 @@ func NewLongTermScheduler(data *InitialData) *LongTermScheduler {
 		exitProcessQueue:     data.ExitProcessQueue,
 		susReadyProcessQueue: data.SusReadyQueue,
 
-		newsChannel:      data.LongTermSchedulerNews,
 		schedulerTasks:   data.LongTermSchedulerTasks,
 		memoryRepository: repo.MemoryRepositoryFactory(),
 	}
@@ -38,15 +37,12 @@ type LongTermScheduler struct {
 	exitProcessQueue     *queue.ProcessQueue
 	susReadyProcessQueue *queue.ProcessQueue
 
-	// Scheduler channel News
-	newsChannel    chan dto.SchedulerNew
 	schedulerTasks *queue.SchedulerTaskQueue
 }
 
 func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
 	strategy := scheduler.retrieveSchedulerStrategy(strategyType)
 	strategyInitialData := &StrategyInitialData{
-		NewsChannel:       scheduler.newsChannel,
 		NewProcessQueue:   scheduler.newProcessQueue,
 		ReadyProcessQueue: scheduler.readyProcessQueue,
 	}
@@ -69,7 +65,7 @@ func (scheduler *LongTermScheduler) StartScheduler(strategyType enum.SchedulerAl
 		case <-scheduler.newProcessQueue.AvailableItemsChannel:
 			if scheduler.checkSuspendedProcess() {
 				scheduler.StartSuspendedReadyProcess()
-				break
+				continue
 			}
 			strategy.StartNewProcess() // NEW --> READY
 		}
