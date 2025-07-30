@@ -139,7 +139,6 @@ func (scheduler *LongTermScheduler) FinalizeProcess(PID int) {
 	shared.Logger().Info("## PID: " + strconv.Itoa(processToTerminate.PID) + " - finaliza el proceso")
 	processToTerminate.LogMetrics()
 
-	// TODO: Agregar que siga metiendo procesos NEW --> READY
 	scheduler.readyProcessQueue.ItemReleased()
 }
 
