@@ -146,7 +146,7 @@ func (cache *PageCache) replaceByClockM(newEntry *PageCacheEntry) {
 
 func (cache *PageCache) FlushByPID(pid int) {
 	for i := range cache.entries {
-		if cache.entries[i] != nil && cache.entries[i].PID == pid {
+		if cache.entries[i] == nil && cache.entries[i].PID == pid {
 			// Si esta modificada, se persiste en memoria fisica
 			if cache.entries[i].ModifiedBit {
 				cache.WritePageInMemory(cache.entries[i])
@@ -165,5 +165,3 @@ func (cache *PageCache) WritePageInMemory(entry *PageCacheEntry) {
 	}
 	_ = cache.memoryRepository.WriteMemory(ctx, writeRequest)
 }
-
-//todo: implementar algoritmos desde mmu

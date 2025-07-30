@@ -47,7 +47,11 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 	}
 
 	for i := range tlb.entries {
-		entry := &tlb.entries[i]
+		if tlb.entries[i] == nil {
+			continue
+		}
+
+		entry := tlb.entries[i]
 		if (*entry).PID == reqData.Pid && (*entry).PageNumber == reqData.PageNumber {
 			shared.Logger().Info(
 				fmt.Sprintf("## PID: %d - TLB Hit - Pagina: %d", (*entry).PID, (*entry).PageNumber),

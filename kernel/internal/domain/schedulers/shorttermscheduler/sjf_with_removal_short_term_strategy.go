@@ -232,7 +232,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) waitForInterruptConfirmationNonBlock
 
 	select {
 	case pidConfirmation := <-sjf.interruptConfirmationChannel:
-		shared.Logger().Info(fmt.Sprintf("confirmacion de PID %d interruptido recibida", pidConfirmation))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("confirmacion de PID %d interruptido recibida", pidConfirmation))
 		return true
 	case <-timeout.C:
 		shared.Logger().ScreenLogger().Error("timeout esperando confirmacion de interrupcion de CPU")
