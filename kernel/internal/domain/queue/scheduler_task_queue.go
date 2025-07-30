@@ -1,8 +1,11 @@
 package queue
 
 import (
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
+	"fmt"
 	"sync"
+
+	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
+	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 )
 
 type SchedulerTaskQueue struct {
@@ -30,6 +33,8 @@ func (taskQueue *SchedulerTaskQueue) Enqueue(item *dto.SchedulerTask) {
 	defer taskQueue.mu.Unlock()
 
 	taskQueue.items = append(taskQueue.items, item)
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Task enqueued in %s: PID=%d, Status=%v->%v, QueueSize=%d",
+		taskQueue.queueName, item.PID, item.ActualStatus, item.NewStatus, len(taskQueue.items)))
 	taskQueue.ItemReleased()
 }
 
@@ -70,4 +75,21 @@ func (taskQueue *SchedulerTaskQueue) Len() int {
 
 func (taskQueue *SchedulerTaskQueue) CloseChannel() {
 	close(taskQueue.AvailableItems)
+}
+
+// DequeueFirst atomically retrieves and removes the first item from the queue
+func (taskQueue *SchedulerTaskQueue) DequeueFirst() *dto.SchedulerTask {
+	taskQueue.mu.Lock()
+	defer taskQueue.mu.Unlock()
+
+	if len(taskQueue.items) == 0 {
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("No items to dequeue from %s", taskQueue.queueName))
+		return nil
+	}
+
+	firstItem := taskQueue.items[0]
+	taskQueue.items = taskQueue.items[1:]
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Task dequeued from %s: PID=%d, Status=%v->%v, RemainingQueueSize=%d",
+		taskQueue.queueName, firstItem.PID, firstItem.ActualStatus, firstItem.NewStatus, len(taskQueue.items)))
+	return firstItem
 }
