@@ -67,8 +67,21 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 	return enum.TlbMissResult, 0
 }
 
+func (tlb *TranslationLookAsideBuffer) hasSpace() bool {
+	count := 0
+	for i := range tlb.entries {
+		if tlb.entries[i] != nil {
+			count++
+			if count >= tlb.capacity {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (tlb *TranslationLookAsideBuffer) ReceiveEntry(newEntry *TranslationLookAsideBufferEntry) {
-	if len(tlb.entries) < tlb.capacity {
+	if tlb.hasSpace() {
 		tlb.entries = append(tlb.entries, newEntry)
 	} else {
 		tlb.replaceEntry(newEntry)
@@ -123,9 +136,13 @@ func (tlb *TranslationLookAsideBuffer) isDisabled() bool {
 }
 
 func (tlb *TranslationLookAsideBuffer) FlushByPID(pid int) {
-	for i := range tlb.entries {
-		if tlb.entries[i] != nil && tlb.entries[i].PID == pid {
-			tlb.entries[i] = nil
+	validEntries := make([]*TranslationLookAsideBufferEntry, 0, tlb.capacity)
+
+	for _, entry := range tlb.entries {
+		if entry != nil && entry.PID != pid {
+			validEntries = append(validEntries, entry)
 		}
 	}
+
+	tlb.entries = validEntries
 }
