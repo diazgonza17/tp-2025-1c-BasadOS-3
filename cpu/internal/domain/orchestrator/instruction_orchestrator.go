@@ -53,7 +53,8 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 		}
 
 		if instruction.IsEmpty() {
-			instruction.FirstOperand = "EXIT"
+			shared.Logger().ScreenLogger().Error("Instruction is empty, forcing to exit")
+			instruction.Operation = "EXIT"
 		}
 
 		err = orchestrator.instructionExecutor.ExecuteInstruction(ctx, basicExecData, instruction)
