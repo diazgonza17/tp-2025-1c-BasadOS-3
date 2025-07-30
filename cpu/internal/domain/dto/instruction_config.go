@@ -6,3 +6,7 @@ type InstructionConfig struct {
 	FirstOperand  string `json:"first_operand"`
 	SecondOperand string `json:"second_operand"`
 }
+
+func (instruction *InstructionConfig) IsEmpty() bool {
+	return instruction.Operation == ""
+}

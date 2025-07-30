@@ -52,6 +52,10 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 			return
 		}
 
+		if instruction.IsEmpty() {
+			instruction.FirstOperand = "EXIT"
+		}
+
 		err = orchestrator.instructionExecutor.ExecuteInstruction(ctx, basicExecData, instruction)
 		if err != nil {
 			shared.Logger().ScreenLogger().Error(fmt.Sprintf("Error executing instruction operation: %s, error: %s", instruction.Operation, err.Error()))
