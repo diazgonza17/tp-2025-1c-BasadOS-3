@@ -95,9 +95,17 @@ func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry *TranslationLookAsi
 
 func (tlb *TranslationLookAsideBuffer) replaceLRU(newEntry *TranslationLookAsideBufferEntry) {
 	var lruIndex int
-	oldest := tlb.entries[0].LeastUsed
+	var oldest time.Time
+
+	if tlb.entries[0] != nil {
+		oldest = tlb.entries[0].LeastUsed
+	}
 
 	for i, entry := range tlb.entries {
+		if entry == nil {
+			continue
+		}
+
 		if entry.LeastUsed.Before(oldest) {
 			oldest = entry.LeastUsed
 			lruIndex = i

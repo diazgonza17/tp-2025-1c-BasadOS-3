@@ -97,9 +97,6 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
-	//sjf.readyProcessQueue.Mu.Lock()
-	//defer sjf.readyProcessQueue.Mu.Unlock()
-
 	// Early return si no hay procesos suficientes
 	if sjf.readyProcessQueue.Len() == 0 {
 		return
