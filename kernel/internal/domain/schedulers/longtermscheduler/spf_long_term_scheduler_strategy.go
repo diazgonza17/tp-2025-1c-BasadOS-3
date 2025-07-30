@@ -2,7 +2,6 @@ package longtermscheduler
 
 import (
 	"context"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -24,24 +23,21 @@ type SpfLongTermSchedulerStrategy struct {
 	newProcessQueue   *queue.ProcessQueue
 	readyProcessQueue *queue.ProcessQueue
 
-	memoryRepository       repository.BaseMemoryRepository
-	newsChannel            chan dto.SchedulerNew
-	shortTermSchedulerNews chan dto.SchedulerNew
+	memoryRepository repository.BaseMemoryRepository
 }
 
 func (spf *SpfLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialData) {
-	spf.newsChannel = data.NewsChannel
 	spf.newProcessQueue = data.NewProcessQueue
 	spf.readyProcessQueue = data.ReadyProcessQueue
-	spf.shortTermSchedulerNews = data.ShortTermSchedulerNews
 }
 
 func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
-	spf.newProcessQueue.WaitForItems()
+	spf.newProcessQueue.Mu.Lock()
 	defer spf.newProcessQueue.Mu.Unlock()
 
 	nextProcess := spf.newProcessQueue.RetrieveSmallerPCB()
 	if nextProcess == nil {
+		spf.newProcessQueue.ItemReleased()
 		return
 	}
 
@@ -52,9 +48,8 @@ func (spf *SpfLongTermSchedulerStrategy) StartNewProcess() {
 		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
 
-	err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest)
-	if err != nil {
-		shared.Logger().ScreenLogger().Error("Error requesting new process availability with memory app", err)
+	if response, err := spf.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil || !response.IsAvailable {
+		spf.newProcessQueue.ItemReleased()
 		return
 	}
 

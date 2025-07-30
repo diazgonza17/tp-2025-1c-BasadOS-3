@@ -7,7 +7,6 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/router"
 	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/controller"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/entity"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
@@ -50,12 +49,8 @@ func main() {
 	// Init service locator
 	servicelocator.InitServiceLocator()
 
-	// Setup de los canales de comunicacion con un buffer de 100 mensajes
-	channelBufferSize := 100
-	interruptConfirmationChannel := make(chan int, channelBufferSize)
-	shortTermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
-	longtermSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
-	middleTermsSchedulerNews := make(chan dto.SchedulerNew, channelBufferSize)
+	// Setup de los canales de comunicacion
+	interruptConfirmationChannel := make(chan int, 10)
 
 	// Setup de las colas de procesos
 	newProcessQueue := queue.NewProcessQueue("QUEUE_NEW")
@@ -78,32 +73,29 @@ func main() {
 		ExecProcessQueue:       execProcessQueue,
 		ExitProcessQueue:       exitProcessQueue,
 		SusReadyQueue:          susReadyProcessQueue,
-		LongTermSchedulerNews:  longtermSchedulerNews,
-		ShortTermSchedulerNews: shortTermSchedulerNews,
 		LongTermSchedulerTasks: longTermSchedulerTaskQueue,
 	}
 	ltScheduler := longtermscheduler.NewLongTermScheduler(longTermData)
 
 	middleTermData := &middletermscheduler.InitialData{
-		TaskQueue:              middleTermSchedulerTaskQueue,
+		Tasks:                  middleTermSchedulerTaskQueue,
 		BlockedProcessQueue:    blockedProcessQueue,
 		SusBlockedProcessQueue: susBlockedProcessQueue,
 		SusReadyProcessQueue:   susReadyProcessQueue,
-		LongTermSchedulerNews:  longtermSchedulerNews,
+		LongTermSchedulerTasks: longTermSchedulerTaskQueue,
 	}
 	mdScheduler := middletermscheduler.NewMiddleTermScheduler(middleTermData)
 
 	blockedProcessByIoMap := make(map[string]queue.ProcessQueue)
 	shortTermData := &shorttermscheduler.InitialData{
-		NewsChannel:                  shortTermSchedulerNews,
-		LongTermSchedulerNewsChannel: longtermSchedulerNews,
-		ReadyProcessQueue:            readyProcessQueue,
-		BlockedProcessQueue:          blockedProcessQueue,
-		ExecProcessQueue:             execProcessQueue,
-		ExitBlockedProcessQueue:      exitProcessQueue,
-		InterruptConfirmationChan:    interruptConfirmationChannel,
-		SchedulerTask:                shortTermSchedulerTaskQueue,
-		BlockedProcessByIoQueue:      blockedProcessByIoMap,
+		LongTermSchedulerTasks:    longTermSchedulerTaskQueue,
+		ReadyProcessQueue:         readyProcessQueue,
+		BlockedProcessQueue:       blockedProcessQueue,
+		ExecProcessQueue:          execProcessQueue,
+		ExitBlockedProcessQueue:   exitProcessQueue,
+		InterruptConfirmationChan: interruptConfirmationChannel,
+		SchedulerTask:             shortTermSchedulerTaskQueue,
+		BlockedProcessByIoQueue:   blockedProcessByIoMap,
 	}
 	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
 
@@ -133,12 +125,10 @@ func main() {
 		ReadyProcessQueue:         readyProcessQueue,
 		SusReadyProcessQueue:      susReadyProcessQueue,
 		SusBlockedProcessQueue:    susBlockedProcessQueue,
-		ShortTermSchedulerNews:    shortTermSchedulerNews,
-		MiddleTermSchedulerNews:   middleTermsSchedulerNews,
-		LongTermSchedulerNews:     longtermSchedulerNews,
 		InterruptConfirmationChan: interruptConfirmationChannel,
 		MiddleTermTasksQueue:      middleTermSchedulerTaskQueue,
 		ShortTermTasksQueue:       shortTermSchedulerTaskQueue,
+		LongTermTaskQueue:         longTermSchedulerTaskQueue,
 	}
 	kernelIp := shared.GetKernelConfig().IpKernel
 	kernelPort := shared.GetKernelConfig().PortKernel
@@ -170,22 +160,15 @@ func main() {
 	newProcessQueue.Mu.Lock()
 	newProcessQueue.Enqueue(mainProcess)
 	newProcessQueue.Mu.Unlock()
-
-	longtermSchedulerNews <- dto.SchedulerNew{
-		PID:          mainProcess.PID,
-		ActualStatus: enum.ProcessStatusNew,
-		NewStatus:    enum.ProcessStatusReady,
-		Receiver:     enum.SubModuleShortTermScheduler,
-	}
 	newProcessQueue.ItemReleased()
 
 	wgApi.Wait()
 
 	closeAllChannels(
 		interruptConfirmationChannel,
-		longtermSchedulerNews,
-		middleTermsSchedulerNews,
-		shortTermSchedulerNews,
+		shortTermSchedulerTaskQueue,
+		middleTermSchedulerTaskQueue,
+		longTermSchedulerTaskQueue,
 		newProcessQueue,
 		susReadyProcessQueue,
 		execProcessQueue,
@@ -205,13 +188,14 @@ func runWebApp(r *router.Router) error {
 
 func closeAllChannels(
 	interruptConfirmation chan int,
-	longtermSchedulerNews, middleTermsSchedulerNews, shortTermSchedulerNews chan dto.SchedulerNew,
+	shortTermTasks, longTermTasks, middleTermTasks *queue.SchedulerTaskQueue,
 	queues ...*queue.ProcessQueue,
 ) {
 	close(interruptConfirmation)
-	close(longtermSchedulerNews)
-	close(middleTermsSchedulerNews)
-	close(shortTermSchedulerNews)
+
+	shortTermTasks.CloseChannel()
+	middleTermTasks.CloseChannel()
+	longTermTasks.CloseChannel()
 
 	for i := range queues {
 		queues[i].CloseChannel()

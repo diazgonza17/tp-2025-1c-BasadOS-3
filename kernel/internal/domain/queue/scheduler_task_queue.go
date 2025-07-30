@@ -21,29 +21,29 @@ func NewSchedulerTaskQueue(queueName string) *SchedulerTaskQueue {
 	}
 }
 
-func (pq *SchedulerTaskQueue) ItemReleased() {
-	pq.AvailableItems <- struct{}{}
+func (taskQueue *SchedulerTaskQueue) ItemReleased() {
+	taskQueue.AvailableItems <- struct{}{}
 }
 
-func (pq *SchedulerTaskQueue) Enqueue(item *dto.SchedulerTask) {
-	pq.mu.Lock()
-	defer pq.mu.Unlock()
+func (taskQueue *SchedulerTaskQueue) Enqueue(item *dto.SchedulerTask) {
+	taskQueue.mu.Lock()
+	defer taskQueue.mu.Unlock()
 
-	pq.items = append(pq.items, item)
-	pq.AvailableItems <- struct{}{}
+	taskQueue.items = append(taskQueue.items, item)
+	taskQueue.ItemReleased()
 }
 
-func (pq *SchedulerTaskQueue) Dequeue(task *dto.SchedulerTask) bool {
-	pq.mu.Lock()
-	defer pq.mu.Unlock()
+func (taskQueue *SchedulerTaskQueue) Dequeue(task *dto.SchedulerTask) bool {
+	taskQueue.mu.Lock()
+	defer taskQueue.mu.Unlock()
 
-	if len(pq.items) == 0 {
+	if len(taskQueue.items) == 0 {
 		return false
 	}
 
-	for i := range pq.items {
-		if pq.items[i].PID == task.PID {
-			pq.items = append(pq.items[:i], pq.items[i+1:]...)
+	for i := range taskQueue.items {
+		if taskQueue.items[i].PID == task.PID {
+			taskQueue.items = append(taskQueue.items[:i], taskQueue.items[i+1:]...)
 			return true
 		}
 	}
@@ -51,19 +51,23 @@ func (pq *SchedulerTaskQueue) Dequeue(task *dto.SchedulerTask) bool {
 	return false
 }
 
-func (pq *SchedulerTaskQueue) Peek() *dto.SchedulerTask {
-	pq.mu.Lock()
-	defer pq.mu.Unlock()
+func (taskQueue *SchedulerTaskQueue) Peek() *dto.SchedulerTask {
+	taskQueue.mu.Lock()
+	defer taskQueue.mu.Unlock()
 
-	if len(pq.items) == 0 {
+	if len(taskQueue.items) == 0 {
 		return nil
 	}
-	return pq.items[0]
+	return taskQueue.items[0]
 }
 
-func (pq *SchedulerTaskQueue) Len() int {
-	pq.mu.Lock()
-	defer pq.mu.Unlock()
+func (taskQueue *SchedulerTaskQueue) Len() int {
+	taskQueue.mu.Lock()
+	defer taskQueue.mu.Unlock()
 
-	return len(pq.items)
+	return len(taskQueue.items)
+}
+
+func (taskQueue *SchedulerTaskQueue) CloseChannel() {
+	close(taskQueue.AvailableItems)
 }

@@ -24,13 +24,15 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 		memoryRepository:             repo.MemoryRepositoryFactory(),
 		interruptConfirmationChannel: data.InterruptConfirmationChan,
 		newsChannel:                  data.NewsChannel,
-		longTermSchedulerNewsChannel: data.LongTermSchedulerNewsChannel,
 		readyProcessQueue:            data.ReadyProcessQueue,
 		blockedProcessQueue:          data.BlockedProcessQueue,
 		execProcessQueue:             data.ExecProcessQueue,
 		exitBlockedProcessQueue:      data.ExitBlockedProcessQueue,
 		schedulerTasks:               data.SchedulerTask,
-		blockedProcessByIoQueue:      blockedProcessByIo,
+
+		longTermSchedulerTasks: data.LongTermSchedulerTasks,
+
+		blockedProcessByIoQueue: blockedProcessByIo,
 
 		// IO Timeout management
 		ioTimeouts:      make(map[int]*time.Timer),
@@ -41,13 +43,14 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 type ShortTermScheduler struct {
 	interruptConfirmationChannel chan int
 	newsChannel                  chan dto.SchedulerNew
-	longTermSchedulerNewsChannel chan dto.SchedulerNew
 	readyProcessQueue            *queue.ProcessQueue
 	blockedProcessQueue          *queue.ProcessQueue
 	execProcessQueue             *queue.ProcessQueue
 	exitBlockedProcessQueue      *queue.ProcessQueue
 	schedulerTasks               *queue.SchedulerTaskQueue
 	memoryRepository             repository.BaseMemoryRepository
+
+	longTermSchedulerTasks *queue.SchedulerTaskQueue
 
 	// Procesos bloqueados por dispositivo io
 	blockedProcessByIoQueue map[string]*queue.ProcessQueue
@@ -153,10 +156,8 @@ func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) 
 	scheduler.blockedProcessQueue.Mu.Unlock()
 	scheduler.blockedProcessQueue.ItemReleased()
 
-	// ✅ NUEVO: Iniciar timeout para la operación de IO
 	scheduler.startIoTimeout(ioRequest.PID, ioRequest.DeviceName)
 
-	// Emite novedad para que siga con la ejecucion de otros procesos en ready
 	scheduler.readyProcessQueue.ItemReleased()
 }
 
@@ -218,11 +219,12 @@ func (scheduler *ShortTermScheduler) performDumpMemory(PID int) {
 func (scheduler *ShortTermScheduler) forceExitProcess(PID int) {
 	scheduler.cancelIoTimeout(PID)
 
-	scheduler.longTermSchedulerNewsChannel <- dto.SchedulerNew{
+	exitTask := &dto.SchedulerTask{
 		PID:          PID,
 		ActualStatus: enum.ProcessStatusExec,
-		NewStatus:    enum.ProcessStatusExit,
+		NewStatus:    enum.ProcessStatusExec,
 	}
+	scheduler.longTermSchedulerTasks.Enqueue(exitTask)
 
 	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("PID: %d was force to exit", PID))
 }
@@ -289,11 +291,8 @@ func (scheduler *ShortTermScheduler) startIoTimeout(pid int, deviceName string) 
 	}
 
 	// Create new timeout
-	timer := time.AfterFunc(ioOperationTimeout, func() {
-		shared.Logger().ScreenLogger().Error(
-			fmt.Sprintf("IO Timeout: PID %d no recibió respuesta de dispositivo %s en %v - terminando proceso",
-				pid, deviceName, ioOperationTimeout))
-
+	timeOut := time.Duration(shared.GetKernelConfig().IoOperationSecondsTimeout) * time.Second
+	timer := time.AfterFunc(timeOut, func() {
 		// Remove from blocked processes and force exit
 		scheduler.removeBlockedProcessAndExit(pid)
 
@@ -321,18 +320,15 @@ func (scheduler *ShortTermScheduler) cancelIoTimeout(pid int) {
 func (scheduler *ShortTermScheduler) removeBlockedProcessAndExit(pid int) {
 	// Try to find and remove from blocked queue
 	scheduler.blockedProcessQueue.Mu.Lock()
+	defer scheduler.blockedProcessQueue.Mu.Unlock()
+
 	processToExit := scheduler.blockedProcessQueue.FindByPID(pid)
 	if processToExit != nil {
 		scheduler.blockedProcessQueue.Dequeue(processToExit)
 		shared.Logger().Info(fmt.Sprintf("## PID: %d - Terminado por timeout de IO", pid))
-	}
-	scheduler.blockedProcessQueue.Mu.Unlock()
 
-	// Force exit the process (this will also cancel the timeout)
-	if processToExit != nil {
+		// Force exit the process (this will also cancel the timeout)
 		scheduler.forceExitProcess(pid)
-		// Enable CPU instance that was being used
-		servicelocator.GetServiceLocator().EnableCpuInstance(pid)
 	}
 }
 

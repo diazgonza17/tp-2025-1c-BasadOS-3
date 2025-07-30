@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/monitors"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -16,27 +15,25 @@ type SchedulerMiddleTermStrategy interface {
 }
 
 type InitialData struct {
-	// Scheduler tasks Queue
-	TaskQueue *queue.SchedulerTaskQueue
-
 	// Process Queues
 	BlockedProcessQueue    *queue.ProcessQueue
 	SusBlockedProcessQueue *queue.ProcessQueue
 	SusReadyProcessQueue   *queue.ProcessQueue
 
-	// Channels News
-	LongTermSchedulerNews chan dto.SchedulerNew
+	// Scheduler tasks Queue
+	Tasks                  *queue.SchedulerTaskQueue
+	LongTermSchedulerTasks *queue.SchedulerTaskQueue
 }
 
 func NewMiddleTermScheduler(data *InitialData) *MiddleTermScheduler {
-	blockedProcessMonitor := monitors.NewMiddleTermMonitor(data.TaskQueue, data.BlockedProcessQueue)
+	blockedProcessMonitor := monitors.NewMiddleTermMonitor(data.Tasks, data.BlockedProcessQueue)
 	return &MiddleTermScheduler{
 		blockedProcessQueue:          data.BlockedProcessQueue,
 		susBlockedProcessQueue:       data.SusBlockedProcessQueue,
 		susReadyProcessQueue:         data.SusReadyProcessQueue,
 		blockedProcessMonitor:        blockedProcessMonitor,
-		longTermSchedulerNews:        data.LongTermSchedulerNews,
-		middleTermSchedulerTaskQueue: data.TaskQueue,
+		middleTermSchedulerTaskQueue: data.Tasks,
+		longTermSchedulerTasks:       data.LongTermSchedulerTasks,
 	}
 }
 
@@ -46,13 +43,18 @@ type MiddleTermScheduler struct {
 	susReadyProcessQueue   *queue.ProcessQueue
 	blockedProcessMonitor  *monitors.MiddleTermMonitor
 
-	longTermSchedulerNews        chan dto.SchedulerNew
 	middleTermSchedulerTaskQueue *queue.SchedulerTaskQueue
+	longTermSchedulerTasks       *queue.SchedulerTaskQueue
 }
 
 func (scheduler *MiddleTermScheduler) StartScheduler(ctx context.Context) {
 	defaultMiddleTermSchedulerStrategy := DefaultMiddleTermSchedulerStrategyFactory(scheduler.middleTermSchedulerTaskQueue)
-	defaultMiddleTermSchedulerStrategy.SetupStrategy(scheduler.blockedProcessQueue, scheduler.susBlockedProcessQueue, scheduler.susReadyProcessQueue, scheduler.longTermSchedulerNews)
+	defaultMiddleTermSchedulerStrategy.SetupStrategy(
+		scheduler.blockedProcessQueue,
+		scheduler.susBlockedProcessQueue,
+		scheduler.susReadyProcessQueue,
+		scheduler.longTermSchedulerTasks,
+	)
 
 	go scheduler.blockedProcessMonitor.Start(ctx)
 
@@ -63,6 +65,7 @@ func (scheduler *MiddleTermScheduler) StartScheduler(ctx context.Context) {
 			if nextTask == nil {
 				return
 			}
+			scheduler.middleTermSchedulerTaskQueue.Dequeue(nextTask)
 
 			switch nextTask.ActualStatus {
 			case enum.ProcessStatusBlocked:

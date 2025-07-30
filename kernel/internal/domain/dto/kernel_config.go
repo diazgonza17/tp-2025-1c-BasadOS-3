@@ -11,4 +11,5 @@ type KernelConfig struct {
 	InitialEstimate             int    `yaml:"initial_estimate"`
 	SuspensionTime              int    `yaml:"suspension_time"`
 	LogLevel                    string `yaml:"log_level"`
+	IoOperationSecondsTimeout   int    `yaml:"io_operation_seconds_timeout"`
 }

@@ -38,9 +38,7 @@ type HandlerInitialData struct {
 	SusBlockedProcessQueue    *queue.ProcessQueue
 	ShortTermTasksQueue       *queue.SchedulerTaskQueue
 	MiddleTermTasksQueue      *queue.SchedulerTaskQueue
-	ShortTermSchedulerNews    chan dto.SchedulerNew
-	MiddleTermSchedulerNews   chan dto.SchedulerNew
-	LongTermSchedulerNews     chan dto.SchedulerNew
+	LongTermTaskQueue         *queue.SchedulerTaskQueue
 	InterruptConfirmationChan chan int
 }
 
@@ -70,6 +68,7 @@ type KernelHandler struct {
 	susBlockedProcessQueue    *queue.ProcessQueue
 	shortTermTasksQueue       *queue.SchedulerTaskQueue
 	middleTermTasksQueue      *queue.SchedulerTaskQueue
+	longTermTasksQueue        *queue.SchedulerTaskQueue
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
@@ -84,12 +83,10 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.readyProcessQueue = data.ReadyProcessQueue
 	handler.susReadyProcessQueue = data.SusReadyProcessQueue
 	handler.susBlockedProcessQueue = data.SusBlockedProcessQueue
-	handler.shortTermSchedulerNews = data.ShortTermSchedulerNews
-	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
-	handler.longTermSchedulerNews = data.LongTermSchedulerNews
 	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
 	handler.shortTermTasksQueue = data.ShortTermTasksQueue
 	handler.middleTermTasksQueue = data.MiddleTermTasksQueue
+	handler.longTermTasksQueue = data.LongTermTaskQueue
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -108,7 +105,6 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	// Testing methods
 	router.Mux.Post(basePath+"/testing/inyect-new-process", handler.inyectNewProcess)
 	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
-	router.Mux.Get(basePath+"/testing/force-schedule", handler.forceSchedule)
 	router.Mux.Get(basePath+"/testing/queues", handler.getQueues)
 	router.Mux.Get(basePath+"/testing/services", handler.getServices)
 }
@@ -215,15 +211,6 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	handler.newProcessQueue.Mu.Lock()
 	handler.newProcessQueue.Enqueue(newProcess)
 	handler.newProcessQueue.Mu.Unlock()
-
-	longTermNew := dto.SchedulerNew{
-		PID:          newPID,
-		ActualStatus: enum.ProcessStatusNew,
-		NewStatus:    enum.ProcessStatusReady,
-		Receiver:     enum.SubModuleLongTermScheduler,
-	}
-
-	go func() { handler.longTermSchedulerNews <- longTermNew }()
 	handler.newProcessQueue.ItemReleased()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -241,21 +228,19 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 	}
 
 	handler.logSyscallOperation(request.PID, enum.ExitSyscall)
-
-	longTermSchedulerNew := dto.SchedulerNew{
-		PID:          request.PID,
-		ActualStatus: enum.ProcessStatusExec,
-		NewStatus:    enum.ProcessStatusExit,
-		Receiver:     enum.SubModuleLongTermScheduler,
-	}
-
-	processInExec := handler.execProcessQueue.FindByPID(request.PID)
-	if processInExec != nil {
-		(*processInExec).PC = request.PC
-	}
-
 	go func() {
-		handler.longTermSchedulerNews <- longTermSchedulerNew
+		schedulerTask := &dto.SchedulerTask{
+			PID:          request.PID,
+			ActualStatus: enum.ProcessStatusExec,
+			NewStatus:    enum.ProcessStatusExit,
+		}
+
+		processInExec := handler.execProcessQueue.FindByPID(request.PID)
+		if processInExec != nil {
+			(*processInExec).PC = request.PC
+		}
+
+		handler.longTermTasksQueue.Enqueue(schedulerTask)
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -321,11 +306,18 @@ func (handler *KernelHandler) informDumpMemoryFinishedOperation(w http.ResponseW
 			finalStatus = enum.ProcessStatusExit
 		}
 
-		handler.middleTermSchedulerNews <- dto.SchedulerNew{
+		dumpFinishTask := dto.SchedulerTask{
 			PID:          request.PID,
 			ActualStatus: enum.ProcessStatusSuspendedBlocked,
 			NewStatus:    finalStatus,
 		}
+		handler.longTermTasksQueue.Enqueue(&dumpFinishTask)
+
+		//handler.middleTermSchedulerNews <- dto.SchedulerNew{
+		//	PID:          request.PID,
+		//	ActualStatus: enum.ProcessStatusSuspendedBlocked,
+		//	NewStatus:    finalStatus,
+		//}
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -390,22 +382,13 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 		handler.shortTermTasksQueue.Enqueue(shortTermTask)
 	}()
 
-	//middleTermTask := &dto.SchedulerTask{
-	//	PID:          request.PID,
-	//	ActualStatus: enum.ProcessStatusSuspendedBlocked,
-	//	NewStatus:    enum.ProcessStatusSuspendedReady,
-	//}
-	//handler.middleTermTasksQueue.Enqueue(middleTermTask)
-	//handler.middleTermTasksQueue.ItemReleased()
-
 	go func() {
-		middleTermNew := dto.SchedulerNew{
+		middleTermTask := &dto.SchedulerTask{
 			PID:          request.PID,
 			ActualStatus: enum.ProcessStatusSuspendedBlocked,
 			NewStatus:    enum.ProcessStatusSuspendedReady,
 		}
-		handler.middleTermSchedulerNews <- middleTermNew
-		handler.susReadyProcessQueue.ItemReleased()
+		handler.middleTermTasksQueue.Enqueue(middleTermTask)
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -436,11 +419,6 @@ func (handler *KernelHandler) inyectReadyProcess(w http.ResponseWriter, r *http.
 		handler.readyProcessQueue.Mu.Unlock()
 		handler.readyProcessQueue.ItemReleased()
 	}()
-	handler.shortTermSchedulerNews <- dto.SchedulerNew{
-		PID:          newReadyPcb.PID,
-		ActualStatus: newReadyPcb.Status,
-		NewStatus:    enum.ProcessStatusExec,
-	}
 }
 
 func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Request) {
@@ -463,27 +441,6 @@ func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Re
 		handler.newProcessQueue.Mu.Unlock()
 		handler.newProcessQueue.ItemReleased()
 	}()
-	handler.longTermSchedulerNews <- dto.SchedulerNew{
-		PID:          newPcb.PID,
-		ActualStatus: newPcb.Status,
-		NewStatus:    enum.ProcessStatusExec,
-	}
-}
-
-func (handler *KernelHandler) forceSchedule(w http.ResponseWriter, r *http.Request) {
-	go func() {
-		handler.shortTermSchedulerNews <- dto.SchedulerNew{
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-		}
-	}()
-	go func() {
-		handler.longTermSchedulerNews <- dto.SchedulerNew{
-			ActualStatus: enum.ProcessStatusNew,
-			NewStatus:    enum.ProcessStatusReady,
-		}
-	}()
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
 func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) {
