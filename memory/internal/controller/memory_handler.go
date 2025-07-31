@@ -94,6 +94,9 @@ func (handler *memoryHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/resume-process", handler.resumeProcessOperation)
 	router.Mux.Post(basePath+"/user-memory/write", handler.writeUserMemoryOperation)
 	router.Mux.Post(basePath+"/user-memory/read", handler.readUserMemoryOperation)
+
+	// Testing
+	router.Mux.Get(basePath+"/testing/user-memory/processes", handler.getRegisteredProcesesOperation)
 }
 
 func (handler *memoryHandler) pingOperation(w http.ResponseWriter, _ *http.Request) {
@@ -128,7 +131,8 @@ func (handler *memoryHandler) reserveSpaceOperation(w http.ResponseWriter, r *ht
 		return
 	}
 
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
+	response := contracts.MemorySpaceAvailabilityResponse{IsAvailable: true}
+	_ = encoder.EncodeJSON(w, response, http.StatusOK)
 }
 
 func (handler *memoryHandler) getAvailableSpaceOperation(w http.ResponseWriter, r *http.Request) {
@@ -385,4 +389,11 @@ func (handler *memoryHandler) readUserMemoryOperation(w http.ResponseWriter, r *
 	}
 
 	_ = encoder.EncodeJSON(w, &contracts.ReadUserMemoryResponse{Content: result}, http.StatusOK)
+}
+
+// Testing
+
+func (handler *memoryHandler) getRegisteredProcesesOperation(w http.ResponseWriter, r *http.Request) {
+	result := shared.GetRealMemory().GetPIDs()
+	_ = encoder.EncodeJSON(w, result, http.StatusOK)
 }

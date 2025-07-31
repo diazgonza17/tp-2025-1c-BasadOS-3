@@ -7,21 +7,21 @@ import (
 )
 
 type SchedulerShortTermStrategy interface {
-	PerformExecProcessOperation()
+	PerformExecProcessOperation() // TODO: Solucionar code smell de herencia rechazada: 'FIFO' y 'SJF sin desalojo' no implementan este metodo
 	SetupStrategy(data *StrategyInitialData)
 	RetrieveNextProcessToExecute() *entity.PCB
 }
 
 type InitialData struct {
-	InterruptConfirmationChan    chan int
-	NewsChannel                  chan dto.SchedulerNew
-	LongTermSchedulerNewsChannel chan dto.SchedulerNew
-	SchedulerTask                *queue.SchedulerTaskQueue
-	ReadyProcessQueue            *queue.ProcessQueue
-	BlockedProcessQueue          *queue.ProcessQueue
-	ExecProcessQueue             *queue.ProcessQueue
-	ExitBlockedProcessQueue      *queue.ProcessQueue
-	BlockedProcessByIoQueue      map[string]queue.ProcessQueue
+	InterruptConfirmationChan chan int
+	NewsChannel               chan dto.SchedulerNew
+	LongTermSchedulerTasks    *queue.SchedulerTaskQueue
+	SchedulerTask             *queue.SchedulerTaskQueue
+	ReadyProcessQueue         *queue.ProcessQueue
+	BlockedProcessQueue       *queue.ProcessQueue
+	ExecProcessQueue          *queue.ProcessQueue
+	ExitBlockedProcessQueue   *queue.ProcessQueue
+	BlockedProcessByIoQueue   map[string]queue.ProcessQueue
 }
 
 type StrategyInitialData struct {

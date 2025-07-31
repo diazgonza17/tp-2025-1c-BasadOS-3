@@ -2,6 +2,9 @@ package controller
 
 import (
 	"encoding/json"
+	"net/http"
+	"strconv"
+
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/encoder"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/http/httpmessages"
@@ -17,10 +20,8 @@ import (
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/helpers"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/servicelocator"
-	"github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
+	repository "github.com/sisoputnfrba/tp-golang/kernel/internal/repository/memory"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/service"
-	"net/http"
-	"strconv"
 )
 
 type BaseRegisterDependencyService interface {
@@ -38,9 +39,7 @@ type HandlerInitialData struct {
 	SusBlockedProcessQueue    *queue.ProcessQueue
 	ShortTermTasksQueue       *queue.SchedulerTaskQueue
 	MiddleTermTasksQueue      *queue.SchedulerTaskQueue
-	ShortTermSchedulerNews    chan dto.SchedulerNew
-	MiddleTermSchedulerNews   chan dto.SchedulerNew
-	LongTermSchedulerNews     chan dto.SchedulerNew
+	LongTermTaskQueue         *queue.SchedulerTaskQueue
 	InterruptConfirmationChan chan int
 }
 
@@ -70,6 +69,7 @@ type KernelHandler struct {
 	susBlockedProcessQueue    *queue.ProcessQueue
 	shortTermTasksQueue       *queue.SchedulerTaskQueue
 	middleTermTasksQueue      *queue.SchedulerTaskQueue
+	longTermTasksQueue        *queue.SchedulerTaskQueue
 	shortTermSchedulerNews    chan dto.SchedulerNew
 	middleTermSchedulerNews   chan dto.SchedulerNew
 	longTermSchedulerNews     chan dto.SchedulerNew
@@ -84,12 +84,10 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.readyProcessQueue = data.ReadyProcessQueue
 	handler.susReadyProcessQueue = data.SusReadyProcessQueue
 	handler.susBlockedProcessQueue = data.SusBlockedProcessQueue
-	handler.shortTermSchedulerNews = data.ShortTermSchedulerNews
-	handler.middleTermSchedulerNews = data.MiddleTermSchedulerNews
-	handler.longTermSchedulerNews = data.LongTermSchedulerNews
 	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
 	handler.shortTermTasksQueue = data.ShortTermTasksQueue
 	handler.middleTermTasksQueue = data.MiddleTermTasksQueue
+	handler.longTermTasksQueue = data.LongTermTaskQueue
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -108,7 +106,6 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	// Testing methods
 	router.Mux.Post(basePath+"/testing/inyect-new-process", handler.inyectNewProcess)
 	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
-	router.Mux.Get(basePath+"/testing/force-schedule", handler.forceSchedule)
 	router.Mux.Get(basePath+"/testing/queues", handler.getQueues)
 	router.Mux.Get(basePath+"/testing/services", handler.getServices)
 }
@@ -183,13 +180,24 @@ func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWri
 	}
 
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				shared.Logger().ScreenLogger().Error("Panic in receiveInterruptionConfirmation goroutine:", r)
+			}
+		}()
+
 		handler.execProcessQueue.Mu.Lock()
 		if process := handler.execProcessQueue.FindByPID(request.PID); process != nil {
 			(*process).PC = request.PC
 		}
 		handler.execProcessQueue.Mu.Unlock()
 
-		handler.InterruptConfirmationChan <- request.PID
+		select {
+		case handler.InterruptConfirmationChan <- request.PID:
+			// Successfully sent interrupt confirmation
+		default:
+			shared.Logger().ScreenLogger().Error("Failed to send interrupt confirmation - channel may be full or blocked")
+		}
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -215,15 +223,6 @@ func (handler *KernelHandler) initProcSyscallOperation(w http.ResponseWriter, r 
 	handler.newProcessQueue.Mu.Lock()
 	handler.newProcessQueue.Enqueue(newProcess)
 	handler.newProcessQueue.Mu.Unlock()
-
-	longTermNew := dto.SchedulerNew{
-		PID:          newPID,
-		ActualStatus: enum.ProcessStatusNew,
-		NewStatus:    enum.ProcessStatusReady,
-		Receiver:     enum.SubModuleLongTermScheduler,
-	}
-
-	go func() { handler.longTermSchedulerNews <- longTermNew }()
 	handler.newProcessQueue.ItemReleased()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -241,21 +240,25 @@ func (handler *KernelHandler) exitSyscallOperation(w http.ResponseWriter, r *htt
 	}
 
 	handler.logSyscallOperation(request.PID, enum.ExitSyscall)
-
-	longTermSchedulerNew := dto.SchedulerNew{
-		PID:          request.PID,
-		ActualStatus: enum.ProcessStatusExec,
-		NewStatus:    enum.ProcessStatusExit,
-		Receiver:     enum.SubModuleLongTermScheduler,
-	}
-
-	processInExec := handler.execProcessQueue.FindByPID(request.PID)
-	if processInExec != nil {
-		(*processInExec).PC = request.PC
-	}
-
 	go func() {
-		handler.longTermSchedulerNews <- longTermSchedulerNew
+		defer func() {
+			if r := recover(); r != nil {
+				shared.Logger().ScreenLogger().Error("Panic in exitSyscallOperation goroutine:", r)
+			}
+		}()
+
+		schedulerTask := &dto.SchedulerTask{
+			PID:          request.PID,
+			ActualStatus: enum.ProcessStatusExec,
+			NewStatus:    enum.ProcessStatusExit,
+		}
+
+		processInExec := handler.execProcessQueue.FindByPID(request.PID)
+		if processInExec != nil {
+			(*processInExec).PC = request.PC
+		}
+
+		handler.longTermTasksQueue.Enqueue(schedulerTask)
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -279,6 +282,12 @@ func (handler *KernelHandler) dumpMemorySyscallOperation(w http.ResponseWriter, 
 	}
 
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				shared.Logger().ScreenLogger().Error("Panic in dumpMemorySyscallOperation goroutine:", r)
+			}
+		}()
+
 		dumpTask := &dto.SchedulerTask{
 			PID:                 request.PID,
 			ActualStatus:        enum.ProcessStatusExec,
@@ -303,6 +312,11 @@ func (handler *KernelHandler) informDumpMemoryFinishedOperation(w http.ResponseW
 	}
 
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				shared.Logger().ScreenLogger().Error("Panic in informDumpMemoryFinishedOperation goroutine:", r)
+			}
+		}()
 		finalStatus := enum.ProcessStatusReady
 		if !request.Success {
 			finalStatus = enum.ProcessStatusExit
@@ -316,16 +330,28 @@ func (handler *KernelHandler) informDumpMemoryFinishedOperation(w http.ResponseW
 		handler.shortTermTasksQueue.Enqueue(&dumpFinishTask)
 	}()
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				shared.Logger().ScreenLogger().Error("Panic in informDumpMemoryFinishedOperation goroutine:", r)
+			}
+		}()
 		finalStatus := enum.ProcessStatusSuspendedReady
 		if !request.Success {
 			finalStatus = enum.ProcessStatusExit
 		}
 
-		handler.middleTermSchedulerNews <- dto.SchedulerNew{
+		dumpFinishTask := dto.SchedulerTask{
 			PID:          request.PID,
 			ActualStatus: enum.ProcessStatusSuspendedBlocked,
 			NewStatus:    finalStatus,
 		}
+		handler.longTermTasksQueue.Enqueue(&dumpFinishTask)
+
+		//handler.middleTermSchedulerNews <- dto.SchedulerNew{
+		//	PID:          request.PID,
+		//	ActualStatus: enum.ProcessStatusSuspendedBlocked,
+		//	NewStatus:    finalStatus,
+		//}
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -380,6 +406,11 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 	shared.Logger().Info("## PID: " + strconv.Itoa(request.PID) + " finalizo IO y pasa a READY o SUSPENDED_READY")
 
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				shared.Logger().ScreenLogger().Error("Panic in receiveIoFinalizationOperation goroutine:", r)
+			}
+		}()
 		servicelocator.GetServiceLocator().EnableIoInstance(request.DeviceName)
 
 		shortTermTask := &dto.SchedulerTask{
@@ -390,22 +421,18 @@ func (handler *KernelHandler) receiveIoFinalizationOperation(w http.ResponseWrit
 		handler.shortTermTasksQueue.Enqueue(shortTermTask)
 	}()
 
-	//middleTermTask := &dto.SchedulerTask{
-	//	PID:          request.PID,
-	//	ActualStatus: enum.ProcessStatusSuspendedBlocked,
-	//	NewStatus:    enum.ProcessStatusSuspendedReady,
-	//}
-	//handler.middleTermTasksQueue.Enqueue(middleTermTask)
-	//handler.middleTermTasksQueue.ItemReleased()
-
 	go func() {
-		middleTermNew := dto.SchedulerNew{
+		defer func() {
+			if r := recover(); r != nil {
+				shared.Logger().ScreenLogger().Error("Panic in receiveIoFinalizationOperation goroutine:", r)
+			}
+		}()
+		middleTermTask := &dto.SchedulerTask{
 			PID:          request.PID,
 			ActualStatus: enum.ProcessStatusSuspendedBlocked,
 			NewStatus:    enum.ProcessStatusSuspendedReady,
 		}
-		handler.middleTermSchedulerNews <- middleTermNew
-		handler.susReadyProcessQueue.ItemReleased()
+		handler.middleTermTasksQueue.Enqueue(middleTermTask)
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -436,11 +463,6 @@ func (handler *KernelHandler) inyectReadyProcess(w http.ResponseWriter, r *http.
 		handler.readyProcessQueue.Mu.Unlock()
 		handler.readyProcessQueue.ItemReleased()
 	}()
-	handler.shortTermSchedulerNews <- dto.SchedulerNew{
-		PID:          newReadyPcb.PID,
-		ActualStatus: newReadyPcb.Status,
-		NewStatus:    enum.ProcessStatusExec,
-	}
 }
 
 func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Request) {
@@ -463,38 +485,17 @@ func (handler *KernelHandler) inyectNewProcess(w http.ResponseWriter, r *http.Re
 		handler.newProcessQueue.Mu.Unlock()
 		handler.newProcessQueue.ItemReleased()
 	}()
-	handler.longTermSchedulerNews <- dto.SchedulerNew{
-		PID:          newPcb.PID,
-		ActualStatus: newPcb.Status,
-		NewStatus:    enum.ProcessStatusExec,
-	}
-}
-
-func (handler *KernelHandler) forceSchedule(w http.ResponseWriter, r *http.Request) {
-	go func() {
-		handler.shortTermSchedulerNews <- dto.SchedulerNew{
-			ActualStatus: enum.ProcessStatusReady,
-			NewStatus:    enum.ProcessStatusExec,
-		}
-	}()
-	go func() {
-		handler.longTermSchedulerNews <- dto.SchedulerNew{
-			ActualStatus: enum.ProcessStatusNew,
-			NewStatus:    enum.ProcessStatusReady,
-		}
-	}()
-	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
 
 func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) {
 	queues := map[string]any{
-		"new":         handler.newProcessQueue.RetrieveAll(),
-		"ready":       handler.readyProcessQueue.RetrieveAll(),
-		"exec":        handler.execProcessQueue.RetrieveAll(),
-		"blocked":     handler.blockedProcessQueue.RetrieveAll(),
-		"sus_ready":   handler.susReadyProcessQueue.RetrieveAll(),
-		"sus_blocked": handler.susBlockedProcessQueue.RetrieveAll(),
-		"exit":        handler.exitProcessQueue.RetrieveAll(),
+		"new":         handler.newProcessQueue.RetrieveItemsMap(),
+		"ready":       handler.readyProcessQueue.RetrieveItemsMap(),
+		"exec":        handler.execProcessQueue.RetrieveItemsMap(),
+		"blocked":     handler.blockedProcessQueue.RetrieveItemsMap(),
+		"sus_ready":   handler.susReadyProcessQueue.RetrieveItemsMap(),
+		"sus_blocked": handler.susBlockedProcessQueue.RetrieveItemsMap(),
+		"exit":        handler.exitProcessQueue.RetrieveItemsMap(),
 	}
 
 	_ = encoder.EncodeJSON(w, queues, http.StatusOK)

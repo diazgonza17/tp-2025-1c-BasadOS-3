@@ -2,21 +2,25 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
 	"github.com/bozd4g/go-http-client"
 	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/errorhandler"
+	"github.com/sisoputnfrba/tp-2025-1c-BasadOS/tp-so-lib/pkg/retrier"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
-	repo2 "github.com/sisoputnfrba/tp-golang/kernel/internal/repository"
 	"strconv"
 )
 
 func CpuRepositoryFactory(cpuID, ipCpu string, portCpu int) *CpuRepository {
 	cpuDomain := "http://" + ipCpu + ":" + strconv.Itoa(portCpu) + "/cpu"
 	client := gohttpclient.New(cpuDomain)
-	return newCpuRepository(cpuID, client)
+
+	// Wrap the client with retry functionality for connection issues
+	factory := retrier.NewFactory()
+	retryClient := factory.WrapExistingClientForConnections(client)
+
+	return newCpuRepository(cpuID, retryClient)
 }
 
-func newCpuRepository(cpuID string, httpClient *gohttpclient.Client) *CpuRepository {
+func newCpuRepository(cpuID string, httpClient *retrier.HttpRetryWrapper) *CpuRepository {
 	return &CpuRepository{
 		id:         cpuID,
 		httpClient: httpClient,
@@ -25,7 +29,7 @@ func newCpuRepository(cpuID string, httpClient *gohttpclient.Client) *CpuReposit
 
 type CpuRepository struct {
 	id         string
-	httpClient *gohttpclient.Client
+	httpClient *retrier.HttpRetryWrapper
 }
 
 func (repository *CpuRepository) GetID() string {
@@ -36,13 +40,9 @@ func (repository *CpuRepository) DispatchProcess(request *dto.DispatchProcessReq
 	ctx, cancel := context.WithTimeout(context.Background(), generalTimeOut)
 	defer cancel()
 
-	body, err := json.Marshal(request)
-	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, repo2.SerializePayloadError, className, err)
-	}
-
-	if _, err = repository.httpClient.Post(ctx, cpuDispatchUrl, gohttpclient.WithBody(body)); err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, dispatchProcessErrorDetail, className, err)
+	apiErr := repository.httpClient.PerformJsonRequest(ctx, "POST", cpuDispatchUrl, request, nil, className)
+	if apiErr != nil {
+		return apiErr
 	}
 	return nil
 }
@@ -51,14 +51,9 @@ func (repository *CpuRepository) SendInterrupt(request *dto.InterruptRequest) er
 	ctx, cancel := context.WithTimeout(context.Background(), generalTimeOut)
 	defer cancel()
 
-	body, bodyErr := json.Marshal(request)
-	if bodyErr != nil {
-		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)
-	}
-
-	_, err := repository.httpClient.Post(ctx, cpuInterruptUrl, gohttpclient.WithBody(body))
-	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, dispatchProcessErrorDetail, className, err)
+	apiErr := repository.httpClient.PerformJsonRequest(ctx, "POST", cpuInterruptUrl, request, nil, className)
+	if apiErr != nil {
+		return apiErr
 	}
 
 	return nil
@@ -68,14 +63,9 @@ func (repository *CpuRepository) RequestProcessInfoDeletion(request *dto.PidDto)
 	ctx, cancel := context.WithTimeout(context.Background(), generalTimeOut)
 	defer cancel()
 
-	body, bodyErr := json.Marshal(request)
-	if bodyErr != nil {
-		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, repo2.SerializePayloadError, className, bodyErr)
-	}
-
-	_, err := repository.httpClient.Post(ctx, cpuSuspendedProcessUrl, gohttpclient.WithBody(body))
-	if err != nil {
-		return errorhandler.NewInternalServerApiError(ctx, cpuRepositoryErrorTitle, repo2.InformeSuspendProcessError, className, err)
+	apiErr := repository.httpClient.PerformJsonRequest(ctx, "POST", cpuSuspendedProcessUrl, request, nil, className)
+	if apiErr != nil {
+		return apiErr
 	}
 
 	return nil

@@ -2,7 +2,6 @@ package longtermscheduler
 
 import (
 	"context"
-	"github.com/sisoputnfrba/tp-golang/kernel/cmd/shared"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/dto"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/enum"
 	"github.com/sisoputnfrba/tp-golang/kernel/internal/domain/queue"
@@ -24,16 +23,12 @@ type FifoLongTermSchedulerStrategy struct {
 	newProcessQueue   *queue.ProcessQueue
 	readyProcessQueue *queue.ProcessQueue
 
-	memoryRepository       repository.BaseMemoryRepository
-	newsChannel            chan dto.SchedulerNew
-	shortTermSchedulerNews chan dto.SchedulerNew
+	memoryRepository repository.BaseMemoryRepository
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) SetupStrategy(data *StrategyInitialData) {
-	fifo.newsChannel = data.NewsChannel
 	fifo.newProcessQueue = data.NewProcessQueue
 	fifo.readyProcessQueue = data.ReadyProcessQueue
-	fifo.shortTermSchedulerNews = data.ShortTermSchedulerNews
 }
 
 func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
@@ -42,7 +37,6 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 
 	nextProcess := fifo.newProcessQueue.Peek()
 	if nextProcess == nil {
-		shared.Logger().ScreenLogger().Debug("no process in NEW process queue")
 		return
 	}
 
@@ -53,8 +47,8 @@ func (fifo *FifoLongTermSchedulerStrategy) StartNewProcess() {
 		InstructionFilePath: nextProcess.InstructionsFileName,
 	}
 
-	if err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil {
-		shared.Logger().ScreenLogger().Error("Error requesting new process availability with memory app", err)
+	if response, err := fifo.memoryRepository.RequestAvailability(ctx, memoryRequest); err != nil || !response.IsAvailable {
+		fifo.newProcessQueue.ItemReleased()
 		return
 	}
 
