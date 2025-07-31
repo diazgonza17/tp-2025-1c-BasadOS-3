@@ -97,18 +97,13 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 		return
 	}
 
-	sjf.readyProcessQueue.Mu.Lock()
-	defer sjf.readyProcessQueue.Mu.Unlock()
-
 	// Early return si no hay procesos suficientes
 	if sjf.readyProcessQueue.Len() == 0 {
-		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
 	processInExecution := sjf.execProcessQueue.Peek()
 	if processInExecution == nil {
-		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -120,7 +115,6 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 	bestEstimationProcess := sjf.readyProcessQueue.Peek()
 	if bestEstimationProcess == nil {
-		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -130,13 +124,11 @@ func (sjf *SjfWithRemovalShortTermStrategy) PerformExecProcessOperation() {
 
 	// Early return si no vale la pena el desalojo
 	if bestEst >= currentEst {
-		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
 	// Verificar si la diferencia justifica el desalojo
 	if (currentEst-bestEst)/currentEst < interruptionThreshold {
-		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
@@ -199,10 +191,8 @@ func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToReady(process *entity.P
 
 	process.ChangeStatus(enum.ProcessStatusReady)
 
-	sjf.readyProcessQueue.Mu.Lock()
 	sjf.readyProcessQueue.Enqueue(process)
 	sjf.queueIsSorted = false
-	sjf.readyProcessQueue.Mu.Unlock()
 
 	// Invalidar cache del proceso movido
 	sjf.invalidateCache(process.PID)
@@ -232,7 +222,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) waitForInterruptConfirmationNonBlock
 
 	select {
 	case pidConfirmation := <-sjf.interruptConfirmationChannel:
-		shared.Logger().Info(fmt.Sprintf("confirmacion de PID %d interruptido recibida", pidConfirmation))
+		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("confirmacion de PID %d interruptido recibida", pidConfirmation))
 		return true
 	case <-timeout.C:
 		shared.Logger().ScreenLogger().Error("timeout esperando confirmacion de interrupcion de CPU")

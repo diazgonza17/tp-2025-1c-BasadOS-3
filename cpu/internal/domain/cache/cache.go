@@ -65,11 +65,24 @@ func (cache *PageCache) RetrievePage(reqData *RetrievePageCacheData) (enum.Cache
 	return enum.CacheMissResult, nil
 }
 
+func (cache *PageCache) hasSpace() bool {
+	count := 0
+	for i := range cache.entries {
+		if cache.entries[i] != nil {
+			count++
+			if count >= cache.capacity {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (cache *PageCache) ReceiveEntry(newEntry *PageCacheEntry) {
 	newEntry.UseBit = true
 	newEntry.Inserted = time.Now()
 
-	if len(cache.entries) < cache.capacity {
+	if cache.hasSpace() {
 		cache.entries = append(cache.entries, newEntry)
 		return
 	}
@@ -145,15 +158,15 @@ func (cache *PageCache) replaceByClockM(newEntry *PageCacheEntry) {
 }
 
 func (cache *PageCache) FlushByPID(pid int) {
-	for i := range cache.entries {
-		if cache.entries[i].PID == pid {
-			// Si esta modificada, se persiste en memoria fisica
-			if cache.entries[i].ModifiedBit {
-				cache.WritePageInMemory(cache.entries[i])
-			}
-			cache.entries[i] = nil
+	validEntries := make([]*PageCacheEntry, 0, cache.capacity)
+
+	for _, entry := range cache.entries {
+		if entry != nil && entry.PID != pid {
+			validEntries = append(validEntries, entry)
 		}
 	}
+
+	cache.entries = validEntries
 }
 
 func (cache *PageCache) WritePageInMemory(entry *PageCacheEntry) {
@@ -165,5 +178,3 @@ func (cache *PageCache) WritePageInMemory(entry *PageCacheEntry) {
 	}
 	_ = cache.memoryRepository.WriteMemory(ctx, writeRequest)
 }
-
-//todo: implementar algoritmos desde mmu

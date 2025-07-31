@@ -47,7 +47,11 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 	}
 
 	for i := range tlb.entries {
-		entry := &tlb.entries[i]
+		if tlb.entries[i] == nil {
+			continue
+		}
+
+		entry := tlb.entries[i]
 		if (*entry).PID == reqData.Pid && (*entry).PageNumber == reqData.PageNumber {
 			shared.Logger().Info(
 				fmt.Sprintf("## PID: %d - TLB Hit - Pagina: %d", (*entry).PID, (*entry).PageNumber),
@@ -63,8 +67,21 @@ func (tlb *TranslationLookAsideBuffer) RetrieveFrame(reqData *RetrieveFrameTlbDa
 	return enum.TlbMissResult, 0
 }
 
+func (tlb *TranslationLookAsideBuffer) hasSpace() bool {
+	count := 0
+	for i := range tlb.entries {
+		if tlb.entries[i] != nil {
+			count++
+			if count >= tlb.capacity {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (tlb *TranslationLookAsideBuffer) ReceiveEntry(newEntry *TranslationLookAsideBufferEntry) {
-	if len(tlb.entries) < tlb.capacity {
+	if tlb.hasSpace() {
 		tlb.entries = append(tlb.entries, newEntry)
 	} else {
 		tlb.replaceEntry(newEntry)
@@ -91,9 +108,17 @@ func (tlb *TranslationLookAsideBuffer) replaceEntry(newEntry *TranslationLookAsi
 
 func (tlb *TranslationLookAsideBuffer) replaceLRU(newEntry *TranslationLookAsideBufferEntry) {
 	var lruIndex int
-	oldest := tlb.entries[0].LeastUsed
+	var oldest time.Time
+
+	if tlb.entries[0] != nil {
+		oldest = tlb.entries[0].LeastUsed
+	}
 
 	for i, entry := range tlb.entries {
+		if entry == nil {
+			continue
+		}
+
 		if entry.LeastUsed.Before(oldest) {
 			oldest = entry.LeastUsed
 			lruIndex = i
@@ -111,9 +136,13 @@ func (tlb *TranslationLookAsideBuffer) isDisabled() bool {
 }
 
 func (tlb *TranslationLookAsideBuffer) FlushByPID(pid int) {
-	for i := range tlb.entries {
-		if tlb.entries[i].PID == pid {
-			tlb.entries[i] = nil
+	validEntries := make([]*TranslationLookAsideBufferEntry, 0, tlb.capacity)
+
+	for _, entry := range tlb.entries {
+		if entry != nil && entry.PID != pid {
+			validEntries = append(validEntries, entry)
 		}
 	}
+
+	tlb.entries = validEntries
 }

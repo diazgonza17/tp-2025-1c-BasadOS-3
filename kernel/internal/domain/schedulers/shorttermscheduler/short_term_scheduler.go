@@ -74,11 +74,11 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 	for {
 		select {
 		case <-scheduler.schedulerTasks.AvailableItems:
-			nextTask := scheduler.schedulerTasks.Peek()
+			nextTask := scheduler.schedulerTasks.DequeueFirst()
 			if nextTask == nil {
+				shared.Logger().ScreenLogger().Debug("No tasks available in scheduler task queue")
 				continue
 			}
-			scheduler.schedulerTasks.Dequeue(nextTask)
 
 			switch nextTask.ActualStatus {
 			case enum.ProcessStatusExec: // Exec --> Blocked
@@ -92,6 +92,8 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 				}
 			case enum.ProcessStatusBlocked: // Blocked --> Ready
 				scheduler.unblockProcess(nextTask.PID)
+			default:
+				shared.Logger().ScreenLogger().Error(fmt.Sprintf("Unexpected process status in scheduler task: %v for PID %d", nextTask.ActualStatus, nextTask.PID))
 			}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
 			scheduler.scheduleAvailableCpus(shortTermStrategy)
