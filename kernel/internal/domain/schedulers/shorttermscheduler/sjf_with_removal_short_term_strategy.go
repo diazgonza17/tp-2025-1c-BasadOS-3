@@ -162,11 +162,11 @@ func (sjf *SjfWithRemovalShortTermStrategy) performInterruption(processInExecuti
 
 func (sjf *SjfWithRemovalShortTermStrategy) handleInterruptionResponse(processInExecution, bestEstimationProcess *entity.PCB, usedCpuInstance repository.BaseCpuRepository) {
 	// Esperar confirmación con timeout
-	if !sjf.waitForInterruptConfirmationNonBlocking() {
+	if !sjf.waitForInterruptConfirmation(processInExecution.PID) {
 		return // Timeout o error
 	}
 
-	shared.Logger().Info(fmt.Sprintf("## (PID %d) - Desalojado por algoritmo SJF", processInExecution.PID))
+	shared.Logger().Info(fmt.Sprintf("## (PID: %d) - Desalojado por algoritmo SJF", processInExecution.PID))
 
 	serviceLocator := servicelocator.GetServiceLocator()
 	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
@@ -176,7 +176,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) handleInterruptionResponse(processIn
 
 	// Despachar nuevo proceso
 	if err := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); err != nil {
-		shared.Logger().ScreenLogger().Error(fmt.Sprintf("error dispatching process after preemption: %s", err.Error()))
+		shared.Logger().Error(fmt.Sprintf("Error despachando proceso - (PID %d): %s", bestEstimationProcess.PID, err.Error()))
 		return
 	}
 
@@ -216,16 +216,16 @@ func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToExec(process *entity.PC
 	sjf.execProcessQueue.ItemReleased()
 }
 
-func (sjf *SjfWithRemovalShortTermStrategy) waitForInterruptConfirmationNonBlocking() bool {
+func (sjf *SjfWithRemovalShortTermStrategy) waitForInterruptConfirmation(PID int) bool {
 	timeout := time.NewTimer(defaultInterruptConfirmationTimeOut)
 	defer timeout.Stop()
 
 	select {
 	case pidConfirmation := <-sjf.interruptConfirmationChannel:
-		shared.Logger().ScreenLogger().Debug(fmt.Sprintf("confirmacion de PID %d interruptido recibida", pidConfirmation))
+		shared.Logger().Info(fmt.Sprintf("confirmacion de PID %d interrumptido recibida", pidConfirmation))
 		return true
 	case <-timeout.C:
-		shared.Logger().ScreenLogger().Error("timeout esperando confirmacion de interrupcion de CPU")
+		shared.Logger().Error(fmt.Sprintf("timeout esperando confirmacion de interrupcion de CPU - PID: %d", PID))
 		return false
 	}
 }

@@ -31,9 +31,7 @@ func (pq *ProcessQueue) WaitForItems() {
 }
 
 func (pq *ProcessQueue) ItemReleased() {
-	go func() {
-		pq.AvailableItemsChannel <- struct{}{}
-	}()
+	pq.AvailableItemsChannel <- struct{}{}
 }
 
 func (pq *ProcessQueue) CloseChannel() {

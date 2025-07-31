@@ -51,7 +51,7 @@ func main() {
 	servicelocator.InitServiceLocator()
 
 	// Setup de los canales de comunicacion
-	interruptConfirmationChannel := make(chan int, 10)
+	interruptConfirmationChannel := make(chan int, 100)
 
 	// Setup de las colas de procesos
 	newProcessQueue := queue.NewProcessQueue("QUEUE_NEW")
