@@ -15,11 +15,11 @@ import (
 func KernelRepositoryFactory() *KernelRepository {
 	kernelDomain := "http://" + shared.GetCpuConfig().IpKernel + ":" + strconv.Itoa(shared.GetCpuConfig().PortKernel) + "/kernel"
 	client := gohttpclient.New(kernelDomain)
-	
+
 	// Wrap the client with retry functionality for connection issues
 	factory := retrier.NewFactory()
 	retryClient := factory.WrapExistingClientForConnections(client)
-	
+
 	return newKernelRepository(retryClient)
 }
 
@@ -35,7 +35,7 @@ type KernelRepository struct {
 
 func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingMessage, errorhandler.ApiError) {
 	var message *http.PingMessage
-	
+
 	err := repository.httpClient.PerformJsonRequest(
 		ctx,
 		"GET",
@@ -44,11 +44,11 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*http.PingM
 		&message,
 		kernelRepositoryClass,
 	)
-	
+
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return message, nil
 }
 
@@ -61,7 +61,7 @@ func (repository *KernelRepository) HandShakeKernel(ctx context.Context, request
 		nil,
 		kernelRepositoryClass,
 	)
-	
+
 	return err
 }
 

@@ -13,11 +13,11 @@ import (
 func KernelRepositoryFactory() *KernelRepository {
 	kernelDomain := "http://" + shared.GetMemoryConfig().IpKernel + ":" + strconv.Itoa(shared.GetMemoryConfig().PortKernel) + "/kernel"
 	client := gohttpclient.New(kernelDomain)
-	
+
 	// Wrap the client with retry functionality for connection issues
 	factory := retrier.NewFactory()
 	retryClient := factory.WrapExistingClientForConnections(client)
-	
+
 	return newKernelRepository(retryClient)
 }
 func newKernelRepository(client *retrier.HttpRetryWrapper) *KernelRepository {

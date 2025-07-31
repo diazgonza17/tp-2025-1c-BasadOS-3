@@ -6,6 +6,6 @@ scheduler_algorithm: "FIFO" # Corto plazo - Valores posibles: FIFO, SJF_DESALOJO
 ready_ingress_algorithm: "PMCP" # Largo plazo - Valores posibles: FIFO, PMCP
 alpha: 1
 initial_estimate: 10000
-suspension_time: 3000
+suspension_time: 100000
 log_level: "DEBUG"
 io_operation_seconds_timeout: 300

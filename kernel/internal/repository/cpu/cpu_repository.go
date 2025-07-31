@@ -12,11 +12,11 @@ import (
 func CpuRepositoryFactory(cpuID, ipCpu string, portCpu int) *CpuRepository {
 	cpuDomain := "http://" + ipCpu + ":" + strconv.Itoa(portCpu) + "/cpu"
 	client := gohttpclient.New(cpuDomain)
-	
+
 	// Wrap the client with retry functionality for connection issues
 	factory := retrier.NewFactory()
 	retryClient := factory.WrapExistingClientForConnections(client)
-	
+
 	return newCpuRepository(cpuID, retryClient)
 }
 

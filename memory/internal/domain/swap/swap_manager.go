@@ -68,7 +68,13 @@ func (s *SwapManager) getOrCreateOffset(pid int, page int) int64 {
 	if offset, ok := s.offsets[pid][page]; ok {
 		return offset
 	}
-	offset := int64(len(s.offsets)*1000+page) * int64(s.pageSize)
+
+	info, err := s.file.Stat()
+	if err != nil {
+		panic("Error reading swap file stat: " + err.Error())
+	}
+	offset := info.Size()
+
 	s.offsets[pid][page] = offset
 	return offset
 }

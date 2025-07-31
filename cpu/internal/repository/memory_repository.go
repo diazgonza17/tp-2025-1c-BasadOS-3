@@ -16,11 +16,11 @@ import (
 func MemoryRepositoryFactory() *MemoryRepository {
 	memoryDomain := "http://" + shared.GetCpuConfig().IpMemory + ":" + strconv.Itoa(shared.GetCpuConfig().PortMemory) + "/memory"
 	client := gohttpclient.New(memoryDomain)
-	
+
 	// Wrap the client with retry functionality for connection issues
 	factory := retrier.NewFactory()
 	retryClient := factory.WrapExistingClientForConnections(client)
-	
+
 	return newMemoryRepository(retryClient)
 }
 

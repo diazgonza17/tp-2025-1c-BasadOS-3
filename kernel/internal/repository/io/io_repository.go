@@ -11,11 +11,11 @@ import (
 func NewIoRepository(ip string, port int) *IoRepository {
 	ioDomain := "http://" + ip + ":" + strconv.Itoa(port) + "/io"
 	client := gohttpclient.New(ioDomain)
-	
+
 	// Wrap the client with retry functionality for connection issues
 	factory := retrier.NewFactory()
 	retryClient := factory.WrapExistingClientForConnections(client)
-	
+
 	return &IoRepository{
 		httpClient: retryClient,
 	}
@@ -33,7 +33,7 @@ func (repository *IoRepository) GetIp() string {
 
 func (repository *IoRepository) RequestIoOperation(ctx context.Context, PID, time int) errorhandler.ApiError {
 	request := map[string]int{"PID": PID, "time": time}
-	
+
 	apiErr := repository.httpClient.PerformJsonRequest(ctx, "POST", ioOperationUrl, request, nil, className)
 	if apiErr != nil {
 		return apiErr

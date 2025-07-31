@@ -16,11 +16,11 @@ import (
 func KernelRepositoryFactory() *KernelRepository {
 	kernelDomain := fmt.Sprintf("http://%s:%s/kernel", shared.GetIoConfig().IpKernel, strconv.Itoa(shared.GetIoConfig().PortKernel))
 	client := gohttpclient.New(kernelDomain)
-	
+
 	// Wrap the client with retry functionality for connection issues
 	factory := retrier.NewFactory()
 	retryClient := factory.WrapExistingClientForConnections(client)
-	
+
 	return newKernelRepository(retryClient)
 }
 
@@ -36,7 +36,7 @@ type KernelRepository struct {
 
 func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessages.PingMessage, errorhandler.ApiError) {
 	var message *httpmessages.PingMessage
-	
+
 	err := repository.httpClient.PerformJsonRequest(
 		ctx,
 		"GET",
@@ -45,11 +45,11 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessag
 		&message,
 		kernelRepositoryClass,
 	)
-	
+
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return message, nil
 }
 
@@ -62,13 +62,13 @@ func (repository *KernelRepository) RegisterWithKernel(ctx context.Context, hand
 		nil,
 		kernelRepositoryClass,
 	)
-	
+
 	return err
 }
 
 func (repository *KernelRepository) InformIoFinish(ctx context.Context, PID int) errorhandler.ApiError {
 	payload := map[string]any{"device_name": shared.GetIoConfig().DeviceName, "PID": PID}
-	
+
 	err := repository.httpClient.PerformJsonRequest(
 		ctx,
 		"POST",
@@ -77,6 +77,6 @@ func (repository *KernelRepository) InformIoFinish(ctx context.Context, PID int)
 		nil,
 		kernelRepositoryClass,
 	)
-	
+
 	return err
 }
