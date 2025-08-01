@@ -45,6 +45,7 @@ type PageCache struct {
 
 func (cache *PageCache) RetrievePage(reqData *RetrievePageCacheData) (enum.CacheResult, *PageCacheEntry) {
 	if shared.GetCpuConfig().CacheEntries == 0 {
+		shared.Logger().Info(fmt.Sprintf("## PID: %d - Cache Miss - Pagina: %d", reqData.Pid, reqData.PageNumber))
 		return enum.CacheMissResult, nil
 	}
 
@@ -79,6 +80,7 @@ func (cache *PageCache) hasSpace() bool {
 }
 
 func (cache *PageCache) ReceiveEntry(newEntry *PageCacheEntry) {
+	defer shared.Logger().Info(fmt.Sprintf("## PID: %d - Cache Add - Pagina: %d", newEntry.PID, newEntry.PageNumber))
 	newEntry.UseBit = true
 	newEntry.Inserted = time.Now()
 
@@ -170,6 +172,7 @@ func (cache *PageCache) FlushByPID(pid int) {
 }
 
 func (cache *PageCache) WritePageInMemory(entry *PageCacheEntry) {
+	defer shared.Logger().Info(fmt.Sprintf("## PID: %d - Memory Update - Pagina: %d - Frame: %d", entry.PID, entry.PageNumber, entry.FrameNumber))
 	ctx := context.Background()
 	writeRequest := &dto.WriteMemoryRequest{
 		PidDto:  &dto.PidDto{PID: entry.PID},
