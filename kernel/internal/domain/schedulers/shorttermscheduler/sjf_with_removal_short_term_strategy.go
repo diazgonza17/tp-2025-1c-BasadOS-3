@@ -34,6 +34,7 @@ func newSjfWithRemovalShortTermStrategy(estimationHelper *helpers.EstimationHelp
 		lastPreemption:     time.Time{},
 		preemptionCooldown: defaultCooldownDuration,
 		mu:                 &sync.RWMutex{},
+		interruptMu:        &sync.Mutex{},
 	}
 }
 
@@ -55,6 +56,7 @@ type SjfWithRemovalShortTermStrategy struct {
 	lastPreemption     time.Time       // Timestamp del último desalojo
 	preemptionCooldown time.Duration   // Cooldown entre desalojos
 	mu                 *sync.RWMutex   // Mutex para cache
+	interruptMu        *sync.Mutex     // Mutex para operaciones de interrupción atómicas
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
@@ -141,6 +143,10 @@ func (sjf *SjfWithRemovalShortTermStrategy) performInterruption(processInExecuti
 		PID:              processInExecution.PID,
 		InterruptMessage: "best estimated process has come",
 	}
+
+	// Bloque atómico para operaciones de interrupción
+	sjf.interruptMu.Lock()
+	defer sjf.interruptMu.Unlock()
 
 	serviceLocator := servicelocator.GetServiceLocator()
 	usedCpuInstance := serviceLocator.RetrieveUsedCpuByPid(processInExecution.PID)
