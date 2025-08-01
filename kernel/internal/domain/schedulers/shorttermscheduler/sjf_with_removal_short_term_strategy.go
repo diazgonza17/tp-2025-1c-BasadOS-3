@@ -166,25 +166,28 @@ func (sjf *SjfWithRemovalShortTermStrategy) handleInterruptionResponse(processIn
 		return // Timeout o error
 	}
 
-	shared.Logger().Info(fmt.Sprintf("## (PID: %d) - Desalojado por algoritmo SJF", processInExecution.PID))
-
-	serviceLocator := servicelocator.GetServiceLocator()
-	serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
-
 	// Mover proceso a ready de forma thread-safe
 	sjf.moveProcessToReady(processInExecution)
 
+	shared.Logger().Info(fmt.Sprintf("## (PID: %d) - Desalojado por algoritmo SJF", processInExecution.PID))
+
+	serviceLocator := servicelocator.GetServiceLocator()
+	//serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
+	serviceLocator.EnableCpuInstance(processInExecution.PID)
+
 	// Despachar nuevo proceso
-	if err := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); err != nil {
-		shared.Logger().Error(fmt.Sprintf("Error despachando proceso - (PID %d): %s", bestEstimationProcess.PID, err.Error()))
-		return
-	}
+	//if err := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); err != nil {
+	//	shared.Logger().Error(fmt.Sprintf("Error despachando proceso - (PID %d): %s", bestEstimationProcess.PID, err.Error()))
+	//	return
+	//}
 
 	// Mover proceso a exec de forma thread-safe
-	sjf.moveProcessToExec(bestEstimationProcess)
+	//sjf.moveProcessToExec(bestEstimationProcess)
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToReady(process *entity.PCB) {
+	shared.Logger().Info(fmt.Sprintf("--> (PID: %d) - Moviendose a READY por desalojo", process.PID))
+
 	sjf.execProcessQueue.Mu.Lock()
 	sjf.execProcessQueue.Dequeue(process)
 	sjf.execProcessQueue.Mu.Unlock()
@@ -194,9 +197,9 @@ func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToReady(process *entity.P
 	sjf.readyProcessQueue.Enqueue(process)
 	sjf.queueIsSorted = false
 
-	// Invalidar cache del proceso movido
 	sjf.invalidateCache(process.PID)
-	sjf.readyProcessQueue.ItemReleased()
+
+	shared.Logger().Info(fmt.Sprintf("--> (PID: %d) - Movido a READY", process.PID))
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToExec(process *entity.PCB) {

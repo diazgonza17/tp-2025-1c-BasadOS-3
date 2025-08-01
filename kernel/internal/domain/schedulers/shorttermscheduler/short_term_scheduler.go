@@ -116,10 +116,8 @@ func (scheduler *ShortTermScheduler) retrieveSchedulerStrategy(strategyType enum
 }
 
 func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) {
+	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
 	scheduler.execProcessQueue.WaitForItems()
-	defer func() {
-		servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
-	}()
 
 	processToBlock := scheduler.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
