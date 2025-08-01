@@ -1,0 +1,2 @@
+git clone https://github.com/sisoputnfrba/so-deploy
+rsync -avz --progress usuario@ip-origen:/home/usuario/go/pkg/ ~/go/pkg/

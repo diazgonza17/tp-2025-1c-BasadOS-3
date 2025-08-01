@@ -217,3 +217,7 @@ func (sl *ServiceLocator) RetrieveAllServices() []string {
 	}
 	return result
 }
+
+func (sl *ServiceLocator) RetrieveUsedCpus() map[string]int {
+	return sl.pidByCpuInExecution
+}

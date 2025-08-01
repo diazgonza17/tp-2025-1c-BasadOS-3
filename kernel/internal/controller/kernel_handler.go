@@ -30,17 +30,18 @@ type BaseRegisterDependencyService interface {
 }
 
 type HandlerInitialData struct {
-	NewProcessQueue           *queue.ProcessQueue
-	ExitProcessQueue          *queue.ProcessQueue
-	ExecProcessQueue          *queue.ProcessQueue
-	BlockedProcessQueue       *queue.ProcessQueue
-	ReadyProcessQueue         *queue.ProcessQueue
-	SusReadyProcessQueue      *queue.ProcessQueue
-	SusBlockedProcessQueue    *queue.ProcessQueue
-	ShortTermTasksQueue       *queue.SchedulerTaskQueue
-	MiddleTermTasksQueue      *queue.SchedulerTaskQueue
-	LongTermTaskQueue         *queue.SchedulerTaskQueue
-	InterruptConfirmationChan chan int
+	NewProcessQueue            *queue.ProcessQueue
+	ExitProcessQueue           *queue.ProcessQueue
+	ExecProcessQueue           *queue.ProcessQueue
+	BlockedProcessQueue        *queue.ProcessQueue
+	ReadyProcessQueue          *queue.ProcessQueue
+	SusReadyProcessQueue       *queue.ProcessQueue
+	SusBlockedProcessQueue     *queue.ProcessQueue
+	ShortTermTasksQueue        *queue.SchedulerTaskQueue
+	MiddleTermTasksQueue       *queue.SchedulerTaskQueue
+	LongTermTaskQueue          *queue.SchedulerTaskQueue
+	InterruptConfirmationChan  chan int
+	InterruptConfirmationQueue *queue.InterruptionConfirmationQueue
 }
 
 func KernelHandlerFactory() *KernelHandler {
@@ -58,22 +59,23 @@ func newKernelHandler(automapper mapper.Mapper, registerDependencyService BaseRe
 }
 
 type KernelHandler struct {
-	autoMapper                mapper.Mapper
-	registerDependencyService BaseRegisterDependencyService
-	newProcessQueue           *queue.ProcessQueue
-	exitProcessQueue          *queue.ProcessQueue
-	execProcessQueue          *queue.ProcessQueue
-	blockedProcessQueue       *queue.ProcessQueue
-	readyProcessQueue         *queue.ProcessQueue
-	susReadyProcessQueue      *queue.ProcessQueue
-	susBlockedProcessQueue    *queue.ProcessQueue
-	shortTermTasksQueue       *queue.SchedulerTaskQueue
-	middleTermTasksQueue      *queue.SchedulerTaskQueue
-	longTermTasksQueue        *queue.SchedulerTaskQueue
-	shortTermSchedulerNews    chan dto.SchedulerNew
-	middleTermSchedulerNews   chan dto.SchedulerNew
-	longTermSchedulerNews     chan dto.SchedulerNew
-	InterruptConfirmationChan chan int
+	autoMapper                 mapper.Mapper
+	registerDependencyService  BaseRegisterDependencyService
+	newProcessQueue            *queue.ProcessQueue
+	exitProcessQueue           *queue.ProcessQueue
+	execProcessQueue           *queue.ProcessQueue
+	blockedProcessQueue        *queue.ProcessQueue
+	readyProcessQueue          *queue.ProcessQueue
+	susReadyProcessQueue       *queue.ProcessQueue
+	susBlockedProcessQueue     *queue.ProcessQueue
+	shortTermTasksQueue        *queue.SchedulerTaskQueue
+	middleTermTasksQueue       *queue.SchedulerTaskQueue
+	longTermTasksQueue         *queue.SchedulerTaskQueue
+	shortTermSchedulerNews     chan dto.SchedulerNew
+	middleTermSchedulerNews    chan dto.SchedulerNew
+	longTermSchedulerNews      chan dto.SchedulerNew
+	InterruptConfirmationChan  chan int
+	interruptConfirmationQueue *queue.InterruptionConfirmationQueue
 }
 
 func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
@@ -84,10 +86,11 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.readyProcessQueue = data.ReadyProcessQueue
 	handler.susReadyProcessQueue = data.SusReadyProcessQueue
 	handler.susBlockedProcessQueue = data.SusBlockedProcessQueue
-	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
 	handler.shortTermTasksQueue = data.ShortTermTasksQueue
 	handler.middleTermTasksQueue = data.MiddleTermTasksQueue
 	handler.longTermTasksQueue = data.LongTermTaskQueue
+	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
+	handler.interruptConfirmationQueue = data.InterruptConfirmationQueue
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -108,6 +111,8 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
 	router.Mux.Get(basePath+"/testing/queues", handler.getQueues)
 	router.Mux.Get(basePath+"/testing/services", handler.getServices)
+	router.Mux.Get(basePath+"/testing/used-cpus", handler.getUsedCpusAndPIDs)
+	router.Mux.Post(basePath+"/testing/remove-cpu-reservation", handler.removeCpuReservation)
 }
 
 // pingOperation godoc
@@ -191,13 +196,8 @@ func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWri
 			(*process).PC = request.PC
 		}
 		handler.execProcessQueue.Mu.Unlock()
-
-		select {
-		case handler.InterruptConfirmationChan <- request.PID:
-			// Successfully sent interrupt confirmation
-		default:
-			shared.Logger().ScreenLogger().Error("Failed to send interrupt confirmation - channel may be full or blocked")
-		}
+		//handler.InterruptConfirmationChan <- request.PID
+		handler.interruptConfirmationQueue.Enqueue(request.PID)
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -504,4 +504,37 @@ func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) 
 func (handler *KernelHandler) getServices(w http.ResponseWriter, r *http.Request) {
 	sl := servicelocator.GetServiceLocator()
 	_ = encoder.EncodeJSON(w, sl.RetrieveAllServices(), http.StatusOK)
+}
+
+func (handler *KernelHandler) getUsedCpusAndPIDs(w http.ResponseWriter, r *http.Request) {
+	sl := servicelocator.GetServiceLocator()
+	_ = encoder.EncodeJSON(w, sl.RetrieveUsedCpus(), http.StatusOK)
+}
+
+func (handler *KernelHandler) removeCpuReservation(w http.ResponseWriter, r *http.Request) {
+	var request dto.PidDto
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	handler.execProcessQueue.Mu.Lock()
+	execProcess := handler.execProcessQueue.FindByPID(request.PID)
+	if execProcess != nil {
+		handler.readyProcessQueue.Mu.Lock()
+		handler.execProcessQueue.Dequeue(execProcess)
+		execProcess.ChangeStatus(enum.ProcessStatusReady)
+		handler.readyProcessQueue.Enqueue(execProcess)
+		handler.readyProcessQueue.Mu.Unlock()
+	}
+	handler.execProcessQueue.Mu.Unlock()
+	handler.readyProcessQueue.ItemReleased()
+
+	sl := servicelocator.GetServiceLocator()
+	sl.EnableCpuInstance(request.PID)
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }

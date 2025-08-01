@@ -23,6 +23,7 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 	return &ShortTermScheduler{
 		memoryRepository:             repo.MemoryRepositoryFactory(),
 		interruptConfirmationChannel: data.InterruptConfirmationChan,
+		interruptConfirmationQueue:   data.InterruptConfirmationQueue,
 		newsChannel:                  data.NewsChannel,
 		readyProcessQueue:            data.ReadyProcessQueue,
 		blockedProcessQueue:          data.BlockedProcessQueue,
@@ -37,18 +38,21 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 		// IO Timeout management
 		ioTimeouts:      make(map[int]*time.Timer),
 		ioTimeoutsMutex: &sync.RWMutex{},
+		executionLock:   &sync.Mutex{},
 	}
 }
 
 type ShortTermScheduler struct {
 	interruptConfirmationChannel chan int
-	newsChannel                  chan dto.SchedulerNew
-	readyProcessQueue            *queue.ProcessQueue
-	blockedProcessQueue          *queue.ProcessQueue
-	execProcessQueue             *queue.ProcessQueue
-	exitBlockedProcessQueue      *queue.ProcessQueue
-	schedulerTasks               *queue.SchedulerTaskQueue
-	memoryRepository             repository.BaseMemoryRepository
+	interruptConfirmationQueue   *queue.InterruptionConfirmationQueue
+
+	newsChannel             chan dto.SchedulerNew
+	readyProcessQueue       *queue.ProcessQueue
+	blockedProcessQueue     *queue.ProcessQueue
+	execProcessQueue        *queue.ProcessQueue
+	exitBlockedProcessQueue *queue.ProcessQueue
+	schedulerTasks          *queue.SchedulerTaskQueue
+	memoryRepository        repository.BaseMemoryRepository
 
 	longTermSchedulerTasks *queue.SchedulerTaskQueue
 
@@ -58,16 +62,18 @@ type ShortTermScheduler struct {
 	// IO Timeout management
 	ioTimeouts      map[int]*time.Timer // Map PID -> Timer for IO operations
 	ioTimeoutsMutex *sync.RWMutex       // Mutex to protect ioTimeouts map
+	executionLock   *sync.Mutex         // Mutex para operaciones de interrupción atómicas
 }
 
 func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
 	shortTermStrategy := scheduler.retrieveSchedulerStrategy(strategyType)
 	shortTermStrategyData := &StrategyInitialData{
-		InterruptConfirmationChan: scheduler.interruptConfirmationChannel,
-		NewsChannel:               scheduler.newsChannel,
-		ReadyProcessQueue:         scheduler.readyProcessQueue,
-		BlockedProcessQueue:       scheduler.blockedProcessQueue,
-		ExecProcessQueue:          scheduler.execProcessQueue,
+		InterruptConfirmationChan:  scheduler.interruptConfirmationChannel,
+		InterruptConfirmationQueue: scheduler.interruptConfirmationQueue,
+		NewsChannel:                scheduler.newsChannel,
+		ReadyProcessQueue:          scheduler.readyProcessQueue,
+		BlockedProcessQueue:        scheduler.blockedProcessQueue,
+		ExecProcessQueue:           scheduler.execProcessQueue,
 	}
 	shortTermStrategy.SetupStrategy(shortTermStrategyData)
 
@@ -96,8 +102,14 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 				shared.Logger().ScreenLogger().Error(fmt.Sprintf("Unexpected process status in scheduler task: %v for PID %d", nextTask.ActualStatus, nextTask.PID))
 			}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
+
 			scheduler.scheduleAvailableCpus(shortTermStrategy)
-			shortTermStrategy.PerformExecProcessOperation()
+
+			if shortTermStrategy.IsPreemptive() {
+				scheduler.executionLock.Lock()
+				shortTermStrategy.PerformExecProcessOperation()
+				scheduler.executionLock.Unlock()
+			}
 		}
 	}
 }
@@ -116,10 +128,8 @@ func (scheduler *ShortTermScheduler) retrieveSchedulerStrategy(strategyType enum
 }
 
 func (scheduler *ShortTermScheduler) performIoRequest(ioRequest *dto.IoRequest) {
+	servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
 	scheduler.execProcessQueue.WaitForItems()
-	defer func() {
-		servicelocator.GetServiceLocator().EnableCpuInstance(ioRequest.PID)
-	}()
 
 	processToBlock := scheduler.execProcessQueue.FindByPID(ioRequest.PID)
 	if processToBlock == nil {
