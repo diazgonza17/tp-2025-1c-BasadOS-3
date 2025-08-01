@@ -154,6 +154,8 @@ func (sjf *SjfWithRemovalShortTermStrategy) performInterruption(processInExecuti
 	// Actualizar timestamp de último desalojo
 	sjf.lastPreemption = time.Now()
 
+	serviceLocator.EnableCpuInstance(processInExecution.PID)
+
 	// Crear goroutine para manejar el desalojo de forma asíncrona
 	sjf.handleInterruptionResponse(processInExecution, bestEstimationProcess, usedCpuInstance)
 
@@ -171,9 +173,8 @@ func (sjf *SjfWithRemovalShortTermStrategy) handleInterruptionResponse(processIn
 
 	shared.Logger().Info(fmt.Sprintf("## (PID: %d) - Desalojado por algoritmo SJF", processInExecution.PID))
 
-	serviceLocator := servicelocator.GetServiceLocator()
 	//serviceLocator.ReplaceCpuInstance(processInExecution.PID, bestEstimationProcess.PID)
-	serviceLocator.EnableCpuInstance(processInExecution.PID)
+	//serviceLocator.EnableCpuInstance(processInExecution.PID)
 
 	// Despachar nuevo proceso
 	//if err := sjf.dispatchProcessToCpu(usedCpuInstance, bestEstimationProcess); err != nil {

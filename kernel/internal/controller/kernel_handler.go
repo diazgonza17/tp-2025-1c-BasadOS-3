@@ -108,6 +108,8 @@ func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
 	router.Mux.Post(basePath+"/testing/inyect-ready-process", handler.inyectReadyProcess)
 	router.Mux.Get(basePath+"/testing/queues", handler.getQueues)
 	router.Mux.Get(basePath+"/testing/services", handler.getServices)
+	router.Mux.Get(basePath+"/testing/used-cpus", handler.getUsedCpusAndPIDs)
+	router.Mux.Post(basePath+"/testing/remove-cpu-reservation", handler.removeCpuReservation)
 }
 
 // pingOperation godoc
@@ -504,4 +506,25 @@ func (handler *KernelHandler) getQueues(w http.ResponseWriter, r *http.Request) 
 func (handler *KernelHandler) getServices(w http.ResponseWriter, r *http.Request) {
 	sl := servicelocator.GetServiceLocator()
 	_ = encoder.EncodeJSON(w, sl.RetrieveAllServices(), http.StatusOK)
+}
+
+func (handler *KernelHandler) getUsedCpusAndPIDs(w http.ResponseWriter, r *http.Request) {
+	sl := servicelocator.GetServiceLocator()
+	_ = encoder.EncodeJSON(w, sl.RetrieveUsedCpus(), http.StatusOK)
+}
+
+func (handler *KernelHandler) removeCpuReservation(w http.ResponseWriter, r *http.Request) {
+	var request dto.PidDto
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		_ = encoder.EncodeJSON(
+			w,
+			errorhandler.NewBadRequestApiError(r.Context(), badRequestErrorMessage, className, err),
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	sl := servicelocator.GetServiceLocator()
+	sl.EnableCpuInstance(request.PID)
+	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
 }
