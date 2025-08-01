@@ -524,9 +524,10 @@ func (handler *KernelHandler) removeCpuReservation(w http.ResponseWriter, r *htt
 
 	handler.execProcessQueue.Mu.Lock()
 	execProcess := handler.execProcessQueue.FindByPID(request.PID)
-	if execProcess == nil {
+	if execProcess != nil {
 		handler.readyProcessQueue.Mu.Lock()
 		handler.execProcessQueue.Dequeue(execProcess)
+		execProcess.ChangeStatus(enum.ProcessStatusReady)
 		handler.readyProcessQueue.Enqueue(execProcess)
 		handler.readyProcessQueue.Mu.Unlock()
 	}
