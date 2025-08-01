@@ -44,6 +44,10 @@ func (sjf *SjfWithoutRemovalShortTermStrategy) SetupStrategy(data *StrategyIniti
 	sjf.execProcessQueue = data.ExecProcessQueue
 }
 
+func (sjf *SjfWithoutRemovalShortTermStrategy) IsPreemptive() bool {
+	return false
+}
+
 func (sjf *SjfWithoutRemovalShortTermStrategy) PerformExecProcessOperation() {
 	return
 }

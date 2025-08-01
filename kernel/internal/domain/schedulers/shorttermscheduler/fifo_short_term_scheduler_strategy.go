@@ -31,6 +31,10 @@ func (fifo *FifoShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
 	fifo.execProcessQueue = data.ExecProcessQueue
 }
 
+func (fifo *FifoShortTermStrategy) IsPreemptive() bool {
+	return false
+}
+
 func (fifo *FifoShortTermStrategy) PerformExecProcessOperation() {
 	return
 }

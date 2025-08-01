@@ -30,17 +30,18 @@ type BaseRegisterDependencyService interface {
 }
 
 type HandlerInitialData struct {
-	NewProcessQueue           *queue.ProcessQueue
-	ExitProcessQueue          *queue.ProcessQueue
-	ExecProcessQueue          *queue.ProcessQueue
-	BlockedProcessQueue       *queue.ProcessQueue
-	ReadyProcessQueue         *queue.ProcessQueue
-	SusReadyProcessQueue      *queue.ProcessQueue
-	SusBlockedProcessQueue    *queue.ProcessQueue
-	ShortTermTasksQueue       *queue.SchedulerTaskQueue
-	MiddleTermTasksQueue      *queue.SchedulerTaskQueue
-	LongTermTaskQueue         *queue.SchedulerTaskQueue
-	InterruptConfirmationChan chan int
+	NewProcessQueue            *queue.ProcessQueue
+	ExitProcessQueue           *queue.ProcessQueue
+	ExecProcessQueue           *queue.ProcessQueue
+	BlockedProcessQueue        *queue.ProcessQueue
+	ReadyProcessQueue          *queue.ProcessQueue
+	SusReadyProcessQueue       *queue.ProcessQueue
+	SusBlockedProcessQueue     *queue.ProcessQueue
+	ShortTermTasksQueue        *queue.SchedulerTaskQueue
+	MiddleTermTasksQueue       *queue.SchedulerTaskQueue
+	LongTermTaskQueue          *queue.SchedulerTaskQueue
+	InterruptConfirmationChan  chan int
+	InterruptConfirmationQueue *queue.InterruptionConfirmationQueue
 }
 
 func KernelHandlerFactory() *KernelHandler {
@@ -58,22 +59,23 @@ func newKernelHandler(automapper mapper.Mapper, registerDependencyService BaseRe
 }
 
 type KernelHandler struct {
-	autoMapper                mapper.Mapper
-	registerDependencyService BaseRegisterDependencyService
-	newProcessQueue           *queue.ProcessQueue
-	exitProcessQueue          *queue.ProcessQueue
-	execProcessQueue          *queue.ProcessQueue
-	blockedProcessQueue       *queue.ProcessQueue
-	readyProcessQueue         *queue.ProcessQueue
-	susReadyProcessQueue      *queue.ProcessQueue
-	susBlockedProcessQueue    *queue.ProcessQueue
-	shortTermTasksQueue       *queue.SchedulerTaskQueue
-	middleTermTasksQueue      *queue.SchedulerTaskQueue
-	longTermTasksQueue        *queue.SchedulerTaskQueue
-	shortTermSchedulerNews    chan dto.SchedulerNew
-	middleTermSchedulerNews   chan dto.SchedulerNew
-	longTermSchedulerNews     chan dto.SchedulerNew
-	InterruptConfirmationChan chan int
+	autoMapper                 mapper.Mapper
+	registerDependencyService  BaseRegisterDependencyService
+	newProcessQueue            *queue.ProcessQueue
+	exitProcessQueue           *queue.ProcessQueue
+	execProcessQueue           *queue.ProcessQueue
+	blockedProcessQueue        *queue.ProcessQueue
+	readyProcessQueue          *queue.ProcessQueue
+	susReadyProcessQueue       *queue.ProcessQueue
+	susBlockedProcessQueue     *queue.ProcessQueue
+	shortTermTasksQueue        *queue.SchedulerTaskQueue
+	middleTermTasksQueue       *queue.SchedulerTaskQueue
+	longTermTasksQueue         *queue.SchedulerTaskQueue
+	shortTermSchedulerNews     chan dto.SchedulerNew
+	middleTermSchedulerNews    chan dto.SchedulerNew
+	longTermSchedulerNews      chan dto.SchedulerNew
+	InterruptConfirmationChan  chan int
+	interruptConfirmationQueue *queue.InterruptionConfirmationQueue
 }
 
 func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
@@ -84,10 +86,11 @@ func (handler *KernelHandler) SetupHandler(data *HandlerInitialData) {
 	handler.readyProcessQueue = data.ReadyProcessQueue
 	handler.susReadyProcessQueue = data.SusReadyProcessQueue
 	handler.susBlockedProcessQueue = data.SusBlockedProcessQueue
-	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
 	handler.shortTermTasksQueue = data.ShortTermTasksQueue
 	handler.middleTermTasksQueue = data.MiddleTermTasksQueue
 	handler.longTermTasksQueue = data.LongTermTaskQueue
+	handler.InterruptConfirmationChan = data.InterruptConfirmationChan
+	handler.interruptConfirmationQueue = data.InterruptConfirmationQueue
 }
 
 func (handler *KernelHandler) RegisterRoutes(router *router.Router) {
@@ -193,7 +196,8 @@ func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWri
 			(*process).PC = request.PC
 		}
 		handler.execProcessQueue.Mu.Unlock()
-		handler.InterruptConfirmationChan <- request.PID
+		//handler.InterruptConfirmationChan <- request.PID
+		handler.interruptConfirmationQueue.Enqueue(request.PID)
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)
@@ -517,6 +521,17 @@ func (handler *KernelHandler) removeCpuReservation(w http.ResponseWriter, r *htt
 		)
 		return
 	}
+
+	handler.execProcessQueue.Mu.Lock()
+	execProcess := handler.execProcessQueue.FindByPID(request.PID)
+	if execProcess == nil {
+		handler.readyProcessQueue.Mu.Lock()
+		handler.execProcessQueue.Dequeue(execProcess)
+		handler.readyProcessQueue.Enqueue(execProcess)
+		handler.readyProcessQueue.Mu.Unlock()
+	}
+	handler.execProcessQueue.Mu.Unlock()
+	handler.readyProcessQueue.ItemReleased()
 
 	sl := servicelocator.GetServiceLocator()
 	sl.EnableCpuInstance(request.PID)

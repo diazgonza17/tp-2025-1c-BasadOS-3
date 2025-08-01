@@ -51,7 +51,7 @@ func main() {
 	servicelocator.InitServiceLocator()
 
 	// Setup de los canales de comunicacion
-	interruptConfirmationChannel := make(chan int, 100)
+	interruptConfirmationChannel := make(chan int, 100) // TODO: Deprecar
 
 	// Setup de las colas de procesos
 	newProcessQueue := queue.NewProcessQueue("QUEUE_NEW")
@@ -66,6 +66,7 @@ func main() {
 	longTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("LONG_TERM_TASKS")
 	middleTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("MIDDLE_TERM_TASKS")
 	shortTermSchedulerTaskQueue := queue.NewSchedulerTaskQueue("SHORT_TERM_TASKS")
+	interruptionConfirmationQueue := queue.NewInterruptionConfirmationQueue("INTERRUPTION_CONFIRMATION_QUEUE")
 
 	// Setup de los schedulers
 	longTermData := &longtermscheduler.InitialData{
@@ -89,14 +90,15 @@ func main() {
 
 	blockedProcessByIoMap := make(map[string]queue.ProcessQueue)
 	shortTermData := &shorttermscheduler.InitialData{
-		LongTermSchedulerTasks:    longTermSchedulerTaskQueue,
-		ReadyProcessQueue:         readyProcessQueue,
-		BlockedProcessQueue:       blockedProcessQueue,
-		ExecProcessQueue:          execProcessQueue,
-		ExitBlockedProcessQueue:   exitProcessQueue,
-		InterruptConfirmationChan: interruptConfirmationChannel,
-		SchedulerTask:             shortTermSchedulerTaskQueue,
-		BlockedProcessByIoQueue:   blockedProcessByIoMap,
+		InterruptConfirmationChan:  interruptConfirmationChannel,
+		InterruptConfirmationQueue: interruptionConfirmationQueue,
+		LongTermSchedulerTasks:     longTermSchedulerTaskQueue,
+		ReadyProcessQueue:          readyProcessQueue,
+		BlockedProcessQueue:        blockedProcessQueue,
+		ExecProcessQueue:           execProcessQueue,
+		ExitBlockedProcessQueue:    exitProcessQueue,
+		SchedulerTask:              shortTermSchedulerTaskQueue,
+		BlockedProcessByIoQueue:    blockedProcessByIoMap,
 	}
 	stScheduler := shorttermscheduler.NewShortTermScheduler(shortTermData)
 
@@ -119,17 +121,18 @@ func main() {
 
 	// Setup handler
 	initialHandlerData := &controller.HandlerInitialData{
-		NewProcessQueue:           newProcessQueue,
-		ExitProcessQueue:          exitProcessQueue,
-		ExecProcessQueue:          execProcessQueue,
-		BlockedProcessQueue:       blockedProcessQueue,
-		ReadyProcessQueue:         readyProcessQueue,
-		SusReadyProcessQueue:      susReadyProcessQueue,
-		SusBlockedProcessQueue:    susBlockedProcessQueue,
-		InterruptConfirmationChan: interruptConfirmationChannel,
-		MiddleTermTasksQueue:      middleTermSchedulerTaskQueue,
-		ShortTermTasksQueue:       shortTermSchedulerTaskQueue,
-		LongTermTaskQueue:         longTermSchedulerTaskQueue,
+		NewProcessQueue:            newProcessQueue,
+		ExitProcessQueue:           exitProcessQueue,
+		ExecProcessQueue:           execProcessQueue,
+		BlockedProcessQueue:        blockedProcessQueue,
+		ReadyProcessQueue:          readyProcessQueue,
+		SusReadyProcessQueue:       susReadyProcessQueue,
+		SusBlockedProcessQueue:     susBlockedProcessQueue,
+		MiddleTermTasksQueue:       middleTermSchedulerTaskQueue,
+		ShortTermTasksQueue:        shortTermSchedulerTaskQueue,
+		LongTermTaskQueue:          longTermSchedulerTaskQueue,
+		InterruptConfirmationChan:  interruptConfirmationChannel,
+		InterruptConfirmationQueue: interruptionConfirmationQueue,
 	}
 	kernelIp := shared.GetKernelConfig().IpKernel
 	kernelPort := shared.GetKernelConfig().PortKernel
