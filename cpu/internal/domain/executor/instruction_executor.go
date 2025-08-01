@@ -260,5 +260,8 @@ func (executor *InstructionExecutor) ConfirmInterrupt(ctx context.Context, execD
 	}
 	// Persiste las paginas modificadas en cache
 	executor.mmu.SaveCacheData(execData.PID)
+
+	shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Sending interruption confirmation (PID: %d)", execData.PID))
+
 	return executor.kernelRepository.SendInterruptConfirmation(ctx, request)
 }
