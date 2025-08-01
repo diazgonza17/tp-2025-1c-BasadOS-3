@@ -77,6 +77,8 @@ func (orchestrator *Orchestrator) Execute(dispatchRequest *contracts.DispatchReq
 				shared.Logger().ScreenLogger().Error(fmt.Sprintf("error confirming interrupt, error detail: %s", err.Error()))
 			}
 
+			shared.Logger().ScreenLogger().Debug(fmt.Sprintf("Interruption confirmation sended to kernel (PID: %d)", basicExecData.PID))
+
 			break
 		}
 	}

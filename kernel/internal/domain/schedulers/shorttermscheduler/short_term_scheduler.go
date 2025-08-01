@@ -37,6 +37,7 @@ func NewShortTermScheduler(data *InitialData) *ShortTermScheduler {
 		// IO Timeout management
 		ioTimeouts:      make(map[int]*time.Timer),
 		ioTimeoutsMutex: &sync.RWMutex{},
+		interruptMu:     &sync.Mutex{},
 	}
 }
 
@@ -58,6 +59,7 @@ type ShortTermScheduler struct {
 	// IO Timeout management
 	ioTimeouts      map[int]*time.Timer // Map PID -> Timer for IO operations
 	ioTimeoutsMutex *sync.RWMutex       // Mutex to protect ioTimeouts map
+	interruptMu     *sync.Mutex         // Mutex para operaciones de interrupción atómicas
 }
 
 func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerAlgorithm) {
@@ -97,7 +99,10 @@ func (scheduler *ShortTermScheduler) StartScheduler(strategyType enum.SchedulerA
 			}
 		case <-scheduler.readyProcessQueue.AvailableItemsChannel:
 			scheduler.scheduleAvailableCpus(shortTermStrategy)
+
+			scheduler.interruptMu.Lock()
 			shortTermStrategy.PerformExecProcessOperation()
+			scheduler.interruptMu.Unlock()
 		}
 	}
 }

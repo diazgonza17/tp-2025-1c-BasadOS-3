@@ -34,7 +34,6 @@ func newSjfWithRemovalShortTermStrategy(estimationHelper *helpers.EstimationHelp
 		lastPreemption:     time.Time{},
 		preemptionCooldown: defaultCooldownDuration,
 		mu:                 &sync.RWMutex{},
-		interruptMu:        &sync.Mutex{},
 	}
 }
 
@@ -56,7 +55,6 @@ type SjfWithRemovalShortTermStrategy struct {
 	lastPreemption     time.Time       // Timestamp del último desalojo
 	preemptionCooldown time.Duration   // Cooldown entre desalojos
 	mu                 *sync.RWMutex   // Mutex para cache
-	interruptMu        *sync.Mutex     // Mutex para operaciones de interrupción atómicas
 }
 
 func (sjf *SjfWithRemovalShortTermStrategy) SetupStrategy(data *StrategyInitialData) {
@@ -144,25 +142,17 @@ func (sjf *SjfWithRemovalShortTermStrategy) performInterruption(processInExecuti
 		InterruptMessage: "best estimated process has come",
 	}
 
-	// Bloque atómico para operaciones de interrupción
-	sjf.interruptMu.Lock()
-
 	serviceLocator := servicelocator.GetServiceLocator()
 	usedCpuInstance := serviceLocator.RetrieveUsedCpuByPid(processInExecution.PID)
-	serviceLocator.EnableCpuInstance(processInExecution.PID)
 
-	// Mover proceso a ready de forma thread-safe
-	sjf.moveProcessToReady(processInExecution)
 	if err := usedCpuInstance.SendInterrupt(interruptRequest); err != nil {
 		shared.Logger().ScreenLogger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
-		sjf.interruptMu.Unlock()
 		sjf.readyProcessQueue.ItemReleased()
 		return
 	}
 
 	// Actualizar timestamp de último desalojo
 	sjf.lastPreemption = time.Now()
-	sjf.interruptMu.Unlock()
 
 	sjf.handleInterruptionResponse(processInExecution, bestEstimationProcess, usedCpuInstance)
 
@@ -171,11 +161,12 @@ func (sjf *SjfWithRemovalShortTermStrategy) performInterruption(processInExecuti
 
 func (sjf *SjfWithRemovalShortTermStrategy) handleInterruptionResponse(processInExecution, bestEstimationProcess *entity.PCB, usedCpuInstance repository.BaseCpuRepository) {
 	// Esperar confirmación con timeout
-	if !sjf.waitForInterruptConfirmation(processInExecution.PID) {
+	if !sjf.interruptConfirmationWasReceived(processInExecution.PID) {
 		return // Timeout o error
 	}
+	serviceLocator := servicelocator.GetServiceLocator()
+	serviceLocator.EnableCpuInstance(processInExecution.PID)
 
-	// Mover proceso a ready de forma thread-safe
 	sjf.moveProcessToReady(processInExecution)
 
 	shared.Logger().Info(fmt.Sprintf("## (PID: %d) - Desalojado por algoritmo SJF", processInExecution.PID))
@@ -227,7 +218,7 @@ func (sjf *SjfWithRemovalShortTermStrategy) moveProcessToExec(process *entity.PC
 	sjf.execProcessQueue.ItemReleased()
 }
 
-func (sjf *SjfWithRemovalShortTermStrategy) waitForInterruptConfirmation(PID int) bool {
+func (sjf *SjfWithRemovalShortTermStrategy) interruptConfirmationWasReceived(PID int) bool {
 	timeout := time.NewTimer(defaultInterruptConfirmationTimeOut)
 	defer timeout.Stop()
 
