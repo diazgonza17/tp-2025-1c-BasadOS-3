@@ -193,13 +193,7 @@ func (handler *KernelHandler) receiveInterruptionConfirmation(w http.ResponseWri
 			(*process).PC = request.PC
 		}
 		handler.execProcessQueue.Mu.Unlock()
-
-		select {
-		case handler.InterruptConfirmationChan <- request.PID:
-			// Successfully sent interrupt confirmation
-		default:
-			shared.Logger().ScreenLogger().Error("Failed to send interrupt confirmation - channel may be full or blocked")
-		}
+		handler.InterruptConfirmationChan <- request.PID
 	}()
 
 	_ = encoder.EncodeJSON(w, nil, http.StatusNoContent)

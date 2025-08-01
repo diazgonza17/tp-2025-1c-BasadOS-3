@@ -145,24 +145,27 @@ func (sjf *SjfWithRemovalShortTermStrategy) performInterruption(processInExecuti
 	}
 
 	// Bloque atómico para operaciones de interrupción
-	sjf.interruptMu.Lock()
-	defer sjf.interruptMu.Unlock()
+	//sjf.interruptMu.Lock()
 
 	serviceLocator := servicelocator.GetServiceLocator()
 	usedCpuInstance := serviceLocator.RetrieveUsedCpuByPid(processInExecution.PID)
 
-	if err := usedCpuInstance.SendInterrupt(interruptRequest); err != nil {
-		shared.Logger().ScreenLogger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
-		sjf.readyProcessQueue.ItemReleased()
-		return
-	}
+	go func() {
+		serviceLocator.EnableCpuInstance(processInExecution.PID)
+		// Mover proceso a ready de forma thread-safe
+		sjf.moveProcessToReady(processInExecution)
+		if err := usedCpuInstance.SendInterrupt(interruptRequest); err != nil {
+			shared.Logger().ScreenLogger().Error("error interrupting cpu with pid: "+strconv.Itoa(interruptRequest.PID), err.Error())
+			sjf.interruptMu.Unlock()
+			sjf.readyProcessQueue.ItemReleased()
+			return
+		}
+	}()
 
 	// Actualizar timestamp de último desalojo
 	sjf.lastPreemption = time.Now()
+	//sjf.interruptMu.Unlock()
 
-	serviceLocator.EnableCpuInstance(processInExecution.PID)
-
-	// Crear goroutine para manejar el desalojo de forma asíncrona
 	sjf.handleInterruptionResponse(processInExecution, bestEstimationProcess, usedCpuInstance)
 
 	sjf.readyProcessQueue.ItemReleased()
