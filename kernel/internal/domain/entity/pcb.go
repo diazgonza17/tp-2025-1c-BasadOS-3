@@ -45,7 +45,7 @@ func NewPCB(pid, pc int, status enum.ProcessStatus, size int) *PCB {
 		Size:   size,
 		LastExecutionDetails: &LastExecutionDetails{
 			LastExecDuration: 0,
-			LastEstDuration:  0,
+			LastEstDuration:  float64(shared.GetKernelConfig().SuspensionTime),
 		},
 		UpdatedAt: &now,
 		CreatedAt: now,
