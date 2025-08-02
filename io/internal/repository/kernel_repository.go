@@ -36,9 +36,11 @@ type KernelRepository struct {
 
 func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessages.PingMessage, errorhandler.ApiError) {
 	var message *httpmessages.PingMessage
+	newCtx, cancel := context.WithTimeout(ctx, defaultTimeOut)
+	defer cancel()
 
 	err := repository.httpClient.PerformJsonRequest(
-		ctx,
+		newCtx,
 		"GET",
 		"/ping",
 		nil,
@@ -54,8 +56,11 @@ func (repository *KernelRepository) PingKernel(ctx context.Context) (*httpmessag
 }
 
 func (repository *KernelRepository) RegisterWithKernel(ctx context.Context, handshakeMessage contracts.RegisterIoRequest) errorhandler.ApiError {
+	newCtx, cancel := context.WithTimeout(ctx, defaultTimeOut)
+	defer cancel()
+
 	err := repository.httpClient.PerformJsonRequest(
-		ctx,
+		newCtx,
 		"POST",
 		"/register/io",
 		handshakeMessage,
@@ -67,10 +72,13 @@ func (repository *KernelRepository) RegisterWithKernel(ctx context.Context, hand
 }
 
 func (repository *KernelRepository) InformIoFinish(ctx context.Context, PID int) errorhandler.ApiError {
+	newCtx, cancel := context.WithTimeout(ctx, defaultTimeOut)
+	defer cancel()
+
 	payload := map[string]any{"device_name": shared.GetIoConfig().DeviceName, "PID": PID}
 
 	err := repository.httpClient.PerformJsonRequest(
-		ctx,
+		newCtx,
 		"POST",
 		"/io/finish",
 		payload,
