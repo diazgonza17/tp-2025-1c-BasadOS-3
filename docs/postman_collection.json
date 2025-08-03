@@ -1,0 +1,966 @@
+{
+  "info": {
+    "_postman_id": "7b683a6f-4738-4811-a010-d39af574f808",
+    "name": "2025 - TP Operativos - BasadOS",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "44554212",
+    "_collection_link": "https://nachoberaza.postman.co/workspace/UTN~0a8b57b0-1815-42c3-8b27-65a6079cb8f6/collection/44554212-7b683a6f-4738-4811-a010-d39af574f808?action=share&source=collection_link&creator=44554212"
+  },
+  "item": [
+    {
+      "name": "io",
+      "item": [
+        {
+          "name": "/io/ping",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{port_io}}/io/ping",
+              "host": [
+                "{{base_url}}{{port_io}}"
+              ],
+              "path": [
+                "io",
+                "ping"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ping kernel",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{IO_IP}}:{{IO_PORT}}/io/ping-kernel",
+              "host": [
+                "{{IO_IP}}"
+              ],
+              "port": "{{IO_PORT}}",
+              "path": [
+                "io",
+                "ping-kernel"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Operation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\": 1234,\n    \"time\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{IO_IP}}:{{IO_PORT}}/io/operation",
+              "host": [
+                "{{IO_IP}}"
+              ],
+              "port": "{{IO_PORT}}",
+              "path": [
+                "io",
+                "operation"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "/io/handshake",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{port_io}}/io/handshake",
+              "host": [
+                "{{base_url}}{{port_io}}"
+              ],
+              "path": [
+                "io",
+                "handshake"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "kernel",
+      "item": [
+        {
+          "name": "testing",
+          "item": [
+            {
+              "name": "Inyect New Process",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"pid\":9,\n    \"pc\": 0,\n    \"instructions_file_name\": \"instructions_example\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/testing/inyect-new-process",
+                  "host": [
+                    "{{KERNEL_IP}}"
+                  ],
+                  "port": "{{KERNEL_PORT}}",
+                  "path": [
+                    "kernel",
+                    "testing",
+                    "inyect-new-process"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Inyect Ready Process",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"pid\":15,\n    \"pc\": 0,\n    \"instructions_file_name\": \"instructions_example_2\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/testing/inyect-ready-process",
+                  "host": [
+                    "{{KERNEL_IP}}"
+                  ],
+                  "port": "{{KERNEL_PORT}}",
+                  "path": [
+                    "kernel",
+                    "testing",
+                    "inyect-ready-process"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get all queues",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/testing/queues",
+                  "host": [
+                    "{{KERNEL_IP}}"
+                  ],
+                  "port": "{{KERNEL_PORT}}",
+                  "path": [
+                    "kernel",
+                    "testing",
+                    "queues"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get all services",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/testing/services",
+                  "host": [
+                    "{{KERNEL_IP}}"
+                  ],
+                  "port": "{{KERNEL_PORT}}",
+                  "path": [
+                    "kernel",
+                    "testing",
+                    "services"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get used cpus",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/testing/used-cpus",
+                  "host": [
+                    "{{KERNEL_IP}}"
+                  ],
+                  "port": "{{KERNEL_PORT}}",
+                  "path": [
+                    "kernel",
+                    "testing",
+                    "used-cpus"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Remove cpu reservation",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"pid\":65\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/testing/remove-cpu-reservation",
+                  "host": [
+                    "{{KERNEL_IP}}"
+                  ],
+                  "port": "{{KERNEL_PORT}}",
+                  "path": [
+                    "kernel",
+                    "testing",
+                    "remove-cpu-reservation"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Ping",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/ping",
+              "host": [
+                "{{KERNEL_IP}}"
+              ],
+              "port": "{{KERNEL_PORT}}",
+              "path": [
+                "kernel",
+                "ping"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ping memory",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/ping-memory",
+              "host": [
+                "{{KERNEL_IP}}"
+              ],
+              "port": "{{KERNEL_PORT}}",
+              "path": [
+                "kernel",
+                "ping-memory"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Inform io finish",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/io/finish",
+              "host": [
+                "{{KERNEL_IP}}"
+              ],
+              "port": "{{KERNEL_PORT}}",
+              "path": [
+                "kernel",
+                "io",
+                "finish"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register io device",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"scaner\",\r\n    \"ip\": \"127.0.0.1\",\r\n    \"port\": 8008\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/register/io",
+              "host": [
+                "{{KERNEL_IP}}"
+              ],
+              "port": "{{KERNEL_PORT}}",
+              "path": [
+                "kernel",
+                "register",
+                "io"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Io syscall",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"PID\": 123,\n    \"device_name\": \"impresora\",\n    \"time_in_millis\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/syscall/io",
+              "host": [
+                "{{KERNEL_IP}}"
+              ],
+              "port": "{{KERNEL_PORT}}",
+              "path": [
+                "kernel",
+                "syscall",
+                "io"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Exit syscall",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":123\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{KERNEL_IP}}{{KERNEL_PORT}}/kernel/syscall/exit",
+              "host": [
+                "{{KERNEL_IP}}{{KERNEL_PORT}}"
+              ],
+              "path": [
+                "kernel",
+                "syscall",
+                "exit"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register cpu operation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"ip\": \"ip_test\",\n    \"port\":3000,\n    \"cpu_name\":\"cpu_test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/kernel/register/cpu",
+              "host": [
+                "{{KERNEL_IP}}"
+              ],
+              "port": "{{KERNEL_PORT}}",
+              "path": [
+                "kernel",
+                "register",
+                "cpu"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Inform dump finalization",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\": 1234\n}"
+            },
+            "url": {
+              "raw": "{{KERNEL_IP}}:{{KERNEL_PORT}}/memory/",
+              "host": [
+                "{{KERNEL_IP}}"
+              ],
+              "port": "{{KERNEL_PORT}}",
+              "path": [
+                "memory",
+                ""
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "memory",
+      "item": [
+        {
+          "name": "Testing",
+          "item": [
+            {
+              "name": "Get registered pids",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{MEMORY_IP}}:{{MEMORY_PORT}}/memory/testing/user-memory/processes",
+                  "host": [
+                    "{{MEMORY_IP}}"
+                  ],
+                  "port": "{{MEMORY_PORT}}",
+                  "path": [
+                    "memory",
+                    "testing",
+                    "user-memory",
+                    "processes"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Ping",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{MEMORY_IP}}:{{MEMORY_PORT}}/memory/ping",
+              "host": [
+                "{{MEMORY_IP}}"
+              ],
+              "port": "{{MEMORY_PORT}}",
+              "path": [
+                "memory",
+                "ping"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get available space",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{MEMORY_IP}}:{{MEMORY_PORT}}/memory/available-space",
+              "host": [
+                "{{MEMORY_IP}}"
+              ],
+              "port": "{{MEMORY_PORT}}",
+              "path": [
+                "memory",
+                "available-space"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get pages",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\": 123\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{MEMORY_IP}}{{MEMORY_PORT}}/memory/pid/pages",
+              "host": [
+                "{{MEMORY_IP}}{{MEMORY_PORT}}"
+              ],
+              "path": [
+                "memory",
+                "pid",
+                "pages"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get all instructions",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":1234,\n    \"instructions_file_name\":\"instructions_example\"\n}\nm",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{MEMORY_IP}}{{MEMORY_PORT}}/memory/pid/instructions",
+              "host": [
+                "{{MEMORY_IP}}{{MEMORY_PORT}}"
+              ],
+              "path": [
+                "memory",
+                "pid",
+                "instructions"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reserve memory space",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":1234,\n    \"pcb_size\": 128\n}\n",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_memory}}/memory/reserve-space",
+              "host": [
+                "{{base_url}}{{port_memory}}"
+              ],
+              "path": [
+                "memory",
+                "reserve-space"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get instruction by line",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":6,\n    \"line\": 7,\n    \"instructions_file_name\":\"PLANI_LYM_IO\"\n}\n",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{MEMORY_IP}}:{{MEMORY_PORT}}/memory/pid/instruction-line",
+              "host": [
+                "{{MEMORY_IP}}"
+              ],
+              "port": "{{MEMORY_PORT}}",
+              "path": [
+                "memory",
+                "pid",
+                "instruction-line"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Suspend Process",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\": 1234\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_memory}}/memory/suspended-process",
+              "host": [
+                "{{base_url}}{{port_memory}}"
+              ],
+              "path": [
+                "memory",
+                "suspended-process"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Resume process",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":1234\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_memory}}/memory/resume-process",
+              "host": [
+                "{{base_url}}{{port_memory}}"
+              ],
+              "path": [
+                "memory",
+                "resume-process"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Write user memory",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\": 1234,\n    \"frame\": 0,\n    \"offset\":0,\n    \"content\": \"HOLA_DESDE_POSTMAN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_memory}}/memory/user-memory/write",
+              "host": [
+                "{{base_url}}{{port_memory}}"
+              ],
+              "path": [
+                "memory",
+                "user-memory",
+                "write"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read user memory",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":1234,\n    \"frame\": 0,\n    \"offset\":0,\n    \"size\": 64\n}\n",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_memory}}/memory/user-memory/read",
+              "host": [
+                "{{base_url}}{{port_memory}}"
+              ],
+              "path": [
+                "memory",
+                "user-memory",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Dump memory",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\": 1234\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_memory}}/memory/dump",
+              "host": [
+                "{{base_url}}{{port_memory}}"
+              ],
+              "path": [
+                "memory",
+                "dump"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Release space",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":1234\n}\n",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_memory}}/memory/release-space",
+              "host": [
+                "{{base_url}}{{port_memory}}"
+              ],
+              "path": [
+                "memory",
+                "release-space"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Frame",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":1234,\n    \"page_number\": 1,\n    \"entries\":[0,0,0,0,1],\n    \"offset\": 0\n}\n",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_memory}}/memory/pid/frame",
+              "host": [
+                "{{base_url}}{{port_memory}}"
+              ],
+              "path": [
+                "memory",
+                "pid",
+                "frame"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "cpu",
+      "item": [
+        {
+          "name": "Ping",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{port_cpu}}/cpu/ping",
+              "host": [
+                "{{base_url}}{{port_cpu}}"
+              ],
+              "path": [
+                "cpu",
+                "ping"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ping memory",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{port_cpu}}/cpu/ping-memory",
+              "host": [
+                "{{base_url}}{{port_cpu}}"
+              ],
+              "path": [
+                "cpu",
+                "ping-memory"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ping kernel",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{port_cpu}}/cpu/ping-kernel",
+              "host": [
+                "{{base_url}}{{port_cpu}}"
+              ],
+              "path": [
+                "cpu",
+                "ping-kernel"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Dispatch process",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pid\":1234,\n    \"pc\": 0,\n    \"instructions_file_name\":\"instructions_example\"\n}\n",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_cpu}}/cpu/dispatch",
+              "host": [
+                "{{base_url}}{{port_cpu}}"
+              ],
+              "path": [
+                "cpu",
+                "dispatch"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sent interrupt",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pid\": 1234,\n  \"reason\": \"Proceso interrumpido por el kernel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}{{port_cpu}}/cpu/interrupt",
+              "host": [
+                "{{base_url}}{{port_cpu}}"
+              ],
+              "path": [
+                "cpu",
+                "interrupt"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ]
+}
